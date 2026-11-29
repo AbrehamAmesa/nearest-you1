@@ -95,18 +95,19 @@ class _JobSeekerAdvertiseSheetState extends State<JobSeekerAdvertiseSheet> {
   }
 
   Future<void> _pickCv() async {
-    final res = await FilePicker.platform.pickFiles(
+    final f = await FilePicker.pickFile(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'doc', 'docx'],
-      withData: true,
+      allowedExtensions: const ['pdf', 'doc', 'docx'],
     );
-    if (res == null || res.files.isEmpty) return;
-    final f = res.files.first;
-    if (f.bytes == null) return;
-    final mime = f.extension == 'pdf' ? 'application/pdf' : 'application/octet-stream';
+    if (f == null) return;
+    final bytes = await f.readAsBytes();
+    if (bytes.isEmpty) return;
+    final mime =
+        f.extension == 'pdf' ? 'application/pdf' : 'application/octet-stream';
+    if (!mounted) return;
     setState(() {
       _cvFileName = f.name;
-      _cvUrl = 'data:$mime;base64,${base64Encode(f.bytes!)}';
+      _cvUrl = 'data:$mime;base64,${base64Encode(bytes)}';
     });
   }
 

@@ -18,7 +18,7 @@ class HomeShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final screens = const [
+    const screens = [
       DiscoverScreen(),
       DeliveryScreen(),
       ActivityScreen(),

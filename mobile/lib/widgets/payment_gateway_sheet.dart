@@ -74,7 +74,7 @@ class _PaymentGatewaySheetState extends State<PaymentGatewaySheet> {
   final _notesCtrl = TextEditingController();
   String? _receiptDataUrl;
   bool _providerConfirmed = true;
-  bool _settlementConfirmed = true;
+  final bool _settlementConfirmed = true;
 
   @override
   void initState() {

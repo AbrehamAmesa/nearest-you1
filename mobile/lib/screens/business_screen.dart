@@ -301,21 +301,19 @@ class _BusinessScreenState extends State<BusinessScreen>
                         ),
                         trailing: OutlinedButton(
                           onPressed: () async {
-                            final res = await FilePicker.platform.pickFiles(
-                              withData: true,
-                            );
-                            if (res != null &&
-                                res.files.isNotEmpty &&
-                                res.files.first.bytes != null) {
-                              final f = res.files.first;
-                              setSheet(() {
-                                docs[r.id] = (
-                                  fileName: f.name,
-                                  dataUrl:
-                                      'data:application/octet-stream;base64,${base64Encode(f.bytes!)}',
-                                  docNo: ''
-                                );
-                              });
+                            final f = await FilePicker.pickFile();
+                            if (f != null) {
+                              final bytes = await f.readAsBytes();
+                              if (bytes.isNotEmpty) {
+                                setSheet(() {
+                                  docs[r.id] = (
+                                    fileName: f.name,
+                                    dataUrl:
+                                        'data:application/octet-stream;base64,${base64Encode(bytes)}',
+                                    docNo: ''
+                                  );
+                                });
+                              }
                             }
                           },
                           child: const Text('Upload'),

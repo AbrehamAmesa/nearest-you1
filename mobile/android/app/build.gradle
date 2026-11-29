@@ -30,7 +30,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.nearestyou.nearest_you_mobile"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = Math.max(flutter.compileSdkVersion.toString().toInteger(), 36)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
