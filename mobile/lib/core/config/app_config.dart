@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 class AppConfig {
   /// Configured at build time via `--dart-define=API_BASE_URL=https://...`
-  /// and overridable at runtime from Account -> Server URL settings.
+  /// and kept internal (never exposed in the frontend UI).
   static const String defaultApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://nearest-you-backend.onrender.com',

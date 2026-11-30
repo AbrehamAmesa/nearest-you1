@@ -83,37 +83,6 @@ class _AuthSheetState extends State<AuthSheet> {
     }
   }
 
-  Future<void> _editServerUrl() async {
-    final app = context.read<AppState>();
-    final ctrl = TextEditingController(text: app.api.baseUrl);
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Backend Server URL'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(
-            labelText: 'Spring Boot API URL',
-            hintText: 'https://your-backend.onrender.com',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (saved != null && saved.isNotEmpty) {
-      await app.updateServerUrl(saved);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -140,23 +109,13 @@ class _AuthSheetState extends State<AuthSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _isSignUp ? 'Create Account' : 'Sign In to Nearest You',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _editServerUrl,
-                  child: const Text('Server URL', style: TextStyle(fontSize: 12)),
-                ),
-              ],
+            Text(
+              _isSignUp ? 'Create Account' : 'Sign In to Nearest You',
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
             ),
             const SizedBox(height: 6),
             SegmentedButton<bool>(

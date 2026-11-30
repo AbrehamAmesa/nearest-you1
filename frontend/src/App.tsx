@@ -384,6 +384,28 @@ function NearestYouWorkspace() {
   const isVerifiedProvider =
     dbUser?.providerVerificationStatus === 'VERIFIED' || Boolean(dbUser?.isAdmin);
 
+  const isServiceProvider = useMemo(() => {
+    if (!firebaseUser) return false;
+    if (isVerifiedProvider) return true;
+    if (
+      dbUser?.providerVerificationStatus &&
+      dbUser.providerVerificationStatus !== 'UNREGISTERED'
+    ) {
+      return true;
+    }
+    if (
+      dbUser?.roles?.some((r) =>
+        ['PROVIDER', 'BUSINESS_OWNER', 'DELIVERY_PARTNER'].includes(r)
+      )
+    ) {
+      return true;
+    }
+    const myUids = new Set(
+      [dbUser?.uid, dbUser?.firebaseUid, firebaseUser?.uid].filter(Boolean) as string[]
+    );
+    return businesses.some((b) => myUids.has(b.ownerUid));
+  }, [firebaseUser, isVerifiedProvider, dbUser, businesses]);
+
   const executeNotificationAction = useCallback(
     (item: AppNotification) => {
       markNotificationRead(item.id);
@@ -1189,6 +1211,7 @@ function NearestYouWorkspace() {
             loading={loadingCatalog}
             isSignedIn={Boolean(firebaseUser)}
             isVerifiedProvider={isVerifiedProvider}
+            isServiceProvider={isServiceProvider}
             userLat={detectedLocation.lat}
             userLng={detectedLocation.lng}
             compareIds={compareIds}
@@ -1205,6 +1228,10 @@ function NearestYouWorkspace() {
             onAddToCart={handleAddToCart}
             onGoToDelivery={() => setActiveSection('delivery')}
             onGoToBecomeProvider={() => {
+              setBusinessInitialTab(isVerifiedProvider ? 'CATALOG' : 'PROVIDER_KYC');
+              setActiveSection('business');
+            }}
+            onSwitchToProvider={() => {
               setBusinessInitialTab(isVerifiedProvider ? 'CATALOG' : 'PROVIDER_KYC');
               setActiveSection('business');
             }}
@@ -1260,6 +1287,7 @@ function NearestYouWorkspace() {
             paymentRefreshSignal={paymentRefreshSignal}
             onRefreshCatalog={() => loadCatalog()}
             onNotify={notify}
+            onSwitchToDiscover={() => setActiveSection('discover')}
             onEditListing={(item) => {
               setListingInitialEditMode(true);
               setSelectedListing(item);

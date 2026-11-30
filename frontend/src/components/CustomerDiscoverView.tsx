@@ -63,6 +63,7 @@ interface CustomerDiscoverViewProps {
   loading: boolean;
   isSignedIn: boolean;
   isVerifiedProvider?: boolean;
+  isServiceProvider?: boolean;
   userLat: number;
   userLng: number;
   compareIds: number[];
@@ -76,6 +77,7 @@ interface CustomerDiscoverViewProps {
   onAddToCart: (listing: Listing, business: Business) => void;
   onGoToDelivery: () => void;
   onGoToBecomeProvider: () => void;
+  onSwitchToProvider?: () => void;
   onOpenJobSeekerAdvertise: () => void;
 }
 
@@ -130,6 +132,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
   loading,
   isSignedIn,
   isVerifiedProvider = false,
+  isServiceProvider = false,
   userLat,
   userLng,
   compareIds,
@@ -143,6 +146,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
   onAddToCart,
   onGoToDelivery,
   onGoToBecomeProvider,
+  onSwitchToProvider,
   onOpenJobSeekerAdvertise,
 }) => {
   const { dbUser, firebaseUser } = useAuth();
@@ -632,7 +636,42 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
   const locationDisplay = detectedLocation.label || detectedLocation.city || 'Addis Ababa';
 
   return (
-    <div className="space-y-10 overflow-x-hidden pb-16">
+    <div className="space-y-8 overflow-x-hidden pb-16">
+      {isSignedIn && (isServiceProvider || isVerifiedProvider) && (
+        <div className="border-b border-[#172B3A]/10 bg-white">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+            <div className="flex items-center gap-2 text-xs text-[#172B3A]/70">
+              <Briefcase className="h-3.5 w-3.5 text-[#176B52]" />
+              <span className="font-medium text-[#172B3A]">Provider Account View:</span>
+              <span className="hidden sm:inline text-[#172B3A]/60">
+                Browse nearby marketplace listings or open your Provider Management Portal.
+              </span>
+            </div>
+            <div
+              role="group"
+              aria-label="Provider workspace mode"
+              className="inline-flex items-center rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] p-1"
+            >
+              <button
+                type="button"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                <span>1. View as Discoverer</span>
+              </button>
+              <button
+                type="button"
+                onClick={onSwitchToProvider || onGoToBecomeProvider}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-[#172B3A]/75 hover:bg-white hover:text-[#172B3A] whitespace-nowrap shrink-0"
+              >
+                <Briefcase className="h-3.5 w-3.5 text-[#176B52]" />
+                <span>2. View as a Provider</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Hero Section */}
       <section className="mx-auto max-w-[1440px] px-4 pt-5 sm:px-6 sm:pt-8">
         <div className="grid items-stretch gap-6 lg:grid-cols-12 lg:gap-8">

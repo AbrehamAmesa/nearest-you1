@@ -9,7 +9,6 @@ import '../services/api_client.dart';
 import '../services/ws_service.dart';
 
 class AppState extends ChangeNotifier {
-  static const _prefBaseUrlKey = 'ny_api_base_url';
   static const _prefTokenKey = 'ny_auth_token';
   static const _prefLangKey = 'ny_language';
 
@@ -111,10 +110,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> bootstrap() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedUrl = prefs.getString(_prefBaseUrlKey);
-    if (savedUrl != null && savedUrl.isNotEmpty) {
-      api.baseUrl = AppConfig.normalizeBaseUrl(savedUrl);
-    }
     language = AppTranslations.parseLanguage(prefs.getString(_prefLangKey));
     final savedToken = prefs.getString(_prefTokenKey);
     if (savedToken != null && savedToken.isNotEmpty) {
@@ -145,22 +140,6 @@ class AppState extends ChangeNotifier {
       try {
         await api.updateProfile({'preferredLanguage': lang.name});
       } catch (_) {}
-    }
-  }
-
-  Future<void> updateServerUrl(String url) async {
-    final normalized = AppConfig.normalizeBaseUrl(url);
-    api.baseUrl = normalized;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefBaseUrlKey, normalized);
-    if (authToken != null) {
-      ws.disconnect();
-      ws.connect(api.baseUrl, authToken);
-    }
-    notifyListeners();
-    await loadCatalog(silent: false);
-    if (authToken != null) {
-      await refreshUserSession();
     }
   }
 

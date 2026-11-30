@@ -93,10 +93,13 @@ class ApiClient {
     } on TimeoutException {
       throw ApiException(
         408,
-        'Request timed out connecting to $baseUrl. Check your internet or server URL.',
+        'Request timed out. Please check your internet connection and try again.',
       );
-    } catch (e) {
-      throw ApiException(0, 'Network error: $e');
+    } catch (_) {
+      throw ApiException(
+        0,
+        'Unable to connect right now. Please check your internet connection and try again.',
+      );
     }
 
     dynamic decoded;

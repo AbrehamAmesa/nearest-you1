@@ -27,7 +27,6 @@ class AccountSheet extends StatefulWidget {
 class _AccountSheetState extends State<AccountSheet> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
-  final _serverUrlCtrl = TextEditingController();
   final _currentPassCtrl = TextEditingController();
   final _newPassCtrl = TextEditingController();
 
@@ -48,7 +47,6 @@ class _AccountSheetState extends State<AccountSheet> {
     super.initState();
     final app = context.read<AppState>();
     final u = app.currentUser;
-    _serverUrlCtrl.text = app.api.baseUrl;
     if (u != null) {
       _nameCtrl.text = u.fullName;
       _phoneCtrl.text = u.phoneNumber ?? '';
@@ -76,7 +74,6 @@ class _AccountSheetState extends State<AccountSheet> {
   void dispose() {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
-    _serverUrlCtrl.dispose();
     _currentPassCtrl.dispose();
     _newPassCtrl.dispose();
     _accountNumberCtrl.dispose();
@@ -250,33 +247,6 @@ class _AccountSheetState extends State<AccountSheet> {
                         fontSize: 12.5)),
               ),
             ],
-            const SizedBox(height: 16),
-            const Text('Server Connection',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _serverUrlCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Backend API Base URL',
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () async {
-                    await app.updateServerUrl(_serverUrlCtrl.text.trim());
-                    if (mounted) {
-                      setState(() => _msg = 'Connected server URL updated.');
-                    }
-                  },
-                  child: const Text('Apply'),
-                ),
-              ],
-            ),
             if (u != null) ...[
               const Divider(height: 28),
               const Text('Profile Details',
