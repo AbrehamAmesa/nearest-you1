@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
@@ -6,6 +6,7 @@ import {
   Camera,
   Compass,
   LayoutGrid,
+  Loader2,
   Map as MapIcon,
   MapPin,
   Navigation,
@@ -46,10 +47,13 @@ import {
 import { getListingPolicy } from '../utils/listingPolicy.ts';
 import { catalogApi } from '../api/index.ts';
 import heroAddisMarketplaceImg from '../assets/images/hero_addis_marketplace_1794751692104.jpg';
-import { ImageSearchModal } from './ImageSearchModal.tsx';
 import { ListingVisual } from './ListingVisual.tsx';
 import { ServiceDiscoveryMap } from './ServiceMap.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
+
+const ImageSearchModal = lazy(() =>
+  import('./ImageSearchModal.tsx').then((m) => ({ default: m.ImageSearchModal }))
+);
 
 interface CustomerDiscoverViewProps {
   categories: Category[];
@@ -158,6 +162,8 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
   }, [dbUser?.uid, firebaseUser?.uid]);
   const t = TRANSLATIONS[language].discover;
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const [searchingBackend, setSearchingBackend] = useState(false);
   const [activeCategorySlug, setActiveCategorySlug] = useState<string>('ALL');
   const [maxRadiusKm, setMaxRadiusKm] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState<
@@ -172,6 +178,13 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
       setSortBy('DISTANCE');
     }
   }, [hasExactLocation, userLat, userLng]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   // Expanded Filtration Options (collapsed by default on mobile phones for cleaner scroll)
   const [viewMode, setViewMode] = useState<'GRID' | 'SPLIT' | 'MAP'>('SPLIT');
@@ -230,13 +243,15 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
 
   // Query backend /api/v1/catalog/search nearest-first whenever user enters a search query
   useEffect(() => {
-    const trimmed = searchQuery.trim();
+    const trimmed = debouncedSearchQuery.trim();
     if (!trimmed) {
       setBackendSearchRows(null);
+      setSearchingBackend(false);
       return;
     }
 
     const currentSeq = ++searchSeqRef.current;
+    setSearchingBackend(true);
     const timer = setTimeout(() => {
       catalogApi
         .search({
@@ -270,12 +285,17 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
           if (searchSeqRef.current === currentSeq) {
             setBackendSearchRows(null);
           }
+        })
+        .finally(() => {
+          if (searchSeqRef.current === currentSeq) {
+            setSearchingBackend(false);
+          }
         });
-    }, 220);
+    }, 100);
 
     return () => clearTimeout(timer);
   }, [
-    searchQuery,
+    debouncedSearchQuery,
     activeCategoryObj?.id,
     listingTypeFilter,
     userLat,
@@ -304,7 +324,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
   }, [categories, listings]);
 
   const enrichedListings = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
     const minP = minPriceEtb ? Number(minPriceEtb) : null;
     const maxP = maxPriceEtb ? Number(maxPriceEtb) : null;
 
@@ -473,7 +493,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
     categoryById,
     backendSearchRows,
     visualSearch,
-    searchQuery,
+    debouncedSearchQuery,
     activeCategorySlug,
     maxRadiusKm,
     sortBy,
@@ -578,7 +598,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
   }, [enrichedListings, businesses]);
 
   const filteredProvidersForMap = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
     return liveProviders.filter((p) => {
       const cat = categoryById[p.serviceCategoryId];
       if (activeCategorySlug !== 'ALL' && cat?.slug !== activeCategorySlug) return false;
@@ -601,11 +621,12 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
     userLat,
     userLng,
     maxRadiusKm,
-    searchQuery,
+    debouncedSearchQuery,
   ]);
 
   const resetAllFilters = () => {
     setSearchQuery('');
+    setDebouncedSearchQuery('');
     setBackendSearchRows(null);
     setVisualSearch(null);
     setActiveCategorySlug('ALL');
@@ -751,7 +772,10 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                     onClick={onRefreshLocation}
                     className="inline-flex min-h-[36px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-md border border-[#172B3A]/15 bg-white px-3 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-50/60 disabled:opacity-60 whitespace-nowrap shrink-0"
                   >
-                    <Navigation className={`h-3 w-3 shrink-0 ${detectingLocation ? 'animate-spin' : ''}`} />
+                    <Loader2
+                      className={`h-3 w-3 shrink-0 ${detectingLocation ? 'animate-spin' : 'hidden'}`}
+                    />
+                    <Navigation className={`h-3 w-3 shrink-0 ${detectingLocation ? 'hidden' : ''}`} />
                     <span>{detectingLocation ? t.detectingLocation : t.refreshGps}</span>
                   </button>
                 </div>
@@ -766,7 +790,11 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
               {/* Full-Width Nearest-First Search Input + Scan Image / Open Camera Actions */}
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#172B3A]/45" />
+                  {searchingBackend || searchQuery !== debouncedSearchQuery ? (
+                    <Loader2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#176B52]" />
+                  ) : (
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#172B3A]/45" />
+                  )}
                   <input
                     type="search"
                     value={searchQuery}
@@ -840,6 +868,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
             <img
               src={heroAddisMarketplaceImg}
               alt="Commercial avenue in Addis Ababa, Ethiopia"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover lg:h-full"
             />
@@ -884,12 +913,12 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
               return (
                 <div
                   key={`rec-${listing.id}`}
-                  className="flex min-w-0 items-stretch gap-3.5 rounded-xl border border-[#176B52]/20 bg-white p-3.5 transition-shadow hover:shadow-md"
+                  className="flex min-w-0 items-stretch gap-3 rounded-xl border border-[#176B52]/20 bg-white p-3 transition-shadow hover:shadow-md sm:gap-3.5 sm:p-3.5"
                 >
                   <button
                     type="button"
                     onClick={() => onSelectListing(listing)}
-                    className="w-24 sm:w-28 aspect-[3/4] shrink-0 overflow-hidden rounded-lg text-left"
+                    className="w-20 sm:w-28 aspect-[3/4] shrink-0 overflow-hidden rounded-lg text-left"
                   >
                     <ListingVisual
                       imageUrl={listing.imageUrl}
@@ -1387,12 +1416,12 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                       key={item.id}
                       className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-[#172B3A]/10 bg-white transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-md"
                     >
-                      <div className="flex min-w-0 flex-1 items-stretch gap-3.5 p-4">
+                      <div className="flex min-w-0 flex-1 items-stretch gap-3 p-3 sm:gap-3.5 sm:p-4">
                         {/* Portrait Thumbnail Matching Recommendation Layout */}
                         <button
                           type="button"
                           onClick={() => onSelectListing(item)}
-                          className="w-28 sm:w-32 aspect-[3/4] shrink-0 overflow-hidden rounded-lg text-left"
+                          className="w-24 sm:w-32 aspect-[3/4] shrink-0 overflow-hidden rounded-lg text-left"
                         >
                           <ListingVisual
                             imageUrl={item.imageUrl}
@@ -1650,21 +1679,26 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
         )}
       </section>
 
-      <ImageSearchModal
-        open={imageModalOpen}
-        initialMode={imageModalMode}
-        userLat={userLat}
-        userLng={userLng}
-        radiusKm={maxRadiusKm}
-        language={language}
-        onClose={() => setImageModalOpen(false)}
-        onResults={({ previewUrl, analysis, results }) => {
-          setSearchQuery('');
-          setBackendSearchRows(null);
-          setSortBy('DISTANCE');
-          setVisualSearch({ previewUrl, analysis, results });
-        }}
-      />
+      {imageModalOpen && (
+        <Suspense fallback={null}>
+          <ImageSearchModal
+            open={imageModalOpen}
+            initialMode={imageModalMode}
+            userLat={userLat}
+            userLng={userLng}
+            radiusKm={maxRadiusKm}
+            language={language}
+            onClose={() => setImageModalOpen(false)}
+            onResults={({ previewUrl, analysis, results }) => {
+              setSearchQuery('');
+              setDebouncedSearchQuery('');
+              setBackendSearchRows(null);
+              setSortBy('DISTANCE');
+              setVisualSearch({ previewUrl, analysis, results });
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

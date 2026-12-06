@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { Loader2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import type { CartItem, OrderRecord, PlatformPolicy } from '../types/nearestyou.ts';
 import { calculateDistanceKm, formatEtb } from '../utils/geo.ts';
 import {
@@ -274,9 +274,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-[#172B3A]/40 backdrop-blur-[2px]">
       <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#172B3A]/10 px-6 py-5">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-[#172B3A]">
+        <div className="flex items-center justify-between gap-2 border-b border-[#172B3A]/10 px-4 py-4 sm:px-6 sm:py-5">
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-base font-semibold text-[#172B3A] sm:text-lg">
               Multi-Vendor Cart & Checkout
             </h2>
             <p className="text-xs text-[#172B3A]/60">
@@ -287,13 +287,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close cart"
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#172B3A]/10 text-[#172B3A]/70 hover:bg-[#F4F6F5] hover:text-[#172B3A]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#172B3A]/10 text-[#172B3A]/70 hover:bg-[#F4F6F5] hover:text-[#172B3A]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 sm:px-6 sm:py-5 sm:space-y-6">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <ShoppingBag className="h-10 w-10 text-[#172B3A]/25" />
@@ -376,7 +376,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           ? Number(item.listing.discountPrice)
                           : Number(item.listing.basePrice);
                         return (
-                          <div key={item.listing.id} className="flex items-center justify-between gap-3 py-3">
+                          <div key={item.listing.id} className="flex flex-wrap items-center justify-between gap-2.5 py-3 sm:flex-nowrap sm:gap-3">
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium text-[#172B3A]">
                                 {item.listing.title}
@@ -385,12 +385,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                 {formatEtb(unitPrice)} / {item.listing.pricingUnit}
                               </p>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
                               <button
                                 type="button"
                                 onClick={() => onUpdateQty(item.listing.id, -1)}
                                 aria-label="Decrease quantity"
-                                className="flex h-8 w-8 items-center justify-center rounded-md border border-[#172B3A]/15 bg-white text-[#172B3A] hover:bg-[#F4F6F5]"
+                                className="flex h-10 w-10 items-center justify-center rounded-md border border-[#172B3A]/15 bg-white text-[#172B3A] hover:bg-[#F4F6F5]"
                               >
                                 <Minus className="h-3.5 w-3.5" />
                               </button>
@@ -401,7 +401,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                 type="button"
                                 onClick={() => onUpdateQty(item.listing.id, 1)}
                                 aria-label="Increase quantity"
-                                className="flex h-8 w-8 items-center justify-center rounded-md border border-[#172B3A]/15 bg-white text-[#172B3A] hover:bg-[#F4F6F5]"
+                                className="flex h-10 w-10 items-center justify-center rounded-md border border-[#172B3A]/15 bg-white text-[#172B3A] hover:bg-[#F4F6F5]"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                               </button>
@@ -409,7 +409,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                                 type="button"
                                 onClick={() => onRemoveItem(item.listing.id)}
                                 aria-label="Remove item"
-                                className="ml-1 flex h-8 w-8 items-center justify-center rounded-md text-[#172B3A]/45 hover:bg-red-50 hover:text-red-600"
+                                className="ml-0.5 flex h-10 w-10 items-center justify-center rounded-md text-[#172B3A]/45 hover:bg-red-50 hover:text-red-600"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -517,7 +517,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
               <div className="space-y-2">
                 <span className="text-xs font-medium text-[#172B3A]/75">Ethiopian Payment Method</span>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                   {[
                     { id: 'CHAPA', label: 'Chapa Split Pay' },
                     { id: 'PAYO', label: 'Payo Direct' },
@@ -559,13 +559,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         </div>
 
         {items.length > 0 && (
-          <div className="border-t border-[#172B3A]/10 bg-white px-6 py-4">
-            <div className="mb-3 flex items-baseline justify-between">
-              <span className="text-sm font-medium text-[#172B3A]/75">
+          <div className="border-t border-[#172B3A]/10 bg-white px-4 py-4 sm:px-6">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <span className="text-xs sm:text-sm font-medium text-[#172B3A]/75">
                 Combined Checkout Total ({vendorGroups.length}{' '}
                 {vendorGroups.length === 1 ? 'vendor order' : 'vendor orders'})
               </span>
-              <span className="font-mono text-xl font-bold tabular-nums text-[#172B3A]">
+              <span className="font-mono text-lg sm:text-xl font-bold tabular-nums text-[#172B3A] shrink-0">
                 {formatEtb(grandTotal)}
               </span>
             </div>
@@ -573,13 +573,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               type="button"
               disabled={submitting}
               onClick={handleCheckout}
-              className="w-full min-h-[44px] rounded-lg bg-[#176B52] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#125641] disabled:opacity-50"
+              className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#125641] disabled:opacity-50"
             >
-              {submitting
-                ? 'Processing Vendor Orders...'
-                : firebaseUser
-                  ? `Confirm & Pay ${formatEtb(grandTotal)}`
-                  : 'Sign In with Google to Checkout'}
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>
+                {submitting
+                  ? 'Processing Vendor Orders...'
+                  : firebaseUser
+                    ? `Confirm & Pay ${formatEtb(grandTotal)}`
+                    : 'Sign In with Google to Checkout'}
+              </span>
             </button>
           </div>
         )}

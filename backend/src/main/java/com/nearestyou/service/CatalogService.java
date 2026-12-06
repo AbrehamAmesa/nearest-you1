@@ -255,9 +255,7 @@ public class CatalogService {
         List<ServiceCategory> allCategories = categoryRepo.findAllByOrderByDisplayOrderAscIdAsc();
         List<DocumentType> allDocTypes = documentTypeRepo.findAllByOrderByDocumentNameAscIdAsc();
         List<CategoryDocumentRequirement> docReqs = requirementRepo.findAllByOrderByCategoryIdAscIdAsc();
-        List<Business> allBusinesses = businessRepo.findAllByOrderByIdAsc().stream()
-                .filter(b -> "APPROVED".equalsIgnoreCase(b.getVerificationStatus()))
-                .toList();
+        List<Business> allBusinesses = businessRepo.findByVerificationStatusOrderByIdAsc("APPROVED");
         enrichBusinessesWithOwnerProfiles(allBusinesses);
         List<ServiceListing> activeListings = listingRepo.findByStatusOrderByCreatedAtDesc("ACTIVE");
         List<Review> recentReviews = reviewRepo.findAllByOrderByCreatedAtDesc();
@@ -370,9 +368,7 @@ public class CatalogService {
         int maxResults = (limit != null && limit > 0) ? Math.min(limit, 24) : 6;
 
         List<ServiceCategory> allCategories = categoryRepo.findAllByOrderByDisplayOrderAscIdAsc();
-        List<Business> approvedBusinesses = businessRepo.findAllByOrderByIdAsc().stream()
-                .filter(b -> "APPROVED".equalsIgnoreCase(b.getVerificationStatus()))
-                .toList();
+        List<Business> approvedBusinesses = businessRepo.findByVerificationStatusOrderByIdAsc("APPROVED");
         enrichBusinessesWithOwnerProfiles(approvedBusinesses);
         List<ServiceListing> activeListings = listingRepo.findByStatusOrderByCreatedAtDesc("ACTIVE");
 
@@ -415,7 +411,7 @@ public class CatalogService {
             catMap.put(c.getId(), c);
         }
 
-        List<Business> allBusinesses = businessRepo.findAllByOrderByIdAsc();
+        List<Business> allBusinesses = businessRepo.findByVerificationStatusOrderByIdAsc("APPROVED");
         enrichBusinessesWithOwnerProfiles(allBusinesses);
         Map<Long, Business> bizMap = new HashMap<>();
         for (Business b : allBusinesses) {
@@ -1331,8 +1327,20 @@ public class CatalogService {
     private void enrichBusinessesWithOwnerProfiles(Collection<Business> businesses) {
         if (businesses == null || businesses.isEmpty()) return;
 
+        Set<String> ownerUids = new HashSet<>();
+        for (Business b : businesses) {
+            if (b != null) {
+                String ownerUid = safeStr(b.getOwnerUid()).trim();
+                if (!ownerUid.isEmpty()) ownerUids.add(ownerUid);
+            }
+        }
+        if (ownerUids.isEmpty()) return;
+
         Map<String, String> userNamesByUid = new HashMap<>();
-        for (UserAccount account : userRepo.findAll()) {
+        List<UserAccount> matchedUsers = new ArrayList<>();
+        matchedUsers.addAll(userRepo.findByUidIn(ownerUids));
+        matchedUsers.addAll(userRepo.findByFirebaseUidIn(ownerUids));
+        for (UserAccount account : matchedUsers) {
             String fullName = safeStr(account.getFullName()).trim();
             if (fullName.isEmpty()) continue;
             if (account.getUid() != null && !account.getUid().isBlank()) {
@@ -1344,7 +1352,7 @@ public class CatalogService {
         }
 
         Map<String, String> regNamesByUid = new HashMap<>();
-        for (ProviderRegistration reg : providerRepo.findAllByOrderByUpdatedAtDesc()) {
+        for (ProviderRegistration reg : providerRepo.findByUserUidInOrderByUpdatedAtDesc(ownerUids)) {
             String regName = safeStr(reg.getFullName()).trim();
             if (!regName.isEmpty() && reg.getUserUid() != null && !reg.getUserUid().isBlank()) {
                 regNamesByUid.putIfAbsent(reg.getUserUid(), regName);

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/config/app_config.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/loading_helpers.dart';
 
 class AuthSheet extends StatefulWidget {
   final bool initialSignUp;
@@ -206,10 +207,11 @@ class _AuthSheetState extends State<AuthSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: app.authLoading ? null : _submit,
-                child: Text(
-                  app.authLoading
-                      ? 'Please wait...'
-                      : (_isSignUp ? 'Create Account' : 'Sign In'),
+                child: LoadingLabelRow(
+                  loading: app.authLoading,
+                  label: _isSignUp ? 'Create Account' : 'Sign In',
+                  loadingLabel:
+                      _isSignUp ? 'Creating Account...' : 'Signing In...',
                 ),
               ),
             ),

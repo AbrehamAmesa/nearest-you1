@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, Lock, Mail, MapPin, Phone, User as UserIcon, X } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Lock, Mail, MapPin, Phone, User as UserIcon, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { ADDIS_SUB_CITIES } from '../utils/geo.ts';
 import type { AppLanguage } from '../utils/i18n.ts';
@@ -263,7 +263,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B3A]/55 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B3A]/55 p-3 sm:p-4 overflow-y-auto"
       onClick={(e) => {
         if (e.target === e.currentTarget) closeAuthModal();
       }}
@@ -272,7 +272,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="w-full max-w-md rounded-2xl border border-[#172B3A]/10 bg-white p-6 shadow-2xl space-y-5 my-auto"
+        className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 shadow-2xl space-y-5 my-auto"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -353,9 +353,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full min-h-[44px] rounded-lg bg-[#176B52] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
+              className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
-              {submitting ? '...' : copy.sendResetBtn}
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting ? 'Sending link...' : copy.sendResetBtn}
             </button>
             <button
               type="button"
@@ -430,8 +431,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[44px] rounded-lg bg-[#176B52] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
+                className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
               >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 {submitting ? 'Signing in...' : copy.signInBtn}
               </button>
             </form>
@@ -450,6 +452,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={handleGoogleAuth}
               className="flex w-full min-h-[44px] items-center justify-center gap-2.5 rounded-lg border border-[#172B3A]/15 bg-white px-4 py-2.5 text-sm font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
             >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />}
               <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="#4285F4"
@@ -610,8 +613,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[44px] rounded-lg bg-[#176B52] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
+                className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
               >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 {submitting ? 'Creating account...' : copy.signUpBtn}
               </button>
             </form>
@@ -628,8 +632,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               type="button"
               disabled={submitting}
               onClick={handleGoogleAuth}
-              className="flex w-full min-h-[42px] items-center justify-center gap-2.5 rounded-lg border border-[#172B3A]/15 bg-white px-4 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
+              className="flex w-full min-h-[44px] items-center justify-center gap-2.5 rounded-lg border border-[#172B3A]/15 bg-white px-4 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
             >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />}
               <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="#4285F4"

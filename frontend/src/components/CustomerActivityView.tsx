@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Briefcase,
   CreditCard,
+  Loader2,
   Lock,
   MessageSquare,
   MessageSquareWarning,
@@ -112,6 +113,12 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
   const [disputeReason, setDisputeReason] = useState('');
   const [counterTarget, setCounterTarget] = useState<DeliveryRecord | null>(null);
   const [counterText, setCounterText] = useState('');
+
+  // Action busy & submission guards
+  const [busyActionKey, setBusyActionKey] = useState<string | null>(null);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [submittingDispute, setSubmittingDispute] = useState(false);
+  const [submittingCounter, setSubmittingCounter] = useState(false);
 
   // Live Driver Tracking state
   const [trackingCodeOpen, setTrackingCodeOpen] = useState<string | null>(null);
@@ -277,84 +284,129 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
   }, [listings]);
 
   const handleApproveQuote = async (bookingId: number) => {
-    const res = await authFetch(`/api/v1/bookings/${bookingId}/status`, {
-      method: 'POST',
-      body: JSON.stringify({ quoteApproved: true, bookingStatus: 'CONFIRMED' }),
-    });
-    if (res.ok) {
-      onNotify('Revised quotation approved and booking confirmed.');
-      loadWorkspace();
+    const key = `quote-${bookingId}`;
+    if (busyActionKey === key) return;
+    setBusyActionKey(key);
+    try {
+      const res = await authFetch(`/api/v1/bookings/${bookingId}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ quoteApproved: true, bookingStatus: 'CONFIRMED' }),
+      });
+      if (res.ok) {
+        onNotify('Revised quotation approved and booking confirmed.');
+        loadWorkspace();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not approve revised quote.');
+      }
+    } catch {
+      onNotify('Network error approving quote.');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
   const handleCancelOrder = async (orderId: number) => {
-    const res = await authFetch(`/api/v1/orders/${orderId}/status`, {
-      method: 'POST',
-      body: JSON.stringify({ orderStatus: 'CANCELLED' }),
-    });
-    if (res.ok) {
-      onNotify('Order cancelled.');
-      loadWorkspace();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not cancel order.');
+    const key = `cancel-order-${orderId}`;
+    if (busyActionKey === key) return;
+    setBusyActionKey(key);
+    try {
+      const res = await authFetch(`/api/v1/orders/${orderId}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ orderStatus: 'CANCELLED' }),
+      });
+      if (res.ok) {
+        onNotify('Order cancelled.');
+        loadWorkspace();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not cancel order.');
+      }
+    } catch {
+      onNotify('Network error cancelling order.');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewTarget || !comment.trim()) return;
-    const res = await authFetch('/api/v1/reviews', {
-      method: 'POST',
-      body: JSON.stringify({
-        businessId: reviewTarget.businessId,
-        listingId: reviewTarget.listingId,
-        transactionRef: reviewTarget.transactionRef,
-        rating,
-        comment,
-      }),
-    });
-    if (res.ok) {
-      onNotify('Verified transaction review published.');
-      setReviewTarget(null);
-      setComment('');
-      onRefreshCatalog();
+    if (!reviewTarget || !comment.trim() || submittingReview) return;
+    setSubmittingReview(true);
+    try {
+      const res = await authFetch('/api/v1/reviews', {
+        method: 'POST',
+        body: JSON.stringify({
+          businessId: reviewTarget.businessId,
+          listingId: reviewTarget.listingId,
+          transactionRef: reviewTarget.transactionRef,
+          rating,
+          comment,
+        }),
+      });
+      if (res.ok) {
+        onNotify('Verified transaction review published.');
+        setReviewTarget(null);
+        setComment('');
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not publish review.');
+      }
+    } catch {
+      onNotify('Network error submitting review.');
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
   const handleReportTheft = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!disputeTarget || !disputeReason.trim()) return;
-    const res = await authFetch(`/api/v1/deliveries/${disputeTarget.id}/conflict`, {
-      method: 'POST',
-      body: JSON.stringify({ reason: disputeReason.trim(), category: disputeCategory }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(`Conflict opened & Escrow frozen on ${disputeTarget.trackingCode}.`);
-      setDisputeTarget(null);
-      setDisputeReason('');
-      loadWorkspace();
-    } else {
-      onNotify(data.error || 'Could not report conflict.');
+    if (!disputeTarget || !disputeReason.trim() || submittingDispute) return;
+    setSubmittingDispute(true);
+    try {
+      const res = await authFetch(`/api/v1/deliveries/${disputeTarget.id}/conflict`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: disputeReason.trim(), category: disputeCategory }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(`Conflict opened & Escrow frozen on ${disputeTarget.trackingCode}.`);
+        setDisputeTarget(null);
+        setDisputeReason('');
+        loadWorkspace();
+      } else {
+        onNotify(data.error || 'Could not report conflict.');
+      }
+    } catch {
+      onNotify('Network error opening conflict.');
+    } finally {
+      setSubmittingDispute(false);
     }
   };
 
   const handleSubmitCounterStatement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!counterTarget || !counterText.trim()) return;
-    const res = await authFetch(`/api/v1/deliveries/${counterTarget.id}/conflict-statement`, {
-      method: 'POST',
-      body: JSON.stringify({ statement: counterText.trim() }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(`Counter-statement recorded for ${counterTarget.trackingCode}.`);
-      setCounterTarget(null);
-      setCounterText('');
-      loadWorkspace();
-    } else {
-      onNotify(data.error || 'Could not submit counter-statement.');
+    if (!counterTarget || !counterText.trim() || submittingCounter) return;
+    setSubmittingCounter(true);
+    try {
+      const res = await authFetch(`/api/v1/deliveries/${counterTarget.id}/conflict-statement`, {
+        method: 'POST',
+        body: JSON.stringify({ statement: counterText.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(`Counter-statement recorded for ${counterTarget.trackingCode}.`);
+        setCounterTarget(null);
+        setCounterText('');
+        loadWorkspace();
+      } else {
+        onNotify(data.error || 'Could not submit counter-statement.');
+      }
+    } catch {
+      onNotify('Network error submitting counter-statement.');
+    } finally {
+      setSubmittingCounter(false);
     }
   };
 
@@ -384,10 +436,10 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 py-6 sm:py-8">
-      <div className="flex flex-col gap-4 border-b border-[#172B3A]/10 pb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-[#172B3A]">{t.title}</h1>
+    <div className="mx-auto w-full min-w-0 max-w-[1440px] space-y-6 px-3.5 sm:px-6 py-5 sm:py-8">
+      <div className="flex flex-col gap-4 border-b border-[#172B3A]/10 pb-5 sm:pb-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#172B3A] break-words">{t.title}</h1>
           <p className="mt-1 text-sm text-[#172B3A]/70">{t.subtitle}</p>
         </div>
 
@@ -404,7 +456,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               key={item.id}
               type="button"
               onClick={() => setTab(item.id as typeof tab)}
-              className={`min-h-[38px] rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
+              className={`min-h-[38px] rounded-md px-2.5 sm:px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
                 tab === item.id
                   ? 'bg-[#176B52] text-white'
                   : 'text-[#172B3A]/70 hover:text-[#172B3A]'
@@ -417,8 +469,9 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-[#172B3A]/10 bg-white p-12 text-center text-sm text-[#172B3A]/60">
-          Loading PostgreSQL transaction history...
+        <div className="flex items-center justify-center gap-2.5 rounded-xl border border-[#172B3A]/10 bg-white p-12 text-center text-sm text-[#172B3A]/70">
+          <Loader2 className="h-5 w-5 animate-spin text-[#176B52]" />
+          <span>Loading your activity and transaction history...</span>
         </div>
       ) : (
         <>
@@ -438,10 +491,10 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                   return (
                     <div
                       key={ord.id}
-                      className="rounded-xl border border-[#172B3A]/10 bg-white p-5"
+                      className="min-w-0 rounded-xl border border-[#172B3A]/10 bg-white p-4 sm:p-5"
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
-                        <div>
+                        <div className="min-w-0 break-words">
                           <span className="font-mono text-sm font-bold text-[#172B3A]">
                             {ord.orderNumber}
                           </span>
@@ -461,11 +514,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
 
                       <div className="mt-3 space-y-1 text-xs text-[#172B3A]/75">
                         {ord.itemsSnapshot.map((it, idx) => (
-                          <div key={idx} className="flex justify-between">
-                            <span>
+                          <div key={idx} className="flex items-start justify-between gap-2">
+                            <span className="min-w-0 break-words">
                               {it.quantity} × {it.title} {it.variant ? `(${it.variant})` : ''}
                             </span>
-                            <span className="font-mono tabular-nums">{formatEtb(it.lineTotal)}</span>
+                            <span className="shrink-0 font-mono tabular-nums">{formatEtb(it.lineTotal)}</span>
                           </div>
                         ))}
                         <div className="flex flex-wrap justify-between gap-2 pt-2 text-[#172B3A]/60">
@@ -560,7 +613,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                                   amountEtb: Number(ord.totalAmount),
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#172B3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#176B52]"
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#176B52]"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
                               Complete {ord.paymentMethod} Payment
@@ -592,7 +645,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                                       },
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-[#176B52] hover:bg-emerald-100"
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-[#176B52] hover:bg-emerald-100"
                             >
                               <Receipt className="h-3.5 w-3.5" />
                               Payment Details
@@ -602,10 +655,18 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         {canCancel && (
                           <button
                             type="button"
+                            disabled={busyActionKey === `cancel-order-${ord.id}`}
                             onClick={() => handleCancelOrder(ord.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
                           >
-                            Cancel Order
+                            {busyActionKey === `cancel-order-${ord.id}` && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            )}
+                            <span>
+                              {busyActionKey === `cancel-order-${ord.id}`
+                                ? 'Cancelling...'
+                                : 'Cancel Order'}
+                            </span>
                           </button>
                         )}
                         <button
@@ -620,7 +681,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               subtitle: biz?.businessName || 'Vendor',
                             })
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
                           {t.liveChat}
@@ -634,7 +695,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               transactionRef: ord.orderNumber,
                             })
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                         >
                           <Star className="h-3.5 w-3.5 text-[#F4A62A]" />
                           Submit Verified Review
@@ -668,10 +729,10 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                   return (
                     <div
                       key={b.id}
-                      className="rounded-xl border border-[#172B3A]/10 bg-white p-5"
+                      className="min-w-0 rounded-xl border border-[#172B3A]/10 bg-white p-4 sm:p-5"
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
-                        <div>
+                        <div className="min-w-0 break-words">
                           <span className="font-mono text-sm font-bold text-[#172B3A]">
                             {b.bookingReference}
                           </span>
@@ -690,7 +751,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                       </div>
 
                       <div className="mt-3 space-y-1 text-xs text-[#172B3A]/75">
-                        <p>
+                        <p className="break-words">
                           Provider: {biz?.businessName} · Date: {b.scheduledDate}
                           {b.endDate ? ` to ${b.endDate}` : ` at ${b.scheduledTime}`} · Payment:{' '}
                           <span className="font-mono font-semibold">
@@ -698,9 +759,9 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           </span>
                         </p>
                         {b.priceBreakdown.map((p, idx) => (
-                          <div key={idx} className="flex justify-between">
-                            <span>{p.label}</span>
-                            <span className="font-mono tabular-nums">{formatEtb(p.amount)}</span>
+                          <div key={idx} className="flex items-start justify-between gap-2">
+                            <span className="min-w-0 break-words">{p.label}</span>
+                            <span className="shrink-0 font-mono tabular-nums">{formatEtb(p.amount)}</span>
                           </div>
                         ))}
                       </div>
@@ -721,7 +782,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                                   amountEtb: Number(b.quotedPrice || b.agreedPrice),
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#172B3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#176B52]"
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#176B52]"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
                               Complete {b.paymentMethod} Payment
@@ -752,7 +813,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                                       },
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-[#176B52] hover:bg-emerald-100"
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-[#176B52] hover:bg-emerald-100"
                             >
                               <Receipt className="h-3.5 w-3.5" />
                               Payment Details
@@ -774,7 +835,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               isOwner: false,
                             })
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
                           {t.liveChat} &amp; Contracts
@@ -782,10 +843,18 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         {b.bookingStatus === 'QUOTED' && !b.quoteApproved && (
                           <button
                             type="button"
+                            disabled={busyActionKey === `quote-${b.id}`}
                             onClick={() => handleApproveQuote(b.id)}
-                            className="rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white"
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
                           >
-                            Approve Revised Quote ({formatEtb(b.quotedPrice || b.agreedPrice)})
+                            {busyActionKey === `quote-${b.id}` && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            )}
+                            <span>
+                              {busyActionKey === `quote-${b.id}`
+                                ? 'Approving...'
+                                : `Approve Revised Quote (${formatEtb(b.quotedPrice || b.agreedPrice)})`}
+                            </span>
                           </button>
                         )}
                         <button
@@ -797,7 +866,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               transactionRef: b.bookingReference,
                             })
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                         >
                           <Star className="h-3.5 w-3.5 text-[#F4A62A]" />
                           Submit Verified Review
@@ -1234,30 +1303,55 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         )}
                         <button
                           type="button"
+                          disabled={busyActionKey === `ad-toggle-${ad.id}`}
                           onClick={async () => {
-                            const next =
-                              ad.availabilityStatus === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
-                            await businessApi.updateAvailability(ad.id, { availabilityStatus: next });
-                            onNotify(`"${ad.title}" marked ${next}.`);
-                            await loadWorkspace();
-                            onRefreshCatalog();
+                            if (busyActionKey === `ad-toggle-${ad.id}`) return;
+                            setBusyActionKey(`ad-toggle-${ad.id}`);
+                            try {
+                              const next =
+                                ad.availabilityStatus === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
+                              await businessApi.updateAvailability(ad.id, { availabilityStatus: next });
+                              onNotify(`"${ad.title}" marked ${next}.`);
+                              await loadWorkspace();
+                              onRefreshCatalog();
+                            } catch {
+                              onNotify('Could not update ad availability.');
+                            } finally {
+                              setBusyActionKey(null);
+                            }
                           }}
-                          className="min-h-[34px] rounded-md border border-[#176B52]/30 px-2.5 py-1 font-semibold text-[#176B52]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#176B52]/30 px-2.5 py-1 font-semibold text-[#176B52] disabled:opacity-60"
                         >
-                          {ad.availabilityStatus}
+                          {busyActionKey === `ad-toggle-${ad.id}` && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
+                          <span>{ad.availabilityStatus}</span>
                         </button>
                         <button
                           type="button"
+                          disabled={busyActionKey === `ad-del-${ad.id}`}
                           onClick={async () => {
-                            await jobSeekerApi.remove(ad.id);
-                            onNotify(`Removed "${ad.title}".`);
-                            await loadWorkspace();
-                            onRefreshCatalog();
+                            if (busyActionKey === `ad-del-${ad.id}`) return;
+                            setBusyActionKey(`ad-del-${ad.id}`);
+                            try {
+                              await jobSeekerApi.remove(ad.id);
+                              onNotify(`Removed "${ad.title}".`);
+                              await loadWorkspace();
+                              onRefreshCatalog();
+                            } catch {
+                              onNotify('Could not remove job seeker advertisement.');
+                            } finally {
+                              setBusyActionKey(null);
+                            }
                           }}
                           aria-label={`Remove ${ad.title}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-md border border-red-200 text-red-700 hover:bg-red-50"
+                          className="flex h-9 w-9 items-center justify-center rounded-md border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-60"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          {busyActionKey === `ad-del-${ad.id}` ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
                         </button>
                       </div>
                     </div>
@@ -1329,12 +1423,12 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-[#172B3A]/45 p-2 sm:items-center sm:p-4">
           <form
             onSubmit={handleSubmitReview}
-            className="w-full max-w-md space-y-4 overflow-x-hidden rounded-xl bg-white p-5 shadow-2xl sm:p-6"
+            className="w-full max-w-md max-h-[92dvh] overflow-y-auto space-y-4 overflow-x-hidden rounded-xl bg-white p-4 shadow-2xl sm:p-6"
           >
             <h2 className="font-display text-lg font-semibold text-[#172B3A]">
               Verified Transaction Review
             </h2>
-            <p className="font-mono text-xs text-[#172B3A]/60">
+            <p className="font-mono text-xs text-[#172B3A]/60 break-all">
               Reference: {reviewTarget.transactionRef}
             </p>
             <div>
@@ -1364,19 +1458,21 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                 className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs"
               />
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setReviewTarget(null)}
-                className="rounded-lg border border-[#172B3A]/15 px-4 py-2 text-xs font-semibold"
+                className="min-h-[40px] rounded-lg border border-[#172B3A]/15 px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white"
+                disabled={submittingReview}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
-                Publish Review
+                {submittingReview && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{submittingReview ? 'Publishing...' : 'Publish Review'}</span>
               </button>
             </div>
           </form>
@@ -1387,7 +1483,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-[#172B3A]/50 p-2 sm:items-center sm:p-4">
           <form
             onSubmit={handleReportTheft}
-            className="w-full max-w-md space-y-4 overflow-x-hidden rounded-xl bg-white p-5 shadow-2xl sm:p-6"
+            className="w-full max-w-md max-h-[92dvh] overflow-y-auto space-y-4 overflow-x-hidden rounded-xl bg-white p-4 shadow-2xl sm:p-6"
           >
             <h2 className="font-display text-lg font-bold text-red-700">
               {t.reportTheftBtn} · {disputeTarget.trackingCode}
@@ -1418,7 +1514,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               placeholder="Explain missing parcel, wrong item, unauthorized handover, or damage..."
               className="w-full rounded-lg border border-[#172B3A]/20 p-3 text-xs"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDisputeTarget(null)}
@@ -1428,9 +1524,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="min-h-[40px] rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white"
+                disabled={submittingDispute}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
-                Open Conflict & Freeze Escrow
+                {submittingDispute && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{submittingDispute ? 'Freezing Escrow...' : 'Open Conflict & Freeze Escrow'}</span>
               </button>
             </div>
           </form>
@@ -1441,7 +1539,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-[#172B3A]/50 p-2 sm:items-center sm:p-4">
           <form
             onSubmit={handleSubmitCounterStatement}
-            className="w-full max-w-md space-y-4 overflow-x-hidden rounded-xl bg-white p-5 shadow-2xl sm:p-6"
+            className="w-full max-w-md max-h-[92dvh] overflow-y-auto space-y-4 overflow-x-hidden rounded-xl bg-white p-4 shadow-2xl sm:p-6"
           >
             <h2 className="font-display text-lg font-bold text-[#172B3A]">
               Submit Counter-Statement · {counterTarget.trackingCode}
@@ -1457,7 +1555,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               placeholder="Provide sender/receiver evidence for Admin resolution..."
               className="w-full rounded-lg border border-[#172B3A]/20 p-3 text-xs"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCounterTarget(null)}
@@ -1467,9 +1565,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="min-h-[40px] rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white"
+                disabled={submittingCounter}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
-                Submit Counter-Statement
+                {submittingCounter && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{submittingCounter ? 'Submitting...' : 'Submit Counter-Statement'}</span>
               </button>
             </div>
           </form>

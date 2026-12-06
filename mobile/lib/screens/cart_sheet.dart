@@ -5,6 +5,7 @@ import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/listing_policy.dart';
+import '../widgets/loading_helpers.dart';
 import '../widgets/payment_gateway_sheet.dart';
 import '../widgets/smart_image.dart';
 import 'auth_sheet.dart';
@@ -469,12 +470,15 @@ class _CartSheetState extends State<CartSheet> {
                     const SizedBox(height: 14),
                     SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton.icon(
+                      child: ElevatedButton(
                         onPressed: _submitting ? null : _checkout,
-                        icon: const Icon(Icons.check_circle_outline_rounded),
-                        label: Text(_submitting
-                            ? 'Submitting Order...'
-                            : 'Place Order (${AppConfig.formatEtb(grandTotal)})'),
+                        child: LoadingLabelRow(
+                          loading: _submitting,
+                          icon: Icons.check_circle_outline_rounded,
+                          label:
+                              'Place Order (${AppConfig.formatEtb(grandTotal)})',
+                          loadingLabel: 'Submitting Order...',
+                        ),
                       ),
                     ),
                   ],

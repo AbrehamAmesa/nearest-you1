@@ -40,8 +40,8 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-[#172B3A]/45 p-2 backdrop-blur-[2px] sm:items-center sm:p-4">
-      <div className="max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-xl border border-[#172B3A]/10 bg-white shadow-2xl">
-        <div className="flex items-center justify-between gap-2 border-b border-[#172B3A]/10 px-4 py-3.5 sm:px-6 sm:py-4">
+      <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#172B3A]/10 bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#172B3A]/10 px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="truncate font-display text-base font-semibold text-[#172B3A] sm:text-lg">
               Side-by-Side Price & Service Comparison
@@ -60,7 +60,7 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
           </button>
         </div>
 
-        <div className="overflow-x-auto p-4 sm:p-6">
+        <div className="flex-1 overflow-auto p-4 sm:p-6">
           {listings.length === 0 ? (
             <p className="py-10 text-center text-sm text-[#172B3A]/60">
               Select up to 3 listings using "+ Compare" to inspect prices side by side.
@@ -251,7 +251,7 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                             onClose();
                             onSelectListing(item);
                           }}
-                          className="rounded-lg bg-[#176B52] px-3 py-2 text-xs font-semibold text-white hover:bg-[#125641]"
+                          className="min-h-[40px] rounded-lg bg-[#176B52] px-3 py-2 text-xs font-semibold text-white hover:bg-[#125641] whitespace-nowrap"
                         >
                           {mine ? 'View / Edit My Ad' : 'Inspect & Proceed'}
                         </button>

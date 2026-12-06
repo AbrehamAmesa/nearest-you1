@@ -8,6 +8,7 @@ import {
   FileText,
   KeyRound,
   Landmark,
+  Loader2,
   MapPin,
   Plus,
   Power,
@@ -179,6 +180,8 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     payoEnabled: true,
   });
   const [savingCommAcct, setSavingCommAcct] = useState(false);
+  const [loadingPortal, setLoadingPortal] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   useEffect(() => {
     setTaxRate(policy.taxRatePercent);
@@ -204,10 +207,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const loadAdminData = async () => {
     if (!firebaseUser) return;
     setAccessDeniedMsg(null);
+    setLoadingPortal(true);
     try {
       const res = await authFetch('/api/v1/admin/portal');
       if (res.status === 403) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         setAccessDeniedMsg(err.error || 'Administrator privileges required.');
         return;
       }
@@ -260,6 +264,8 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         .catch(() => {});
     } catch (err) {
       console.error(err);
+    } finally {
+      setLoadingPortal(false);
     }
   };
 
@@ -320,79 +326,100 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
   const handleSaveDocumentType = async (e: React.FormEvent) => {
     e.preventDefault();
-    const isEdit = editingDocTypeId !== null;
-    const url = isEdit
-      ? `/api/v1/admin/document-types/${editingDocTypeId}`
-      : '/api/v1/admin/document-types';
-    const res = await authFetch(url, {
-      method: isEdit ? 'PUT' : 'POST',
-      body: JSON.stringify({
-        documentName: dtName,
-        documentCode: dtCode || undefined,
-        documentNameAm: dtNameAm || dtName,
-        documentNameOm: dtNameOm || dtName,
-        description: dtDescription,
-        defaultMandatory: dtDefaultMandatory,
-        defaultRequiresDocumentNumber: dtDefaultDocNumber,
-        ...(isEdit ? { status: dtStatus } : {}),
-      }),
-    });
-    if (res.ok) {
-      const saved: DocumentType = await res.json();
-      onNotify(
-        isEdit
-          ? `Document Type "${saved.documentName}" updated.`
-          : `Document Type "${saved.documentName}" registered. You can now map it to services below.`
-      );
-      if (!isEdit && saved.status === 'ACTIVE') {
-        setReqDocumentTypeId(saved.id);
-        setReqMandatory(saved.defaultMandatory);
-        setReqDocNumber(saved.defaultRequiresDocumentNumber);
+    setBusyKey('doc-type-save');
+    try {
+      const isEdit = editingDocTypeId !== null;
+      const url = isEdit
+        ? `/api/v1/admin/document-types/${editingDocTypeId}`
+        : '/api/v1/admin/document-types';
+      const res = await authFetch(url, {
+        method: isEdit ? 'PUT' : 'POST',
+        body: JSON.stringify({
+          documentName: dtName,
+          documentCode: dtCode || undefined,
+          documentNameAm: dtNameAm || dtName,
+          documentNameOm: dtNameOm || dtName,
+          description: dtDescription,
+          defaultMandatory: dtDefaultMandatory,
+          defaultRequiresDocumentNumber: dtDefaultDocNumber,
+          ...(isEdit ? { status: dtStatus } : {}),
+        }),
+      });
+      if (res.ok) {
+        const saved: DocumentType = await res.json();
+        onNotify(
+          isEdit
+            ? `Document Type "${saved.documentName}" updated.`
+            : `Document Type "${saved.documentName}" registered. You can now map it to services below.`
+        );
+        if (!isEdit && saved.status === 'ACTIVE') {
+          setReqDocumentTypeId(saved.id);
+          setReqMandatory(saved.defaultMandatory);
+          setReqDocNumber(saved.defaultRequiresDocumentNumber);
+        }
+        resetDocTypeForm();
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not save document type.');
       }
-      resetDocTypeForm();
-      loadAdminData();
-      onRefreshCatalog();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not save document type.');
+    } catch {
+      onNotify('Network error saving document type.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleToggleDocTypeStatus = async (dt: DocumentType) => {
-    const nextStatus = dt.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    const res = await authFetch(`/api/v1/admin/document-types/${dt.id}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        documentName: dt.documentName,
-        documentCode: dt.documentCode,
-        documentNameAm: dt.documentNameAm || dt.documentName,
-        documentNameOm: dt.documentNameOm || dt.documentName,
-        description: dt.description,
-        defaultMandatory: dt.defaultMandatory,
-        defaultRequiresDocumentNumber: dt.defaultRequiresDocumentNumber,
-        status: nextStatus,
-      }),
-    });
-    if (res.ok) {
-      onNotify(`Document Type "${dt.documentName}" marked ${nextStatus}.`);
-      loadAdminData();
-      onRefreshCatalog();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not update document type status.');
+    setBusyKey(`doc-toggle-${dt.id}`);
+    try {
+      const nextStatus = dt.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+      const res = await authFetch(`/api/v1/admin/document-types/${dt.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          documentName: dt.documentName,
+          documentCode: dt.documentCode,
+          documentNameAm: dt.documentNameAm || dt.documentName,
+          documentNameOm: dt.documentNameOm || dt.documentName,
+          description: dt.description,
+          defaultMandatory: dt.defaultMandatory,
+          defaultRequiresDocumentNumber: dt.defaultRequiresDocumentNumber,
+          status: nextStatus,
+        }),
+      });
+      if (res.ok) {
+        onNotify(`Document Type "${dt.documentName}" marked ${nextStatus}.`);
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not update document type status.');
+      }
+    } catch {
+      onNotify('Network error updating document type status.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleDeleteDocType = async (dt: DocumentType) => {
-    const res = await authFetch(`/api/v1/admin/document-types/${dt.id}`, { method: 'DELETE' });
-    if (res.ok) {
-      onNotify(`Document Type "${dt.documentName}" deleted.`);
-      if (editingDocTypeId === dt.id) resetDocTypeForm();
-      loadAdminData();
-      onRefreshCatalog();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not delete document type.');
+    setBusyKey(`doc-del-${dt.id}`);
+    try {
+      const res = await authFetch(`/api/v1/admin/document-types/${dt.id}`, { method: 'DELETE' });
+      if (res.ok) {
+        onNotify(`Document Type "${dt.documentName}" deleted.`);
+        if (editingDocTypeId === dt.id) resetDocTypeForm();
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not delete document type.');
+      }
+    } catch {
+      onNotify('Network error deleting document type.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -411,34 +438,51 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       onNotify('Register and select an active Document Type first before mapping.');
       return;
     }
-    const chosenDoc = documentTypes.find((d) => d.id === reqDocumentTypeId);
-    const res = await authFetch('/api/v1/admin/requirements', {
-      method: 'POST',
-      body: JSON.stringify({
-        categoryId: reqCategoryId,
-        documentTypeId: reqDocumentTypeId,
-        description: reqDescription,
-        isMandatory: reqMandatory,
-        requiresDocumentNumber: reqDocNumber,
-      }),
-    });
-    if (res.ok) {
-      onNotify(`Mapped "${chosenDoc?.documentName || 'Document Type'}" to service.`);
-      setReqDescription('');
-      loadAdminData();
-      onRefreshCatalog();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not map document requirement.');
+    setBusyKey('req-add');
+    try {
+      const chosenDoc = documentTypes.find((d) => d.id === reqDocumentTypeId);
+      const res = await authFetch('/api/v1/admin/requirements', {
+        method: 'POST',
+        body: JSON.stringify({
+          categoryId: reqCategoryId,
+          documentTypeId: reqDocumentTypeId,
+          description: reqDescription,
+          isMandatory: reqMandatory,
+          requiresDocumentNumber: reqDocNumber,
+        }),
+      });
+      if (res.ok) {
+        onNotify(`Mapped "${chosenDoc?.documentName || 'Document Type'}" to service.`);
+        setReqDescription('');
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not map document requirement.');
+      }
+    } catch {
+      onNotify('Network error mapping document requirement.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleDeleteRequirement = async (id: number) => {
-    const res = await authFetch(`/api/v1/admin/requirements/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      onNotify('Service document mapping removed.');
-      loadAdminData();
-      onRefreshCatalog();
+    setBusyKey(`req-del-${id}`);
+    try {
+      const res = await authFetch(`/api/v1/admin/requirements/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        onNotify('Service document mapping removed.');
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not remove document mapping.');
+      }
+    } catch {
+      onNotify('Network error removing document mapping.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -446,25 +490,32 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     regId: number,
     status: 'VERIFIED' | 'REJECTED' | 'REVOKED'
   ) => {
-    const res = await authFetch(`/api/v1/admin/providers/${regId}/verify`, {
-      method: 'POST',
-      body: JSON.stringify({
-        status,
-        reviewNotes: reviewNoteInput[regId] || undefined,
-      }),
-    });
-    if (res.ok) {
-      onNotify(
-        status === 'REVOKED'
-          ? 'Provider authority and roles revoked.'
-          : `Provider KYC registration marked ${status}.`
-      );
-      await refreshProfile();
-      loadAdminData();
-      onRefreshCatalog();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not update provider verification status.');
+    setBusyKey(`kyc-${regId}-${status}`);
+    try {
+      const res = await authFetch(`/api/v1/admin/providers/${regId}/verify`, {
+        method: 'POST',
+        body: JSON.stringify({
+          status,
+          reviewNotes: reviewNoteInput[regId] || undefined,
+        }),
+      });
+      if (res.ok) {
+        onNotify(
+          status === 'REVOKED'
+            ? 'Provider authority and roles revoked.'
+            : `Provider KYC registration marked ${status}.`
+        );
+        await refreshProfile();
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not update provider verification status.');
+      }
+    } catch {
+      onNotify('Network error updating provider verification status.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -472,21 +523,28 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     id: number,
     verificationStatus: 'APPROVED' | 'REJECTED' | 'REVOKED'
   ) => {
-    const res = await authFetch(`/api/v1/admin/businesses/${id}/verify`, {
-      method: 'POST',
-      body: JSON.stringify({ verificationStatus }),
-    });
-    if (res.ok) {
-      onNotify(
-        verificationStatus === 'REVOKED'
-          ? 'Business approval authority revoked.'
-          : `Business verification set to ${verificationStatus}.`
-      );
-      loadAdminData();
-      onRefreshCatalog();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not update business verification status.');
+    setBusyKey(`biz-${id}-${verificationStatus}`);
+    try {
+      const res = await authFetch(`/api/v1/admin/businesses/${id}/verify`, {
+        method: 'POST',
+        body: JSON.stringify({ verificationStatus }),
+      });
+      if (res.ok) {
+        onNotify(
+          verificationStatus === 'REVOKED'
+            ? 'Business approval authority revoked.'
+            : `Business verification set to ${verificationStatus}.`
+        );
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not update business verification status.');
+      }
+    } catch {
+      onNotify('Network error updating business verification status.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -522,100 +580,128 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    const isEdit = editingCategoryId !== null;
-    const url = isEdit
-      ? `/api/v1/admin/categories/${editingCategoryId}`
-      : '/api/v1/admin/categories';
-    const res = await authFetch(url, {
-      method: isEdit ? 'PUT' : 'POST',
-      body: JSON.stringify({
-        name: catName,
-        nameAm: catNameAm || catName,
-        nameOm: catNameOm || catName,
-        description: catDescription,
-        categoryType: catType,
-        defaultListingType: catDefaultListingType,
-        commissionRate: Number(catCommission),
-        minPriceEtb: Number(catMinPrice),
-        requiresVerification: catRequiresVerification,
-        displayOrder: Number(catDisplayOrder) || 1,
-        ...(isEdit ? { status: catStatus } : {}),
-      }),
-    });
-    if (res.ok) {
-      onNotify(
-        isEdit
-          ? `Service "${catName}" updated dynamically.`
-          : `Service "${catName}" registered dynamically.`
-      );
-      resetCategoryForm();
-      loadAdminData();
-      onRefreshCatalog();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not save dynamic service.');
+    setBusyKey('cat-save');
+    try {
+      const isEdit = editingCategoryId !== null;
+      const url = isEdit
+        ? `/api/v1/admin/categories/${editingCategoryId}`
+        : '/api/v1/admin/categories';
+      const res = await authFetch(url, {
+        method: isEdit ? 'PUT' : 'POST',
+        body: JSON.stringify({
+          name: catName,
+          nameAm: catNameAm || catName,
+          nameOm: catNameOm || catName,
+          description: catDescription,
+          categoryType: catType,
+          defaultListingType: catDefaultListingType,
+          commissionRate: Number(catCommission),
+          minPriceEtb: Number(catMinPrice),
+          requiresVerification: catRequiresVerification,
+          displayOrder: Number(catDisplayOrder) || 1,
+          ...(isEdit ? { status: catStatus } : {}),
+        }),
+      });
+      if (res.ok) {
+        onNotify(
+          isEdit
+            ? `Service "${catName}" updated dynamically.`
+            : `Service "${catName}" registered dynamically.`
+        );
+        resetCategoryForm();
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not save dynamic service.');
+      }
+    } catch {
+      onNotify('Network error saving dynamic service.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleToggleCategoryStatus = async (c: Category) => {
-    const nextStatus = c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    const res = await authFetch(`/api/v1/admin/categories/${c.id}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (res.ok) {
-      onNotify(`Service "${c.name}" marked ${nextStatus}.`);
-      loadAdminData();
-      onRefreshCatalog();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not change service status.');
+    setBusyKey(`cat-toggle-${c.id}`);
+    try {
+      const nextStatus = c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+      const res = await authFetch(`/api/v1/admin/categories/${c.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        onNotify(`Service "${c.name}" marked ${nextStatus}.`);
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not change service status.');
+      }
+    } catch {
+      onNotify('Network error changing service status.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleDeleteCategory = async (c: Category) => {
-    const res = await authFetch(`/api/v1/admin/categories/${c.id}`, { method: 'DELETE' });
-    if (res.ok) {
-      onNotify(`Service "${c.name}" deleted.`);
-      if (editingCategoryId === c.id) resetCategoryForm();
-      loadAdminData();
-      onRefreshCatalog();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not delete service.');
+    setBusyKey(`cat-del-${c.id}`);
+    try {
+      const res = await authFetch(`/api/v1/admin/categories/${c.id}`, { method: 'DELETE' });
+      if (res.ok) {
+        onNotify(`Service "${c.name}" deleted.`);
+        if (editingCategoryId === c.id) resetCategoryForm();
+        loadAdminData();
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not delete service.');
+      }
+    } catch {
+      onNotify('Network error deleting service.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleSavePolicy = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clampedCommission = Math.min(50, Math.max(0, Number(defaultCommissionPercent) || 0));
-    const res = await authFetch('/api/v1/admin/pricing-policy', {
-      method: 'PUT',
-      body: JSON.stringify({
-        currency: 'ETB',
-        taxRatePercent: Number(taxRate),
-        defaultCommissionPercent: clampedCommission,
-        applyCommissionToAllCategories,
-        deliveryBaseFee: Number(deliveryBase),
-        deliveryPerKmRate: Number(deliveryPerKm),
-        expressMultiplier: 1.4,
-        rideBaseFare: Number(rideBase),
-        ridePerKmRate: Number(ridePerKm),
-        deliveryMatchRadiusKm: Math.max(1, Number(matchRadiusKm) || 5),
-      }),
-    });
-    if (res.ok) {
-      onNotify(
-        applyCommissionToAllCategories
-          ? `Platform policy and ${clampedCommission}% commission updated across all categories.`
-          : 'Platform pricing, commission rate, VAT, and delivery match radius updated.'
-      );
-      setApplyCommissionToAllCategories(false);
-      onRefreshCatalog();
-      loadAdminData();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not update platform policy.');
+    setBusyKey('policy-save');
+    try {
+      const clampedCommission = Math.min(50, Math.max(0, Number(defaultCommissionPercent) || 0));
+      const res = await authFetch('/api/v1/admin/pricing-policy', {
+        method: 'PUT',
+        body: JSON.stringify({
+          currency: 'ETB',
+          taxRatePercent: Number(taxRate),
+          defaultCommissionPercent: clampedCommission,
+          applyCommissionToAllCategories,
+          deliveryBaseFee: Number(deliveryBase),
+          deliveryPerKmRate: Number(deliveryPerKm),
+          expressMultiplier: 1.4,
+          rideBaseFare: Number(rideBase),
+          ridePerKmRate: Number(ridePerKm),
+          deliveryMatchRadiusKm: Math.max(1, Number(matchRadiusKm) || 5),
+        }),
+      });
+      if (res.ok) {
+        onNotify(
+          applyCommissionToAllCategories
+            ? `Platform policy and ${clampedCommission}% commission updated across all categories.`
+            : 'Platform pricing, commission rate, VAT, and delivery match radius updated.'
+        );
+        setApplyCommissionToAllCategories(false);
+        onRefreshCatalog();
+        loadAdminData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not update platform policy.');
+      }
+    } catch {
+      onNotify('Network error updating platform policy.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -629,24 +715,31 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
   const handleSaveGovernance = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await authFetch('/api/v1/admin/onboarding-governance', {
-      method: 'PUT',
-      body: JSON.stringify({
-        minAccountAgeDays: Math.max(0, Number(minAccountAgeDays) || 30),
-        qrExpiryMinutes: Math.max(1, Number(qrExpiryMinutes) || 10),
-        allowedVoucherRoles,
-        exceptionalVoucherRoles,
-        allowedApproverRoles,
-        requirePeerQrAfterFirstProvider,
-      }),
-    });
-    if (res.ok) {
-      onNotify('Onboarding Peer QR & Role Approval governance saved.');
-      onRefreshCatalog();
-      loadAdminData();
-    } else {
-      const err = await res.json();
-      onNotify(err.error || 'Could not save onboarding governance.');
+    setBusyKey('gov-save');
+    try {
+      const res = await authFetch('/api/v1/admin/onboarding-governance', {
+        method: 'PUT',
+        body: JSON.stringify({
+          minAccountAgeDays: Math.max(0, Number(minAccountAgeDays) || 30),
+          qrExpiryMinutes: Math.max(1, Number(qrExpiryMinutes) || 10),
+          allowedVoucherRoles,
+          exceptionalVoucherRoles,
+          allowedApproverRoles,
+          requirePeerQrAfterFirstProvider,
+        }),
+      });
+      if (res.ok) {
+        onNotify('Onboarding Peer QR & Role Approval governance saved.');
+        onRefreshCatalog();
+        loadAdminData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not save onboarding governance.');
+      }
+    } catch {
+      onNotify('Network error saving onboarding governance.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -676,69 +769,97 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   };
 
   const handleToggleUserStatus = async (u: DbUserRecord) => {
-    const next = u.accountStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-    const res = await authFetch(`/api/v1/admin/users/${u.id}/status`, {
-      method: 'POST',
-      body: JSON.stringify({ accountStatus: next }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(`User ${u.email} marked ${next}.`);
-      loadAdminData();
-    } else {
-      onNotify(data.error || 'Could not update user status.');
+    setBusyKey(`user-status-${u.id}`);
+    try {
+      const next = u.accountStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+      const res = await authFetch(`/api/v1/admin/users/${u.id}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ accountStatus: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(`User ${u.email} marked ${next}.`);
+        loadAdminData();
+      } else {
+        onNotify(data.error || 'Could not update user status.');
+      }
+    } catch {
+      onNotify('Network error updating user status.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleToggleAdminRole = async (u: DbUserRecord) => {
-    const nextAdmin = !u.isAdmin;
-    const res = await authFetch(`/api/v1/admin/users/${u.id}/admin-role`, {
-      method: 'POST',
-      body: JSON.stringify({ isAdmin: nextAdmin }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(`${u.email} Admin access ${nextAdmin ? 'granted' : 'revoked'}.`);
-      await refreshProfile();
-      loadAdminData();
-    } else {
-      onNotify(data.error || 'Could not update admin role.');
+    setBusyKey(`user-admin-${u.id}`);
+    try {
+      const nextAdmin = !u.isAdmin;
+      const res = await authFetch(`/api/v1/admin/users/${u.id}/admin-role`, {
+        method: 'POST',
+        body: JSON.stringify({ isAdmin: nextAdmin }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(`${u.email} Admin access ${nextAdmin ? 'granted' : 'revoked'}.`);
+        await refreshProfile();
+        loadAdminData();
+      } else {
+        onNotify(data.error || 'Could not update admin role.');
+      }
+    } catch {
+      onNotify('Network error updating admin role.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleToggleEarlyVouch = async (u: DbUserRecord) => {
-    const next = !u.canVouchEarly;
-    const res = await authFetch(`/api/v1/admin/users/${u.id}/vouch-early`, {
-      method: 'POST',
-      body: JSON.stringify({ canVouchEarly: next }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(
-        `${u.email} 1-month tenure bypass ${next ? 'granted (can vouch early)' : 'revoked'}.`
-      );
-      await refreshProfile();
-      loadAdminData();
-    } else {
-      onNotify(data.error || 'Could not update early vouch privilege.');
+    setBusyKey(`user-vouch-${u.id}`);
+    try {
+      const next = !u.canVouchEarly;
+      const res = await authFetch(`/api/v1/admin/users/${u.id}/vouch-early`, {
+        method: 'POST',
+        body: JSON.stringify({ canVouchEarly: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(
+          `${u.email} 1-month tenure bypass ${next ? 'granted (can vouch early)' : 'revoked'}.`
+        );
+        await refreshProfile();
+        loadAdminData();
+      } else {
+        onNotify(data.error || 'Could not update early vouch privilege.');
+      }
+    } catch {
+      onNotify('Network error updating early vouch privilege.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleToggleSpecificRole = async (u: DbUserRecord, role: string) => {
-    const current = new Set(u.roles || ['CUSTOMER']);
-    if (current.has(role)) current.delete(role);
-    else current.add(role);
-    const res = await authFetch(`/api/v1/admin/users/${u.id}/roles`, {
-      method: 'POST',
-      body: JSON.stringify({ roles: Array.from(current) }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(`Updated roles for ${u.email}: ${(data.roles || []).join(', ')}`);
-      await refreshProfile();
-      loadAdminData();
-    } else {
-      onNotify(data.error || 'Could not update user roles.');
+    setBusyKey(`user-role-${u.id}-${role}`);
+    try {
+      const current = new Set(u.roles || ['CUSTOMER']);
+      if (current.has(role)) current.delete(role);
+      else current.add(role);
+      const res = await authFetch(`/api/v1/admin/users/${u.id}/roles`, {
+        method: 'POST',
+        body: JSON.stringify({ roles: Array.from(current) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(`Updated roles for ${u.email}: ${(data.roles || []).join(', ')}`);
+        await refreshProfile();
+        loadAdminData();
+      } else {
+        onNotify(data.error || 'Could not update user roles.');
+      }
+    } catch {
+      onNotify('Network error updating user roles.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -746,18 +867,25 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     id: number,
     resolution: 'REFUND_SENDER' | 'RELEASE_DRIVER' | 'SPLIT_SETTLEMENT' | 'REASSIGN_DRIVER'
   ) => {
-    const note = (conflictNotes[id] || '').trim();
-    const res = await authFetch(`/api/v1/admin/deliveries/${id}/resolve-conflict`, {
-      method: 'POST',
-      body: JSON.stringify({ resolution, note: note || undefined }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(`Conflict resolved: ${resolution.replace('_', ' ')}.`);
-      loadAdminData();
-      if (tab === 'TAX_REPORT') loadTaxReport();
-    } else {
-      onNotify(data.error || 'Could not resolve delivery conflict.');
+    setBusyKey(`conflict-${id}-${resolution}`);
+    try {
+      const note = (conflictNotes[id] || '').trim();
+      const res = await authFetch(`/api/v1/admin/deliveries/${id}/resolve-conflict`, {
+        method: 'POST',
+        body: JSON.stringify({ resolution, note: note || undefined }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(`Conflict resolved: ${resolution.replace('_', ' ')}.`);
+        loadAdminData();
+        if (tab === 'TAX_REPORT') loadTaxReport();
+      } else {
+        onNotify(data.error || 'Could not resolve delivery conflict.');
+      }
+    } catch {
+      onNotify('Network error resolving delivery conflict.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -846,12 +974,23 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 sm:space-y-8 px-4 sm:px-6 py-6 sm:py-8">
+    <div className="mx-auto max-w-[1440px] space-y-6 sm:space-y-8 px-3.5 sm:px-6 py-5 sm:py-8">
       {/* Header & Tabs */}
       <div className="flex flex-col gap-4 border-b border-[#172B3A]/10 pb-6 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#172B3A]">{t.title}</h1>
-          <p className="mt-1 text-sm text-[#172B3A]/70">{t.subtitle}</p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#172B3A]">{t.title}</h1>
+            <p className="mt-1 text-sm text-[#172B3A]/70">{t.subtitle}</p>
+          </div>
+          <button
+            type="button"
+            disabled={loadingPortal}
+            onClick={loadAdminData}
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingPortal ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{loadingPortal ? 'Syncing...' : 'Refresh'}</span>
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-1 rounded-lg border border-[#172B3A]/10 bg-white p-1">
@@ -880,15 +1019,22 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         </div>
       </div>
 
+      {loadingPortal && usersList.length === 0 && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-[#172B3A]/10 bg-white px-4 py-3 text-xs text-[#172B3A]/75">
+          <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
+          <span>Loading platform governance, verification queues, and fiscal data...</span>
+        </div>
+      )}
+
       {/* Active Admin Account Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#176B52]/25 bg-white px-5 py-3.5 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <KeyRound className="h-4 w-4 text-[#176B52]" />
-          <span className="font-semibold text-[#172B3A]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#176B52]/25 bg-white px-3.5 sm:px-5 py-3.5 text-xs">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
+          <KeyRound className="h-4 w-4 shrink-0 text-[#176B52]" />
+          <span className="font-semibold text-[#172B3A] break-all">
             Active Admin: {dbUser?.email || firebaseUser.email}
           </span>
-          <span className="text-[#172B3A]/40">·</span>
-          <span className="font-semibold text-[#176B52]">
+          <span className="hidden sm:inline text-[#172B3A]/40">·</span>
+          <span className="font-semibold text-[#176B52] break-all">
             Configured Admins ({adminUsers.length}):{' '}
             {adminUsers.map((a) => a.email).join(', ') || dbUser?.email || firebaseUser.email}
           </span>
@@ -897,7 +1043,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           <button
             type="button"
             onClick={() => setTab('TAX_REPORT')}
-            className="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-3 py-1 font-semibold text-red-700"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-red-50 px-3 py-1 font-semibold text-red-700"
           >
             <AlertTriangle className="h-3.5 w-3.5" />
             {disputedDeliveries.length} Frozen Escrow Dispute(s)
@@ -965,7 +1111,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           <div className="grid gap-8 lg:grid-cols-12">
             <form
               onSubmit={handleSaveDocumentType}
-              className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-6 lg:col-span-5"
+              className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-5"
             >
               <div className="flex items-start justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
                 <div>
@@ -1096,13 +1242,19 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full min-h-[42px] rounded-lg bg-[#172B3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#176B52]"
+                disabled={busyKey === 'doc-type-save'}
+                className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#172B3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#176B52] disabled:opacity-60"
               >
-                {editingDocTypeId ? 'Update Document Type' : 'Register Document Type'}
+                {busyKey === 'doc-type-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {busyKey === 'doc-type-save'
+                  ? 'Saving Document Type...'
+                  : editingDocTypeId
+                    ? 'Update Document Type'
+                    : 'Register Document Type'}
               </button>
             </form>
 
-            <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-4 lg:col-span-7">
+            <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4 lg:col-span-7">
               <div className="flex items-center justify-between border-b border-[#172B3A]/10 pb-3">
                 <div>
                   <h2 className="font-display text-lg font-semibold text-[#172B3A]">
@@ -1185,19 +1337,29 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             </button>
                             <button
                               type="button"
+                              disabled={busyKey === `doc-toggle-${dt.id}`}
                               onClick={() => handleToggleDocTypeStatus(dt)}
                               aria-label={`Toggle ${dt.documentName} status`}
-                              className="rounded p-1.5 text-[#172B3A]/65 hover:bg-white hover:text-[#176B52]"
+                              className="rounded p-1.5 text-[#172B3A]/65 hover:bg-white hover:text-[#176B52] disabled:opacity-50"
                             >
-                              <Power className="h-3.5 w-3.5" />
+                              {busyKey === `doc-toggle-${dt.id}` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Power className="h-3.5 w-3.5" />
+                              )}
                             </button>
                             <button
                               type="button"
+                              disabled={busyKey === `doc-del-${dt.id}`}
                               onClick={() => handleDeleteDocType(dt)}
                               aria-label={`Delete ${dt.documentName}`}
-                              className="rounded p-1.5 text-[#172B3A]/55 hover:bg-red-50 hover:text-red-700"
+                              className="rounded p-1.5 text-[#172B3A]/55 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              {busyKey === `doc-del-${dt.id}` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5" />
+                              )}
                             </button>
                           </div>
                         </div>
@@ -1213,7 +1375,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           <div className="grid gap-8 lg:grid-cols-12">
             <form
               onSubmit={handleAddRequirement}
-              className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-6 lg:col-span-5"
+              className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-5"
             >
               <div className="border-b border-[#172B3A]/10 pb-3">
                 <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#172B3A]">
@@ -1316,14 +1478,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
               <button
                 type="submit"
-                disabled={documentTypes.filter((d) => d.status === 'ACTIVE').length === 0}
-                className="w-full min-h-[42px] rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                disabled={
+                  busyKey === 'req-add' ||
+                  documentTypes.filter((d) => d.status === 'ACTIVE').length === 0
+                }
+                className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
               >
-                Map Registered Document to Service
+                {busyKey === 'req-add' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {busyKey === 'req-add' ? 'Mapping Document...' : 'Map Registered Document to Service'}
               </button>
             </form>
 
-            <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-4 lg:col-span-7">
+            <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4 lg:col-span-7">
               <div className="flex items-center justify-between border-b border-[#172B3A]/10 pb-3">
                 <div>
                   <h2 className="font-display text-lg font-semibold text-[#172B3A]">
@@ -1370,11 +1536,16 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       </div>
                       <button
                         type="button"
+                        disabled={busyKey === `req-del-${req.id}`}
                         onClick={() => handleDeleteRequirement(req.id)}
                         aria-label={`Remove ${req.documentName}`}
-                        className="rounded-md p-1.5 text-[#172B3A]/50 hover:bg-red-50 hover:text-red-700"
+                        className="rounded-md p-1.5 text-[#172B3A]/50 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        {busyKey === `req-del-${req.id}` ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
                       </button>
                     </div>
                   ))
@@ -1398,7 +1569,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               return (
                 <div
                   key={reg.id}
-                  className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-5"
+                  className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#172B3A]/10 pb-4">
                     <div>
@@ -1468,10 +1639,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           </span>
                           <button
                             type="button"
+                            disabled={busyKey?.startsWith(`kyc-${reg.id}-`)}
                             onClick={() => handleVerifyProvider(reg.id, 'REVOKED')}
-                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-4 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-4 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
                           >
-                            <ShieldOff className="h-3.5 w-3.5" />
+                            {busyKey === `kyc-${reg.id}-REVOKED` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <ShieldOff className="h-3.5 w-3.5" />
+                            )}
                             Revoke Authority
                           </button>
                         </>
@@ -1482,10 +1658,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           </span>
                           <button
                             type="button"
+                            disabled={busyKey?.startsWith(`kyc-${reg.id}-`)}
                             onClick={() => handleVerifyProvider(reg.id, 'VERIFIED')}
-                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            {busyKey === `kyc-${reg.id}-VERIFIED` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
                             Re-Approve Provider
                           </button>
                         </>
@@ -1493,17 +1674,26 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         <>
                           <button
                             type="button"
+                            disabled={busyKey?.startsWith(`kyc-${reg.id}-`)}
                             onClick={() => handleVerifyProvider(reg.id, 'VERIFIED')}
-                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            {busyKey === `kyc-${reg.id}-VERIFIED` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
                             Approve Provider
                           </button>
                           <button
                             type="button"
+                            disabled={busyKey?.startsWith(`kyc-${reg.id}-`)}
                             onClick={() => handleVerifyProvider(reg.id, 'REJECTED')}
-                            className="min-h-[36px] rounded-lg border border-[#172B3A]/20 px-4 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-red-50 hover:text-red-700"
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#172B3A]/20 px-4 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                           >
+                            {busyKey === `kyc-${reg.id}-REJECTED` && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            )}
                             Reject
                           </button>
                         </>
@@ -1643,10 +1833,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         </span>
                         <button
                           type="button"
+                          disabled={busyKey?.startsWith(`biz-${b.id}-`)}
                           onClick={() => handleVerifyBusiness(b.id, 'REVOKED')}
-                          className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 font-semibold text-red-700"
+                          className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 font-semibold text-red-700 disabled:opacity-50"
                         >
-                          <ShieldOff className="h-3.5 w-3.5" />
+                          {busyKey === `biz-${b.id}-REVOKED` ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <ShieldOff className="h-3.5 w-3.5" />
+                          )}
                           Revoke Authority
                         </button>
                       </>
@@ -1655,25 +1850,37 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       b.verificationStatus === 'SUSPENDED' ? (
                       <button
                         type="button"
+                        disabled={busyKey?.startsWith(`biz-${b.id}-`)}
                         onClick={() => handleVerifyBusiness(b.id, 'APPROVED')}
-                        className="min-h-[40px] w-full rounded-lg bg-[#176B52] px-3 py-1.5 font-semibold text-white"
+                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 font-semibold text-white disabled:opacity-50"
                       >
+                        {busyKey === `biz-${b.id}-APPROVED` && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
                         Re-Approve
                       </button>
                     ) : (
                       <>
                         <button
                           type="button"
+                          disabled={busyKey?.startsWith(`biz-${b.id}-`)}
                           onClick={() => handleVerifyBusiness(b.id, 'APPROVED')}
-                          className="min-h-[40px] flex-1 rounded-lg bg-[#176B52] px-3 py-1.5 font-semibold text-white"
+                          className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 font-semibold text-white disabled:opacity-50"
                         >
+                          {busyKey === `biz-${b.id}-APPROVED` && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
                           Approve
                         </button>
                         <button
                           type="button"
+                          disabled={busyKey?.startsWith(`biz-${b.id}-`)}
                           onClick={() => handleVerifyBusiness(b.id, 'REJECTED')}
-                          className="min-h-[40px] flex-1 rounded-lg border border-[#172B3A]/20 px-3 py-1.5 font-semibold text-[#172B3A]"
+                          className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#172B3A]/20 px-3 py-1.5 font-semibold text-[#172B3A] disabled:opacity-50"
                         >
+                          {busyKey === `biz-${b.id}-REJECTED` && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
                           Reject
                         </button>
                       </>
@@ -1723,10 +1930,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             </span>
                             <button
                               type="button"
+                              disabled={busyKey?.startsWith(`biz-${b.id}-`)}
                               onClick={() => handleVerifyBusiness(b.id, 'REVOKED')}
-                              className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-3 py-1.5 font-semibold text-red-700 hover:bg-red-100"
+                              className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-3 py-1.5 font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
                             >
-                              <ShieldOff className="h-3.5 w-3.5" />
+                              {busyKey === `biz-${b.id}-REVOKED` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <ShieldOff className="h-3.5 w-3.5" />
+                              )}
                               Revoke Authority
                             </button>
                           </>
@@ -1735,25 +1947,37 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           b.verificationStatus === 'SUSPENDED' ? (
                           <button
                             type="button"
+                            disabled={busyKey?.startsWith(`biz-${b.id}-`)}
                             onClick={() => handleVerifyBusiness(b.id, 'APPROVED')}
-                            className="rounded-md bg-[#176B52] px-3 py-1.5 font-semibold text-white hover:bg-[#125641]"
+                            className="inline-flex items-center gap-1 rounded-md bg-[#176B52] px-3 py-1.5 font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                           >
+                            {busyKey === `biz-${b.id}-APPROVED` && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            )}
                             Re-Approve
                           </button>
                         ) : (
                           <>
                             <button
                               type="button"
+                              disabled={busyKey?.startsWith(`biz-${b.id}-`)}
                               onClick={() => handleVerifyBusiness(b.id, 'APPROVED')}
-                              className="rounded-md bg-[#176B52] px-3 py-1.5 font-semibold text-white hover:bg-[#125641]"
+                              className="inline-flex items-center gap-1 rounded-md bg-[#176B52] px-3 py-1.5 font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                             >
+                              {busyKey === `biz-${b.id}-APPROVED` && (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              )}
                               Approve
                             </button>
                             <button
                               type="button"
+                              disabled={busyKey?.startsWith(`biz-${b.id}-`)}
                               onClick={() => handleVerifyBusiness(b.id, 'REJECTED')}
-                              className="rounded-md border border-[#172B3A]/20 px-3 py-1.5 font-semibold text-[#172B3A] hover:bg-red-50 hover:text-red-700"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#172B3A]/20 px-3 py-1.5 font-semibold text-[#172B3A] hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                             >
+                              {busyKey === `biz-${b.id}-REJECTED` && (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              )}
                               Reject
                             </button>
                           </>
@@ -1788,11 +2012,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 return (
                   <div key={`mu-${u.id}`} className="p-4 space-y-3 text-xs">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-semibold text-[#172B3A]">{u.fullName}</p>
-                        <p className="text-[#172B3A]/60">{u.email}</p>
+                        <p className="text-[#172B3A]/60 break-all">{u.email}</p>
                       </div>
-                      <span className="font-mono text-[11px] font-bold text-[#176B52]">
+                      <span className="shrink-0 font-mono text-[11px] font-bold text-[#176B52]">
                         {u.accountStatus}
                       </span>
                     </div>
@@ -1811,51 +2035,66 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         ] as const
                       ).map((r) => {
                         const active = u.roles?.includes(r);
-                        const disabled = r === 'ADMIN' && (isProtectedSuper || isSelf);
+                        const disabled =
+                          (r === 'ADMIN' && (isProtectedSuper || isSelf)) ||
+                          busyKey === `user-role-${u.id}-${r}`;
                         return (
                           <button
                             key={r}
                             type="button"
                             disabled={disabled}
                             onClick={() => handleToggleSpecificRole(u, r)}
-                            className={`min-h-[36px] rounded border px-2.5 py-1 text-[10px] font-semibold disabled:opacity-45 ${
+                            className={`inline-flex min-h-[36px] items-center gap-1 rounded border px-2.5 py-1 text-[10px] font-semibold disabled:opacity-45 ${
                               active
                                 ? 'border-[#176B52] bg-[#176B52]/10 text-[#176B52]'
                                 : 'border-[#172B3A]/15 bg-white text-[#172B3A]/60'
                             }`}
                           >
+                            {busyKey === `user-role-${u.id}-${r}` && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
                             {active ? '✓ ' : '+ '}
                             {r.replace('_', ' ')}
                           </button>
                         );
                       })}
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                       <button
                         type="button"
+                        disabled={busyKey === `user-vouch-${u.id}`}
                         onClick={() => handleToggleEarlyVouch(u)}
-                        className={`min-h-[40px] rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                        className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold disabled:opacity-45 ${
                           u.canVouchEarly
                             ? 'border-[#F4A62A] bg-amber-50 text-amber-900'
                             : 'border-[#172B3A]/15 text-[#172B3A]/70'
                         }`}
                       >
+                        {busyKey === `user-vouch-${u.id}` && (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        )}
                         {u.canVouchEarly ? '✓ Early Vouch' : 'Early Vouch'}
                       </button>
                       <button
                         type="button"
-                        disabled={isProtectedSuper || isSelf}
+                        disabled={isProtectedSuper || isSelf || busyKey === `user-admin-${u.id}`}
                         onClick={() => handleToggleAdminRole(u)}
-                        className="min-h-[40px] rounded-lg border border-[#176B52]/30 px-2 py-1 text-[11px] font-semibold text-[#176B52] disabled:opacity-40"
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-[#176B52]/30 px-2 py-1 text-[11px] font-semibold text-[#176B52] disabled:opacity-40"
                       >
+                        {busyKey === `user-admin-${u.id}` && (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        )}
                         {u.isAdmin ? 'Revoke Admin' : 'Make Admin'}
                       </button>
                       <button
                         type="button"
-                        disabled={isProtectedSuper || isSelf}
+                        disabled={isProtectedSuper || isSelf || busyKey === `user-status-${u.id}`}
                         onClick={() => handleToggleUserStatus(u)}
-                        className="min-h-[40px] rounded-lg border border-[#172B3A]/15 px-2 py-1 text-[11px] font-medium disabled:opacity-40"
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg border border-[#172B3A]/15 px-2 py-1 text-[11px] font-medium disabled:opacity-40"
                       >
+                        {busyKey === `user-status-${u.id}` && (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        )}
                         {u.accountStatus === 'ACTIVE' ? 'Suspend' : 'Restore'}
                       </button>
                     </div>
@@ -1907,19 +2146,24 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               ] as const
                             ).map((r) => {
                               const active = u.roles?.includes(r);
-                              const disabled = r === 'ADMIN' && (isProtectedSuper || isSelf);
+                              const disabled =
+                                (r === 'ADMIN' && (isProtectedSuper || isSelf)) ||
+                                busyKey === `user-role-${u.id}-${r}`;
                               return (
                                 <button
                                   key={r}
                                   type="button"
                                   disabled={disabled}
                                   onClick={() => handleToggleSpecificRole(u, r)}
-                                  className={`rounded border px-2 py-0.5 text-[10px] font-semibold disabled:opacity-45 ${
+                                  className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold disabled:opacity-45 ${
                                     active
                                       ? 'border-[#176B52] bg-[#176B52]/10 text-[#176B52]'
                                       : 'border-[#172B3A]/15 bg-white text-[#172B3A]/60'
                                   }`}
                                 >
+                                  {busyKey === `user-role-${u.id}-${r}` && (
+                                    <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                  )}
                                   {active ? '✓ ' : '+ '}
                                   {r.replace('_', ' ')}
                                 </button>
@@ -1935,29 +2179,43 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           <div className="flex flex-wrap justify-end gap-1.5">
                             <button
                               type="button"
+                              disabled={busyKey === `user-vouch-${u.id}`}
                               onClick={() => handleToggleEarlyVouch(u)}
-                              className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-45 ${
                                 u.canVouchEarly
                                   ? 'border-[#F4A62A] bg-amber-50 text-amber-900'
                                   : 'border-[#172B3A]/15 text-[#172B3A]/75 hover:bg-[#F4F6F5]'
                               }`}
                             >
+                              {busyKey === `user-vouch-${u.id}` && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
                               {u.canVouchEarly ? '✓ Early Vouch' : 'Allow Early Vouch'}
                             </button>
                             <button
                               type="button"
-                              disabled={isProtectedSuper || isSelf}
+                              disabled={
+                                isProtectedSuper || isSelf || busyKey === `user-admin-${u.id}`
+                              }
                               onClick={() => handleToggleAdminRole(u)}
-                              className="rounded-md border border-[#176B52]/30 px-2.5 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-50 disabled:opacity-40"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#176B52]/30 px-2.5 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-50 disabled:opacity-40"
                             >
+                              {busyKey === `user-admin-${u.id}` && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
                               {u.isAdmin ? 'Revoke Admin' : 'Make Admin'}
                             </button>
                             <button
                               type="button"
-                              disabled={isProtectedSuper || isSelf}
+                              disabled={
+                                isProtectedSuper || isSelf || busyKey === `user-status-${u.id}`
+                              }
                               onClick={() => handleToggleUserStatus(u)}
-                              className="rounded-md border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-medium hover:bg-[#F4F6F5] disabled:opacity-40"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-medium hover:bg-[#F4F6F5] disabled:opacity-40"
                             >
+                              {busyKey === `user-status-${u.id}` && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
                               {u.accountStatus === 'ACTIVE' ? 'Suspend' : 'Restore'}
                             </button>
                           </div>
@@ -1976,7 +2234,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         <div className="grid gap-8 lg:grid-cols-12">
           <form
             onSubmit={handleSaveCategory}
-            className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-6 lg:col-span-5"
+            className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-5"
           >
             <div className="flex items-start justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
               <div>
@@ -2168,9 +2426,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
             <button
               type="submit"
-              className="w-full min-h-[42px] rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641]"
+              disabled={busyKey === 'cat-save'}
+              className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
-              {editingCategoryId ? 'Save Service Changes' : 'Register Dynamic Service'}
+              {busyKey === 'cat-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {busyKey === 'cat-save'
+                ? 'Saving Service...'
+                : editingCategoryId
+                  ? 'Save Service Changes'
+                  : 'Register Dynamic Service'}
             </button>
           </form>
 
@@ -2234,16 +2498,24 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       </button>
                       <button
                         type="button"
+                        disabled={busyKey === `cat-toggle-${c.id}`}
                         onClick={() => handleToggleCategoryStatus(c)}
-                        className="rounded border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-medium"
+                        className="inline-flex items-center gap-1 rounded border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
                       >
+                        {busyKey === `cat-toggle-${c.id}` && (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        )}
                         {isActive ? 'Deactivate' : 'Activate'}
                       </button>
                       <button
                         type="button"
+                        disabled={busyKey === `cat-del-${c.id}`}
                         onClick={() => handleDeleteCategory(c)}
-                        className="rounded border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-700"
+                        className="inline-flex items-center gap-1 rounded border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-700 disabled:opacity-50"
                       >
+                        {busyKey === `cat-del-${c.id}` && (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        )}
                         Delete
                       </button>
                     </div>
@@ -2318,19 +2590,29 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             </button>
                             <button
                               type="button"
+                              disabled={busyKey === `cat-toggle-${c.id}`}
                               onClick={() => handleToggleCategoryStatus(c)}
                               aria-label={`Toggle ${c.name} status`}
-                              className="rounded p-1.5 text-[#172B3A]/65 hover:bg-[#F4F6F5] hover:text-[#176B52]"
+                              className="rounded p-1.5 text-[#172B3A]/65 hover:bg-[#F4F6F5] hover:text-[#176B52] disabled:opacity-50"
                             >
-                              <Power className="h-3.5 w-3.5" />
+                              {busyKey === `cat-toggle-${c.id}` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Power className="h-3.5 w-3.5" />
+                              )}
                             </button>
                             <button
                               type="button"
+                              disabled={busyKey === `cat-del-${c.id}`}
                               onClick={() => handleDeleteCategory(c)}
                               aria-label={`Delete ${c.name}`}
-                              className="rounded p-1.5 text-[#172B3A]/55 hover:bg-red-50 hover:text-red-700"
+                              className="rounded p-1.5 text-[#172B3A]/55 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              {busyKey === `cat-del-${c.id}` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5" />
+                              )}
                             </button>
                           </div>
                         </td>
@@ -2348,7 +2630,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         <div className="grid gap-8 lg:grid-cols-2">
           <form
             onSubmit={handleSavePolicy}
-            className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-6"
+            className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6"
           >
             <h2 className="font-display text-lg font-semibold text-[#172B3A]">
               Pricing, Commission, Delivery Radius &amp; Fee Rules
@@ -2460,16 +2742,20 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             </label>
             <button
               type="submit"
-              className="min-h-[44px] rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641]"
+              disabled={busyKey === 'policy-save'}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
-              Save Platform Commission, Pricing &amp; Radius Policy
+              {busyKey === 'policy-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {busyKey === 'policy-save'
+                ? 'Saving Policy...'
+                : 'Save Platform Commission, Pricing & Radius Policy'}
             </button>
           </form>
 
           {/* Onboarding Governance & Peer QR Policy */}
           <form
             onSubmit={handleSaveGovernance}
-            className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-6"
+            className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6"
           >
             <h2 className="font-display text-lg font-semibold text-[#172B3A]">
               Peer QR Authentication & Approver Role Governance
@@ -2593,16 +2879,20 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
             <button
               type="submit"
-              className="min-h-[44px] rounded-lg bg-[#172B3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#176B52]"
+              disabled={busyKey === 'gov-save'}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#172B3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#176B52] disabled:opacity-60"
             >
-              Save Peer QR & Approver Governance
+              {busyKey === 'gov-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {busyKey === 'gov-save'
+                ? 'Saving Governance...'
+                : 'Save Peer QR & Approver Governance'}
             </button>
           </form>
 
           {/* Single Platform Commission Collection Account (Chapa & Payo) */}
           <form
             onSubmit={handleSaveCommissionAccount}
-            className="space-y-4 rounded-2xl border border-[#176B52]/25 bg-white p-6 lg:col-span-2"
+            className="space-y-4 rounded-2xl border border-[#176B52]/25 bg-white p-4 sm:p-6 lg:col-span-2"
           >
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#172B3A]/10 pb-3">
               <div>
@@ -2746,8 +3036,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <button
               type="submit"
               disabled={savingCommAcct}
-              className="min-h-[44px] rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
+              {savingCommAcct && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {savingCommAcct
                 ? 'Saving Commission Account...'
                 : 'Save Single Platform Commission Account'}
@@ -2759,7 +3050,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       {/* TAB 6: GOVERNMENT TAX CONTROL REPORT & ESCROW DISPUTE RESOLUTION */}
       {tab === 'TAX_REPORT' && (
         <div className="space-y-8">
-          <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-5">
+          <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#172B3A]/10 pb-4">
               <div>
                 <h2 className="flex items-center gap-2 font-display text-xl font-bold text-[#172B3A]">
@@ -2771,11 +3062,12 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <div className="flex flex-wrap gap-2 print:hidden">
                 <button
                   type="button"
+                  disabled={loadingTax}
                   onClick={loadTaxReport}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  {t.refreshReport}
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingTax ? 'animate-spin' : ''}`} />
+                  {loadingTax ? 'Refreshing...' : t.refreshReport}
                 </button>
                 <button
                   type="button"
@@ -2855,9 +3147,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             </div>
 
             {loadingTax && !taxReport ? (
-              <p className="py-8 text-center text-xs text-[#172B3A]/60">
-                Aggregating government tax ledger...
-              </p>
+              <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#172B3A]/65">
+                <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
+                <span>Aggregating government tax ledger...</span>
+              </div>
             ) : (
               taxReport && (
                 <>
@@ -2908,15 +3201,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
                   {/* Digital vs Cash Tax Audit Strip */}
                   <div className="grid gap-4 sm:grid-cols-2 text-xs">
-                    <div className="rounded-xl border border-[#176B52]/20 bg-emerald-50/30 p-4 flex justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-[#176B52]">
+                    <div className="rounded-xl border border-[#176B52]/20 bg-emerald-50/30 p-4 flex flex-wrap justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#176B52] break-words">
                           Digital Payments (Chapa / Payo / Telebirr / CBE / Bank)
                         </p>
                         <p className="text-[#172B3A]/65">
                           Gross Traceable Volume: {formatEtb(taxReport.summary.digitalGrossEtb)}
                         </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-[#176B52]">
+                        <p className="mt-0.5 font-mono text-[11px] text-[#176B52] break-words">
                           Chapa: {formatEtb(taxReport.summary.chapaGrossEtb || 0)} · Payo:{' '}
                           {formatEtb(taxReport.summary.payoGrossEtb || 0)}
                         </p>
@@ -2925,8 +3218,8 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         {taxReport.summary.digitalComplianceRatePercent}% Traceable
                       </p>
                     </div>
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex justify-between gap-3">
-                      <div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex flex-wrap justify-between gap-3">
+                      <div className="min-w-0">
                         <p className="font-semibold text-amber-900">
                           Cash / COD Declared Transactions
                         </p>
@@ -2945,7 +3238,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           </div>
 
           {/* Anti-Theft Escrow & Structured Conflict Resolution Queue */}
-          <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-4">
+          <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
             <h3 className="flex items-center gap-2 font-display text-lg font-bold text-[#172B3A]">
               <AlertTriangle className="h-5 w-5 text-red-600" />
               {t.disputesQueueTitle} ({disputedDeliveries.length})
@@ -3006,30 +3299,46 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
+                          disabled={busyKey?.startsWith(`conflict-${d.id}-`)}
                           onClick={() => handleResolveConflict(d.id, 'REFUND_SENDER')}
-                          className="min-h-[38px] rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white hover:bg-red-800"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white hover:bg-red-800 disabled:opacity-50"
                         >
+                          {busyKey === `conflict-${d.id}-REFUND_SENDER` && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
                           {t.resolveRefund}
                         </button>
                         <button
                           type="button"
+                          disabled={busyKey?.startsWith(`conflict-${d.id}-`)}
                           onClick={() => handleResolveConflict(d.id, 'RELEASE_DRIVER')}
-                          className="min-h-[38px] rounded-lg bg-[#176B52] px-3 py-1.5 font-semibold text-white hover:bg-[#125641]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                         >
+                          {busyKey === `conflict-${d.id}-RELEASE_DRIVER` && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
                           {t.resolveRelease}
                         </button>
                         <button
                           type="button"
+                          disabled={busyKey?.startsWith(`conflict-${d.id}-`)}
                           onClick={() => handleResolveConflict(d.id, 'SPLIT_SETTLEMENT')}
-                          className="min-h-[38px] rounded-lg bg-[#F4A62A] px-3 py-1.5 font-bold text-[#172B3A]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#F4A62A] px-3 py-1.5 font-bold text-[#172B3A] disabled:opacity-50"
                         >
+                          {busyKey === `conflict-${d.id}-SPLIT_SETTLEMENT` && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
                           Split Settlement
                         </button>
                         <button
                           type="button"
+                          disabled={busyKey?.startsWith(`conflict-${d.id}-`)}
                           onClick={() => handleResolveConflict(d.id, 'REASSIGN_DRIVER')}
-                          className="min-h-[38px] rounded-lg bg-[#172B3A] px-3 py-1.5 font-semibold text-white"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-3 py-1.5 font-semibold text-white disabled:opacity-50"
                         >
+                          {busyKey === `conflict-${d.id}-REASSIGN_DRIVER` && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
                           Reassign Driver
                         </button>
                       </div>
@@ -3142,18 +3451,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <div className="divide-y divide-[#172B3A]/10 md:hidden">
                 {taxReport.ledger.map((row) => (
                   <div key={`mled-${row.id}`} className="p-4 space-y-1.5 text-xs">
-                    <div className="flex justify-between gap-2 font-mono">
-                      <span className="font-semibold text-[#172B3A]">
+                    <div className="flex flex-wrap justify-between gap-2 font-mono">
+                      <span className="font-semibold text-[#172B3A] break-all">
                         {row.fiscalReceiptNumber || `NY-REC-${row.id}`}
                       </span>
-                      <span className="font-bold text-[#176B52]">
+                      <span className="font-bold text-[#176B52] shrink-0">
                         {formatEtb(row.vatAmount + row.withholdingTaxAmount)}
                       </span>
                     </div>
-                    <p className="text-[#172B3A]/80">
+                    <p className="text-[#172B3A]/80 break-words">
                       {row.businessName} · {row.transactionType} · {row.paymentMethod}
                     </p>
-                    <p className="font-mono text-[11px] text-[#172B3A]/60">
+                    <p className="font-mono text-[11px] text-[#172B3A]/60 break-words">
                       Base: {formatEtb(row.taxableAmount)} · VAT: {formatEtb(row.vatAmount)}
                     </p>
                   </div>
@@ -3230,60 +3539,87 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       )}
 
       {tab === 'AUDIT' && (
-        <div className="overflow-x-auto rounded-2xl border border-[#172B3A]/10 bg-white">
-          <table className="w-full min-w-[720px] text-left text-xs">
-            <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Timestamp</th>
-                <th className="px-4 py-3 font-semibold">Action</th>
-                <th className="px-4 py-3 font-semibold">Entity</th>
-                <th className="px-4 py-3 font-semibold">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#172B3A]/10">
-              {auditLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-4 py-10 text-center text-[#172B3A]/60">
-                    No audit actions logged yet.
-                  </td>
-                </tr>
-              ) : (
-                auditLogs.map((log) => (
-                  <tr key={log.id}>
-                    <td className="px-4 py-3 font-mono text-[#172B3A]/65">
-                      {new Date(log.createdAt).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-[#172B3A]">{log.action}</td>
-                    <td className="px-4 py-3 font-mono">
+        <div className="rounded-2xl border border-[#172B3A]/10 bg-white overflow-hidden">
+          <div className="divide-y divide-[#172B3A]/10 md:hidden">
+            {auditLogs.length === 0 ? (
+              <p className="px-4 py-10 text-center text-xs text-[#172B3A]/60">
+                No audit actions logged yet.
+              </p>
+            ) : (
+              auditLogs.map((log) => (
+                <div key={`maudit-${log.id}`} className="p-4 space-y-1.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#172B3A]">{log.action}</span>
+                    <span className="font-mono text-[11px] text-[#176B52]">
                       {log.entityType} #{log.entityId}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-[#172B3A]/70">
-                      {JSON.stringify(log.details || {})}
+                    </span>
+                  </div>
+                  <p className="font-mono text-[11px] text-[#172B3A]/60">
+                    {new Date(log.createdAt).toLocaleString()}
+                  </p>
+                  <p className="font-mono text-[11px] text-[#172B3A]/75 break-all">
+                    {JSON.stringify(log.details || {})}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[720px] text-left text-xs">
+              <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Timestamp</th>
+                  <th className="px-4 py-3 font-semibold">Action</th>
+                  <th className="px-4 py-3 font-semibold">Entity</th>
+                  <th className="px-4 py-3 font-semibold">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#172B3A]/10">
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-10 text-center text-[#172B3A]/60">
+                      No audit actions logged yet.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="px-4 py-3 font-mono text-[#172B3A]/65">
+                        {new Date(log.createdAt).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 font-semibold text-[#172B3A]">{log.action}</td>
+                      <td className="px-4 py-3 font-mono">
+                        {log.entityType} #{log.entityId}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-[#172B3A]/70">
+                        {JSON.stringify(log.details || {})}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {previewImage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B3A]/70 p-4">
-          <div className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#172B3A]/10 px-5 py-3">
-              <p className="font-display text-sm font-semibold text-[#172B3A]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B3A]/70 p-3 sm:p-4">
+          <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between gap-2 border-b border-[#172B3A]/10 px-4 sm:px-5 py-3">
+              <p className="font-display text-sm font-semibold text-[#172B3A] truncate">
                 {previewImage.title}
               </p>
               <button
                 type="button"
                 onClick={() => setPreviewImage(null)}
-                className="rounded-lg p-1.5 hover:bg-[#F4F6F5]"
+                aria-label="Close image preview"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-[#F4F6F5]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="bg-[#F4F6F5] p-4">
+            <div className="flex-1 overflow-y-auto bg-[#F4F6F5] p-3 sm:p-4">
               <img
                 src={previewImage.url}
                 alt={previewImage.title}

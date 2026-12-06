@@ -6,6 +6,7 @@ import '../core/config/app_config.dart';
 import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/loading_helpers.dart';
 import '../widgets/payment_details_sheet.dart';
 import '../widgets/payment_gateway_sheet.dart';
 import 'auth_sheet.dart';
@@ -48,17 +49,20 @@ class _DeliveryScreenState extends State<DeliveryScreen>
   List<OsmPlaceResult> _searchResults = [];
   List<KnownLocationRecord> _knownLocations = [];
   bool _searchingPickup = true;
+  bool _searchingPlaces = false;
 
   // Track Live tab
   final _trackCodeCtrl = TextEditingController();
   final _trackPhoneCtrl = TextEditingController();
   DeliveryRecord? _trackedDelivery;
   bool _trackingLoading = false;
+  bool _submittingConflict = false;
   String? _trackError;
 
   // Partner Queue tab
   List<DeliveryRecord> _partnerDeliveries = [];
   bool _partnerLoading = false;
+  int? _transitioningDeliveryId;
   String? _partnerError;
 
   @override
@@ -122,11 +126,23 @@ class _DeliveryScreenState extends State<DeliveryScreen>
   }
 
   Future<void> _searchPlaces(String query, bool isPickup) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _searchResults = []);
+      return;
+    }
     final app = context.read<AppState>();
-    setState(() => _searchingPickup = isPickup);
-    final res = await app.api.searchOsmPlaces(query);
-    if (mounted) {
-      setState(() => _searchResults = res);
+    setState(() {
+      _searchingPickup = isPickup;
+      _searchingPlaces = true;
+    });
+    try {
+      final res = await app.api.searchOsmPlaces(trimmed);
+      if (mounted) {
+        setState(() => _searchResults = res);
+      }
+    } finally {
+      if (mounted) setState(() => _searchingPlaces = false);
     }
   }
 
@@ -306,10 +322,12 @@ class _DeliveryScreenState extends State<DeliveryScreen>
           ],
         ),
       );
-      if (ok != true) return;
       otp = ctrl.text.trim();
+      Future<void>.delayed(const Duration(milliseconds: 350), ctrl.dispose);
+      if (ok != true) return;
     }
     final app = context.read<AppState>();
+    setState(() => _transitioningDeliveryId = d.id);
     try {
       await app.api.transitionDelivery(
         d.id,
@@ -325,6 +343,8 @@ class _DeliveryScreenState extends State<DeliveryScreen>
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.toString())));
       }
+    } finally {
+      if (mounted) setState(() => _transitioningDeliveryId = null);
     }
   }
 
@@ -355,16 +375,27 @@ class _DeliveryScreenState extends State<DeliveryScreen>
         ],
       ),
     );
-    if (ok == true && ctrl.text.trim().isNotEmpty) {
+    final reason = ctrl.text.trim();
+    Future<void>.delayed(const Duration(milliseconds: 350), ctrl.dispose);
+    if (ok == true && reason.isNotEmpty) {
       final app = context.read<AppState>();
+      setState(() => _submittingConflict = true);
       try {
-        await app.api.raiseDispute(d.id, ctrl.text.trim());
+        await app.api.raiseDispute(d.id, reason);
         await _trackNow(d.trackingCode);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('Escrow frozen and dispute logged for review.')),
+          );
+        }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(e.toString())));
         }
+      } finally {
+        if (mounted) setState(() => _submittingConflict = false);
       }
     }
   }
@@ -514,13 +545,31 @@ class _DeliveryScreenState extends State<DeliveryScreen>
               label: const Text('Tap Map: Destination'),
             ),
             const Spacer(),
-            Text(
-              _calculatingRoute
-                  ? '...'
-                  : '${_distanceKm.toStringAsFixed(1)} km',
-              style: const TextStyle(
-                  fontWeight: FontWeight.w800, color: AppTheme.primary),
-            ),
+            if (_calculatingRoute)
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'Routing...',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primary),
+                  ),
+                ],
+              )
+            else
+              Text(
+                '${_distanceKm.toStringAsFixed(1)} km',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w800, color: AppTheme.primary),
+              ),
           ],
         ),
         if (_knownLocations.isNotEmpty) ...[
@@ -562,10 +611,21 @@ class _DeliveryScreenState extends State<DeliveryScreen>
           decoration: InputDecoration(
             labelText: 'Pickup: $_pickupLabel',
             hintText: 'Search Addis street / landmark...',
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.search_rounded),
-              onPressed: () => _searchPlaces(_pickupSearchCtrl.text, true),
-            ),
+            suffixIcon: _searchingPlaces && _searchingPickup
+                ? const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    icon: const Icon(Icons.search_rounded),
+                    onPressed: _searchingPlaces
+                        ? null
+                        : () => _searchPlaces(_pickupSearchCtrl.text, true),
+                  ),
           ),
           onSubmitted: (v) => _searchPlaces(v, true),
         ),
@@ -575,10 +635,21 @@ class _DeliveryScreenState extends State<DeliveryScreen>
           decoration: InputDecoration(
             labelText: 'Destination: $_destLabel',
             hintText: 'Search destination...',
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.search_rounded),
-              onPressed: () => _searchPlaces(_destSearchCtrl.text, false),
-            ),
+            suffixIcon: _searchingPlaces && !_searchingPickup
+                ? const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    icon: const Icon(Icons.search_rounded),
+                    onPressed: _searchingPlaces
+                        ? null
+                        : () => _searchPlaces(_destSearchCtrl.text, false),
+                  ),
           ),
           onSubmitted: (v) => _searchPlaces(v, false),
         ),
@@ -679,13 +750,14 @@ class _DeliveryScreenState extends State<DeliveryScreen>
         const SizedBox(height: 14),
         SizedBox(
           width: double.infinity,
-          child: ElevatedButton.icon(
+          child: ElevatedButton(
             onPressed: _submittingRequest ? null : _submitDispatch,
-            icon: const Icon(Icons.shield_outlined),
-            label: Text(
-              _submittingRequest
-                  ? 'Dispatching...'
-                  : 'Confirm Protected Dispatch (${AppConfig.formatEtb(_estimatedFare(app.policy))})',
+            child: LoadingLabelRow(
+              loading: _submittingRequest,
+              icon: Icons.shield_outlined,
+              label:
+                  'Confirm Protected Dispatch (${AppConfig.formatEtb(_estimatedFare(app.policy))})',
+              loadingLabel: 'Dispatching...',
             ),
           ),
         ),
@@ -715,10 +787,14 @@ class _DeliveryScreenState extends State<DeliveryScreen>
           ),
         ),
         const SizedBox(height: 10),
-        ElevatedButton.icon(
+        ElevatedButton(
           onPressed: _trackingLoading ? null : () => _trackNow(),
-          icon: const Icon(Icons.track_changes_rounded),
-          label: Text(_trackingLoading ? 'Tracking...' : 'Track Live'),
+          child: LoadingLabelRow(
+            loading: _trackingLoading,
+            icon: Icons.track_changes_rounded,
+            label: 'Track Live',
+            loadingLabel: 'Tracking...',
+          ),
         ),
         if (_trackError != null) ...[
           const SizedBox(height: 10),
@@ -838,12 +914,17 @@ class _DeliveryScreenState extends State<DeliveryScreen>
                       if (d.status != 'COMPLETED' &&
                           d.status != 'CANCELLED' &&
                           d.status != 'DISPUTED')
-                        OutlinedButton.icon(
-                          onPressed: () => _raiseDisputeOrConflict(d),
-                          icon: const Icon(Icons.gavel_rounded,
-                              size: 17, color: AppTheme.danger),
-                          label: const Text('Freeze Escrow',
-                              style: TextStyle(color: AppTheme.danger)),
+                        OutlinedButton(
+                          onPressed: _submittingConflict
+                              ? null
+                              : () => _raiseDisputeOrConflict(d),
+                          child: LoadingLabelRow(
+                            loading: _submittingConflict,
+                            icon: Icons.gavel_rounded,
+                            label: 'Freeze Escrow',
+                            loadingLabel: 'Freezing Escrow...',
+                            indicatorColor: AppTheme.danger,
+                          ),
                         ),
                     ],
                   ),
@@ -941,27 +1022,44 @@ class _DeliveryScreenState extends State<DeliveryScreen>
                           if (d.status == 'REQUESTED' ||
                               d.status == 'PENDING_DRIVER')
                             ElevatedButton(
-                              onPressed: () =>
-                                  _partnerTransition(d, 'ASSIGNED'),
-                              child: const Text('Accept Job'),
+                              onPressed: _transitioningDeliveryId == d.id
+                                  ? null
+                                  : () => _partnerTransition(d, 'ASSIGNED'),
+                              child: LoadingLabelRow(
+                                loading: _transitioningDeliveryId == d.id,
+                                label: 'Accept Job',
+                                loadingLabel: 'Accepting...',
+                              ),
                             ),
                           if (isMine && d.status == 'ASSIGNED')
                             ElevatedButton(
-                              onPressed: () => _partnerTransition(
-                                d,
-                                'PICKED_UP',
-                                needsOtp: d.pickupOtpRequired,
+                              onPressed: _transitioningDeliveryId == d.id
+                                  ? null
+                                  : () => _partnerTransition(
+                                        d,
+                                        'PICKED_UP',
+                                        needsOtp: d.pickupOtpRequired,
+                                      ),
+                              child: LoadingLabelRow(
+                                loading: _transitioningDeliveryId == d.id,
+                                label: 'Confirm Pickup (OTP)',
+                                loadingLabel: 'Updating...',
                               ),
-                              child: const Text('Confirm Pickup (OTP)'),
                             ),
                           if (isMine && d.status == 'PICKED_UP')
                             ElevatedButton(
-                              onPressed: () => _partnerTransition(
-                                d,
-                                'COMPLETED',
-                                needsOtp: d.deliveryOtpRequired,
+                              onPressed: _transitioningDeliveryId == d.id
+                                  ? null
+                                  : () => _partnerTransition(
+                                        d,
+                                        'COMPLETED',
+                                        needsOtp: d.deliveryOtpRequired,
+                                      ),
+                              child: LoadingLabelRow(
+                                loading: _transitioningDeliveryId == d.id,
+                                label: 'Complete Dropoff (OTP)',
+                                loadingLabel: 'Completing...',
                               ),
-                              child: const Text('Complete Dropoff (OTP)'),
                             ),
                           OutlinedButton(
                             onPressed: () => PaymentDetailsSheet.show(

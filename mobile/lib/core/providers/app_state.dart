@@ -59,6 +59,8 @@ class AppState extends ChangeNotifier {
   final List<int> compareListingIds = [];
 
   // User Workspace
+  bool workspaceLoading = false;
+  String? workspaceError;
   List<OrderRecord> myOrders = [];
   List<BookingRecord> myBookings = [];
   List<DeliveryRecord> myDeliveries = [];
@@ -353,8 +355,13 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshWorkspace() async {
+  Future<void> refreshWorkspace({bool showSpinner = false}) async {
     if (currentUser == null) return;
+    if (showSpinner || (myOrders.isEmpty && myBookings.isEmpty && myDeliveries.isEmpty)) {
+      workspaceLoading = true;
+      workspaceError = null;
+      notifyListeners();
+    }
     try {
       final wsData = await api.getWorkspace();
       myOrders = ((wsData['orders'] as List?) ?? const [])
@@ -380,7 +387,12 @@ class AppState extends ChangeNotifier {
           .where((id) => id > 0)
           .toSet()
           .toList();
-    } catch (_) {}
+      workspaceError = null;
+    } catch (e) {
+      workspaceError = e.toString();
+    } finally {
+      workspaceLoading = false;
+    }
     await Future.wait([
       refreshNotifications(),
       refreshChatThreads(),

@@ -4,6 +4,7 @@ import '../core/config/app_config.dart';
 import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/loading_helpers.dart';
 
 class AccountSheet extends StatefulWidget {
   const AccountSheet({super.key});
@@ -39,8 +40,11 @@ class _AccountSheetState extends State<AccountSheet> {
   String? _bankCode;
   String _preferredGateway = 'BOTH';
   List<BankDirectoryItem> _banks = [];
-  bool _saving = false;
+  bool _loadingBanks = true;
+  String? _busyAction;
   String? _msg;
+
+  bool get _saving => _busyAction != null;
 
   @override
   void initState() {
@@ -67,7 +71,10 @@ class _AccountSheetState extends State<AccountSheet> {
     try {
       final banks = await context.read<AppState>().api.getBanks();
       if (mounted) setState(() => _banks = banks);
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingBanks = false);
+    }
   }
 
   @override
@@ -86,7 +93,7 @@ class _AccountSheetState extends State<AccountSheet> {
   Future<void> _saveProfile() async {
     final app = context.read<AppState>();
     setState(() {
-      _saving = true;
+      _busyAction = 'profile';
       _msg = null;
     });
     try {
@@ -103,14 +110,14 @@ class _AccountSheetState extends State<AccountSheet> {
     } catch (e) {
       if (mounted) setState(() => _msg = e.toString());
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
   Future<void> _savePayout() async {
     final app = context.read<AppState>();
     setState(() {
-      _saving = true;
+      _busyAction = 'payout';
       _msg = null;
     });
     try {
@@ -135,7 +142,7 @@ class _AccountSheetState extends State<AccountSheet> {
     } catch (e) {
       if (mounted) setState(() => _msg = e.toString());
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
@@ -146,7 +153,7 @@ class _AccountSheetState extends State<AccountSheet> {
     }
     final app = context.read<AppState>();
     setState(() {
-      _saving = true;
+      _busyAction = 'password';
       _msg = null;
     });
     try {
@@ -160,7 +167,7 @@ class _AccountSheetState extends State<AccountSheet> {
     } catch (e) {
       if (mounted) setState(() => _msg = e.toString());
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
@@ -221,14 +228,32 @@ class _AccountSheetState extends State<AccountSheet> {
                 ),
                 if (u != null)
                   TextButton.icon(
-                    onPressed: () async {
-                      await app.signOut();
-                      if (context.mounted) Navigator.pop(context);
-                    },
-                    icon: const Icon(Icons.logout_rounded,
-                        color: AppTheme.danger, size: 18),
-                    label: const Text('Sign Out',
-                        style: TextStyle(color: AppTheme.danger)),
+                    onPressed: _saving
+                        ? null
+                        : () async {
+                            setState(() => _busyAction = 'signout');
+                            try {
+                              await app.signOut();
+                              if (context.mounted) Navigator.pop(context);
+                            } finally {
+                              if (mounted) setState(() => _busyAction = null);
+                            }
+                          },
+                    icon: _busyAction == 'signout'
+                        ? const SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppTheme.danger,
+                            ),
+                          )
+                        : const Icon(Icons.logout_rounded,
+                            color: AppTheme.danger, size: 18),
+                    label: Text(
+                      _busyAction == 'signout' ? 'Signing out...' : 'Sign Out',
+                      style: const TextStyle(color: AppTheme.danger),
+                    ),
                   ),
               ],
             ),
@@ -273,13 +298,34 @@ class _AccountSheetState extends State<AccountSheet> {
               const SizedBox(height: 10),
               ElevatedButton(
                 onPressed: _saving ? null : _saveProfile,
-                child: const Text('Save Profile'),
+                child: LoadingLabelRow(
+                  loading: _busyAction == 'profile',
+                  label: 'Save Profile',
+                  loadingLabel: 'Saving Profile...',
+                ),
               ),
               const Divider(height: 28),
               const Text('Personal / Driver Payout Account',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
               const SizedBox(height: 10),
-              if (_banks.isNotEmpty)
+              if (_loadingBanks)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 10),
+                      Text('Loading Ethiopian banks...',
+                          style: TextStyle(
+                              fontSize: 12.5, color: AppTheme.mutedInk)),
+                    ],
+                  ),
+                )
+              else if (_banks.isNotEmpty)
                 DropdownButtonFormField<String>(
                   value: _banks.any((b) => b.code == _bankCode)
                       ? _bankCode
@@ -329,7 +375,11 @@ class _AccountSheetState extends State<AccountSheet> {
               const SizedBox(height: 10),
               ElevatedButton(
                 onPressed: _saving ? null : _savePayout,
-                child: const Text('Save Payout Account'),
+                child: LoadingLabelRow(
+                  loading: _busyAction == 'payout',
+                  label: 'Save Payout Account',
+                  loadingLabel: 'Saving Payout Account...',
+                ),
               ),
               const Divider(height: 28),
               const Text('Change Password',
@@ -349,7 +399,12 @@ class _AccountSheetState extends State<AccountSheet> {
               const SizedBox(height: 10),
               OutlinedButton(
                 onPressed: _saving ? null : _changePassword,
-                child: const Text('Update Password'),
+                child: LoadingLabelRow(
+                  loading: _busyAction == 'password',
+                  label: 'Update Password',
+                  loadingLabel: 'Updating Password...',
+                  indicatorColor: AppTheme.primary,
+                ),
               ),
             ],
           ],

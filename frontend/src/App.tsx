@@ -1,21 +1,56 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ShoppingCart } from 'lucide-react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2, ShoppingCart } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { TopBar, type AppSection } from './components/TopBar.tsx';
 import { CustomerDiscoverView } from './components/CustomerDiscoverView.tsx';
-import { DeliveryTransportView } from './components/DeliveryTransportView.tsx';
-import { CustomerActivityView, type ActivityTab } from './components/CustomerActivityView.tsx';
-import { BusinessPortalView, type BusinessPortalTab } from './components/BusinessPortalView.tsx';
-import { AdminPortalView } from './components/AdminPortalView.tsx';
-import { CartDrawer } from './components/CartDrawer.tsx';
-import { CompareDrawer } from './components/CompareDrawer.tsx';
-import { ListingDetailModal } from './components/ListingDetailModal.tsx';
+import type { ActivityTab } from './components/CustomerActivityView.tsx';
+import type { BusinessPortalTab } from './components/BusinessPortalView.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
-import { AccountProfileModal } from './components/AccountProfileModal.tsx';
-import { JobSeekerAdvertiseModal } from './components/JobSeekerAdvertiseModal.tsx';
-import { PaymentDetailsModal } from './components/PaymentDetailsModal.tsx';
-import { PaymentGatewayModal } from './components/PaymentGatewayModal.tsx';
 import type { AppNotification, NotificationKind } from './components/NotificationCenter.tsx';
+
+const DeliveryTransportView = lazy(() =>
+  import('./components/DeliveryTransportView.tsx').then((m) => ({
+    default: m.DeliveryTransportView,
+  }))
+);
+const CustomerActivityView = lazy(() =>
+  import('./components/CustomerActivityView.tsx').then((m) => ({
+    default: m.CustomerActivityView,
+  }))
+);
+const BusinessPortalView = lazy(() =>
+  import('./components/BusinessPortalView.tsx').then((m) => ({
+    default: m.BusinessPortalView,
+  }))
+);
+const AdminPortalView = lazy(() =>
+  import('./components/AdminPortalView.tsx').then((m) => ({
+    default: m.AdminPortalView,
+  }))
+);
+const CartDrawer = lazy(() =>
+  import('./components/CartDrawer.tsx').then((m) => ({ default: m.CartDrawer }))
+);
+const CompareDrawer = lazy(() =>
+  import('./components/CompareDrawer.tsx').then((m) => ({ default: m.CompareDrawer }))
+);
+const ListingDetailModal = lazy(() =>
+  import('./components/ListingDetailModal.tsx').then((m) => ({ default: m.ListingDetailModal }))
+);
+const AccountProfileModal = lazy(() =>
+  import('./components/AccountProfileModal.tsx').then((m) => ({ default: m.AccountProfileModal }))
+);
+const JobSeekerAdvertiseModal = lazy(() =>
+  import('./components/JobSeekerAdvertiseModal.tsx').then((m) => ({
+    default: m.JobSeekerAdvertiseModal,
+  }))
+);
+const PaymentDetailsModal = lazy(() =>
+  import('./components/PaymentDetailsModal.tsx').then((m) => ({ default: m.PaymentDetailsModal }))
+);
+const PaymentGatewayModal = lazy(() =>
+  import('./components/PaymentGatewayModal.tsx').then((m) => ({ default: m.PaymentGatewayModal }))
+);
 import { useLiveChatInboxListener } from './hooks/useLiveChat.ts';
 import { formatEtb } from './utils/geo.ts';
 import type { AppLanguage } from './utils/i18n.ts';
@@ -779,10 +814,14 @@ function NearestYouWorkspace() {
       openAuthModal('signin');
       return;
     }
-    const response = await engagementApi.toggleFavorite(id);
-    if (response.status >= 200 && response.status < 300) {
-      const data = response.data;
-      setFavoriteIds((prev) => (data.saved ? [...prev, id] : prev.filter((x) => x !== id)));
+    try {
+      const response = await engagementApi.toggleFavorite(id);
+      if (response.status >= 200 && response.status < 300) {
+        const data = response.data;
+        setFavoriteIds((prev) => (data.saved ? [...prev, id] : prev.filter((x) => x !== id)));
+      }
+    } catch {
+      notify('Unable to update saved item right now. Please try again.');
     }
   };
 
@@ -1239,71 +1278,80 @@ function NearestYouWorkspace() {
           />
         )}
 
-        {activeSection === 'delivery' && Boolean(firebaseUser) && (
-          <DeliveryTransportView
-            policy={policy}
-            knownLocations={knownLocations}
-            language={language}
-            requestedMode={deliveryNav.mode}
-            navSignal={deliveryNav.signal}
-            paymentRefreshSignal={paymentRefreshSignal}
-            onNotify={notify}
-            onOpenPayment={(target) => setPaymentTargets([target])}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="flex min-h-[45vh] items-center justify-center gap-2.5 px-4 text-xs font-semibold text-[#172B3A]/75">
+              <Loader2 className="h-5 w-5 animate-spin text-[#176B52]" />
+              <span>Loading workspace...</span>
+            </div>
+          }
+        >
+          {activeSection === 'delivery' && Boolean(firebaseUser) && (
+            <DeliveryTransportView
+              policy={policy}
+              knownLocations={knownLocations}
+              language={language}
+              requestedMode={deliveryNav.mode}
+              navSignal={deliveryNav.signal}
+              paymentRefreshSignal={paymentRefreshSignal}
+              onNotify={notify}
+              onOpenPayment={(target) => setPaymentTargets([target])}
+            />
+          )}
 
-        {activeSection === 'activity' && Boolean(firebaseUser) && (
-          <CustomerActivityView
-            businesses={businesses}
-            listings={listings}
-            language={language}
-            requestedTab={activityNav.tab}
-            requestedThreadKey={activityNav.threadKey}
-            navSignal={activityNav.signal}
-            onNotify={notify}
-            onRefreshCatalog={() => loadCatalog()}
-            onOpenJobSeekerAdvertise={handleOpenJobSeekerAdvertise}
-            onEditAd={(ad) => {
-              setListingInitialEditMode(true);
-              setSelectedListing(ad);
-            }}
-            onOpenPayment={(target) => setPaymentTargets([target])}
-            paymentRefreshSignal={paymentRefreshSignal}
-          />
-        )}
+          {activeSection === 'activity' && Boolean(firebaseUser) && (
+            <CustomerActivityView
+              businesses={businesses}
+              listings={listings}
+              language={language}
+              requestedTab={activityNav.tab}
+              requestedThreadKey={activityNav.threadKey}
+              navSignal={activityNav.signal}
+              onNotify={notify}
+              onRefreshCatalog={() => loadCatalog()}
+              onOpenJobSeekerAdvertise={handleOpenJobSeekerAdvertise}
+              onEditAd={(ad) => {
+                setListingInitialEditMode(true);
+                setSelectedListing(ad);
+              }}
+              onOpenPayment={(target) => setPaymentTargets([target])}
+              paymentRefreshSignal={paymentRefreshSignal}
+            />
+          )}
 
-        {activeSection === 'business' && Boolean(firebaseUser) && (
-          <BusinessPortalView
-            categories={categories}
-            documentRequirements={documentRequirements}
-            businesses={businesses}
-            listings={listings}
-            governance={governance}
-            language={language}
-            initialTab={businessInitialTab}
-            requestedTab={businessNav.tab}
-            requestedThreadKey={businessNav.threadKey}
-            navSignal={businessNav.signal}
-            paymentRefreshSignal={paymentRefreshSignal}
-            onRefreshCatalog={() => loadCatalog()}
-            onNotify={notify}
-            onSwitchToDiscover={() => setActiveSection('discover')}
-            onEditListing={(item) => {
-              setListingInitialEditMode(true);
-              setSelectedListing(item);
-            }}
-          />
-        )}
+          {activeSection === 'business' && Boolean(firebaseUser) && (
+            <BusinessPortalView
+              categories={categories}
+              documentRequirements={documentRequirements}
+              businesses={businesses}
+              listings={listings}
+              governance={governance}
+              language={language}
+              initialTab={businessInitialTab}
+              requestedTab={businessNav.tab}
+              requestedThreadKey={businessNav.threadKey}
+              navSignal={businessNav.signal}
+              paymentRefreshSignal={paymentRefreshSignal}
+              onRefreshCatalog={() => loadCatalog()}
+              onNotify={notify}
+              onSwitchToDiscover={() => setActiveSection('discover')}
+              onEditListing={(item) => {
+                setListingInitialEditMode(true);
+                setSelectedListing(item);
+              }}
+            />
+          )}
 
-        {activeSection === 'admin' && firebaseUser && isAdmin && (
-          <AdminPortalView
-            policy={policy}
-            governance={governance}
-            language={language}
-            onRefreshCatalog={() => loadCatalog()}
-            onNotify={notify}
-          />
-        )}
+          {activeSection === 'admin' && firebaseUser && isAdmin && (
+            <AdminPortalView
+              policy={policy}
+              governance={governance}
+              language={language}
+              onRefreshCatalog={() => loadCatalog()}
+              onNotify={notify}
+            />
+          )}
+        </Suspense>
       </main>
 
       <footer className="border-t border-[#172B3A]/10 bg-white">
@@ -1340,206 +1388,222 @@ function NearestYouWorkspace() {
         </div>
       )}
 
-      <CartDrawer
-        open={cartOpen}
-        onClose={() => setCartOpen(false)}
-        items={cart}
-        onUpdateQty={handleUpdateQty}
-        onRemoveItem={(id) => setCart((p) => p.filter((x) => x.listing.id !== id))}
-        onClearCart={() => setCart([])}
-        userLat={detectedLocation.lat}
-        userLng={detectedLocation.lng}
-        subCityName={activeLocationLabel}
-        policy={policy}
-        onOrderSuccess={(createdOrders: OrderRecord[]) => {
-          createdOrders.forEach((order) => {
-            pushNotification({
-              eventId: `order:${order.id}:${order.orderStatus || 'REQUESTED'}`,
-              kind: 'offer',
-              title: `${order.immediateAcceptance ? 'Immediate Order Accepted' : 'Order Request Sent'} · ${order.orderNumber}`,
-              message: `${Number(order.totalAmount).toLocaleString()} ETB (${order.fulfillmentType})${
-                order.estimatedReadyMinutes ? ` · Ready ~${order.estimatedReadyMinutes}m` : ''
-              }`,
-              actionLabel: 'View Order',
-              actionTarget: 'activity',
-              targetTab: 'ORDERS',
-              threadKey: `order:${order.id}`,
-            });
-          });
-          const pendingGatewayTargets: PaymentInitTarget[] = createdOrders
-            .filter(
-              (o) =>
-                (o.paymentMethod === 'CHAPA' || o.paymentMethod === 'PAYO') &&
-                o.paymentStatus === 'PENDING_PAYMENT'
-            )
-            .map((o) => ({
-              gateway: o.paymentMethod as 'CHAPA' | 'PAYO',
-              transactionType: 'ORDER',
-              referenceId: o.id,
-              referenceCode: o.orderNumber,
-              title: `Order ${o.orderNumber} (${businessMap.get(o.businessId)?.businessName || 'Vendor'})`,
-              amountEtb: Number(o.totalAmount),
-            }));
-          if (pendingGatewayTargets.length > 0) {
-            setPaymentTargets(pendingGatewayTargets);
-          }
-          setActivityNav((prev) => ({
-            tab: 'ORDERS',
-            threadKey: null,
-            signal: prev.signal + 1,
-          }));
-          setActiveSection('activity');
-        }}
-      />
+      <Suspense fallback={null}>
+        {cartOpen && (
+          <CartDrawer
+            open={cartOpen}
+            onClose={() => setCartOpen(false)}
+            items={cart}
+            onUpdateQty={handleUpdateQty}
+            onRemoveItem={(id) => setCart((p) => p.filter((x) => x.listing.id !== id))}
+            onClearCart={() => setCart([])}
+            userLat={detectedLocation.lat}
+            userLng={detectedLocation.lng}
+            subCityName={activeLocationLabel}
+            policy={policy}
+            onOrderSuccess={(createdOrders: OrderRecord[]) => {
+              createdOrders.forEach((order) => {
+                pushNotification({
+                  eventId: `order:${order.id}:${order.orderStatus || 'REQUESTED'}`,
+                  kind: 'offer',
+                  title: `${order.immediateAcceptance ? 'Immediate Order Accepted' : 'Order Request Sent'} · ${order.orderNumber}`,
+                  message: `${Number(order.totalAmount).toLocaleString()} ETB (${order.fulfillmentType})${
+                    order.estimatedReadyMinutes ? ` · Ready ~${order.estimatedReadyMinutes}m` : ''
+                  }`,
+                  actionLabel: 'View Order',
+                  actionTarget: 'activity',
+                  targetTab: 'ORDERS',
+                  threadKey: `order:${order.id}`,
+                });
+              });
+              const pendingGatewayTargets: PaymentInitTarget[] = createdOrders
+                .filter(
+                  (o) =>
+                    (o.paymentMethod === 'CHAPA' || o.paymentMethod === 'PAYO') &&
+                    o.paymentStatus === 'PENDING_PAYMENT'
+                )
+                .map((o) => ({
+                  gateway: o.paymentMethod as 'CHAPA' | 'PAYO',
+                  transactionType: 'ORDER',
+                  referenceId: o.id,
+                  referenceCode: o.orderNumber,
+                  title: `Order ${o.orderNumber} (${businessMap.get(o.businessId)?.businessName || 'Vendor'})`,
+                  amountEtb: Number(o.totalAmount),
+                }));
+              if (pendingGatewayTargets.length > 0) {
+                setPaymentTargets(pendingGatewayTargets);
+              }
+              setActivityNav((prev) => ({
+                tab: 'ORDERS',
+                threadKey: null,
+                signal: prev.signal + 1,
+              }));
+              setActiveSection('activity');
+            }}
+          />
+        )}
 
-      <CompareDrawer
-        open={compareOpen}
-        onClose={() => setCompareOpen(false)}
-        listings={comparedListings}
-        businessesMap={businessMap}
-        userLat={detectedLocation.lat}
-        userLng={detectedLocation.lng}
-        onRemove={(id) => setCompareIds((p) => p.filter((x) => x !== id))}
-        onSelectListing={(listing) => {
-          setListingInitialEditMode(false);
-          setSelectedListing(listing);
-        }}
-      />
+        {compareOpen && (
+          <CompareDrawer
+            open={compareOpen}
+            onClose={() => setCompareOpen(false)}
+            listings={comparedListings}
+            businessesMap={businessMap}
+            userLat={detectedLocation.lat}
+            userLng={detectedLocation.lng}
+            onRemove={(id) => setCompareIds((p) => p.filter((x) => x !== id))}
+            onSelectListing={(listing) => {
+              setListingInitialEditMode(false);
+              setSelectedListing(listing);
+            }}
+          />
+        )}
 
-      <ListingDetailModal
-        listing={selectedListing}
-        business={selectedListing ? businessMap.get(selectedListing.businessId) || null : null}
-        reviews={reviews}
-        userLat={detectedLocation.lat}
-        userLng={detectedLocation.lng}
-        initialEditMode={listingInitialEditMode}
-        onClose={() => {
-          setSelectedListing(null);
-          setListingInitialEditMode(false);
-        }}
-        onAddToCart={handleAddToCart}
-        onActionSuccess={(msg) => {
-          if (/^Service request |^Booking /i.test(msg)) {
-            pushNotification({
-              kind: 'offer',
-              title: 'Service Request Sent',
-              message: msg,
-              actionLabel: 'View Bookings',
-              actionTarget: 'activity',
-              targetTab: 'BOOKINGS',
-            });
-          } else if (/^Application offer /i.test(msg)) {
-            pushNotification({
-              kind: 'offer',
-              title: 'Application Submitted',
-              message: msg,
-              actionLabel: 'View Applications',
-              actionTarget: 'activity',
-              targetTab: 'JOBS',
-            });
-          } else {
-            notify(msg);
-          }
-        }}
-        onMessageDelivered={({ recipientLabel, preview, threadKey }) => {
-          pushNotification({
-            kind: 'message',
-            title: `Message Delivered · ${recipientLabel}`,
-            message: preview.length > 90 ? `${preview.slice(0, 87)}...` : preview,
-            actionLabel: 'Open Message',
-            actionTarget: 'activity',
-            targetTab: 'MESSAGES',
-            threadKey,
-          });
-        }}
-        onListingUpdated={(updated) => {
-          setSelectedListing(updated);
-          setListings((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-          loadCatalog();
-        }}
-        onBookingCreated={(booking: BookingRecord) => {
-          if (booking.paymentMethod === 'CHAPA' || booking.paymentMethod === 'PAYO') {
-            setPaymentTargets([
-              {
-                gateway: booking.paymentMethod,
-                transactionType: 'BOOKING',
-                referenceId: booking.id,
-                referenceCode: booking.bookingReference,
-                title: `Service Booking ${booking.bookingReference}`,
-                amountEtb: Number(booking.quotedPrice || booking.agreedPrice),
-              },
-            ]);
-          }
-        }}
-      />
+        {selectedListing && (
+          <ListingDetailModal
+            listing={selectedListing}
+            business={selectedListing ? businessMap.get(selectedListing.businessId) || null : null}
+            reviews={reviews}
+            userLat={detectedLocation.lat}
+            userLng={detectedLocation.lng}
+            initialEditMode={listingInitialEditMode}
+            onClose={() => {
+              setSelectedListing(null);
+              setListingInitialEditMode(false);
+            }}
+            onAddToCart={handleAddToCart}
+            onActionSuccess={(msg) => {
+              if (/^Service request |^Booking /i.test(msg)) {
+                pushNotification({
+                  kind: 'offer',
+                  title: 'Service Request Sent',
+                  message: msg,
+                  actionLabel: 'View Bookings',
+                  actionTarget: 'activity',
+                  targetTab: 'BOOKINGS',
+                });
+              } else if (/^Application offer /i.test(msg)) {
+                pushNotification({
+                  kind: 'offer',
+                  title: 'Application Submitted',
+                  message: msg,
+                  actionLabel: 'View Applications',
+                  actionTarget: 'activity',
+                  targetTab: 'JOBS',
+                });
+              } else {
+                notify(msg);
+              }
+            }}
+            onMessageDelivered={({ recipientLabel, preview, threadKey }) => {
+              pushNotification({
+                kind: 'message',
+                title: `Message Delivered · ${recipientLabel}`,
+                message: preview.length > 90 ? `${preview.slice(0, 87)}...` : preview,
+                actionLabel: 'Open Message',
+                actionTarget: 'activity',
+                targetTab: 'MESSAGES',
+                threadKey,
+              });
+            }}
+            onListingUpdated={(updated) => {
+              setSelectedListing(updated);
+              setListings((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+              loadCatalog();
+            }}
+            onBookingCreated={(booking: BookingRecord) => {
+              if (booking.paymentMethod === 'CHAPA' || booking.paymentMethod === 'PAYO') {
+                setPaymentTargets([
+                  {
+                    gateway: booking.paymentMethod,
+                    transactionType: 'BOOKING',
+                    referenceId: booking.id,
+                    referenceCode: booking.bookingReference,
+                    title: `Service Booking ${booking.bookingReference}`,
+                    amountEtb: Number(booking.quotedPrice || booking.agreedPrice),
+                  },
+                ]);
+              }
+            }}
+          />
+        )}
 
-      <AuthModal
-        language={language}
-        defaultSubCity={profileSubCity}
-        onNotify={notify}
-      />
+        <AuthModal
+          language={language}
+          defaultSubCity={profileSubCity}
+          onNotify={notify}
+        />
 
-      <AccountProfileModal
-        open={accountOpen}
-        onClose={() => setAccountOpen(false)}
-        language={language}
-        selectedSubCity={profileSubCity}
-        onChangeLanguage={handleChangeLanguage}
-        onChangeSubCity={setProfileSubCity}
-        onOpenProviderKyc={() => {
-          setBusinessInitialTab(isVerifiedProvider ? 'CATALOG' : 'PROVIDER_KYC');
-          setActiveSection('business');
-        }}
-        onOpenActivity={() => setActiveSection('activity')}
-        onNotify={notify}
-      />
+        {accountOpen && (
+          <AccountProfileModal
+            open={accountOpen}
+            onClose={() => setAccountOpen(false)}
+            language={language}
+            selectedSubCity={profileSubCity}
+            onChangeLanguage={handleChangeLanguage}
+            onChangeSubCity={setProfileSubCity}
+            onOpenProviderKyc={() => {
+              setBusinessInitialTab(isVerifiedProvider ? 'CATALOG' : 'PROVIDER_KYC');
+              setActiveSection('business');
+            }}
+            onOpenActivity={() => setActiveSection('activity')}
+            onNotify={notify}
+          />
+        )}
 
-      <JobSeekerAdvertiseModal
-        open={jobSeekerModalOpen}
-        categories={categories}
-        detectedLocation={detectedLocation}
-        language={language}
-        onClose={() => setJobSeekerModalOpen(false)}
-        onSuccess={() => loadCatalog()}
-        onNotify={notify}
-        onEditAd={(ad) => {
-          setListingInitialEditMode(true);
-          setSelectedListing(ad);
-        }}
-      />
+        {jobSeekerModalOpen && (
+          <JobSeekerAdvertiseModal
+            open={jobSeekerModalOpen}
+            categories={categories}
+            detectedLocation={detectedLocation}
+            language={language}
+            onClose={() => setJobSeekerModalOpen(false)}
+            onSuccess={() => loadCatalog()}
+            onNotify={notify}
+            onEditAd={(ad) => {
+              setListingInitialEditMode(true);
+              setSelectedListing(ad);
+            }}
+          />
+        )}
 
-      <PaymentGatewayModal
-        targets={paymentTargets}
-        onClose={() => setPaymentTargets([])}
-        onPaymentSettled={(tx) => {
-          setPaymentRefreshSignal((n) => n + 1);
-          pushNotification({
-            eventId: `payment-settled:${tx.txRef}`,
-            kind: 'offer',
-            title: `Payment Verified · ${tx.gateway}`,
-            message: `${tx.referenceCode} paid (${Number(tx.grossAmount).toLocaleString()} ETB). Payment verified and settled.`,
-            actionLabel: 'Open Payment Details',
-            actionTarget: 'activity',
-            targetTab:
-              tx.transactionType === 'BOOKING'
-                ? 'BOOKINGS'
-                : tx.transactionType === 'ORDER'
-                  ? 'ORDERS'
-                  : 'DELIVERIES',
-            paymentTxRef: tx.txRef,
-          });
-          loadCatalog();
-        }}
-        onNotify={notify}
-      />
+        {paymentTargets.length > 0 && (
+          <PaymentGatewayModal
+            targets={paymentTargets}
+            onClose={() => setPaymentTargets([])}
+            onPaymentSettled={(tx) => {
+              setPaymentRefreshSignal((n) => n + 1);
+              pushNotification({
+                eventId: `payment-settled:${tx.txRef}`,
+                kind: 'offer',
+                title: `Payment Verified · ${tx.gateway}`,
+                message: `${tx.referenceCode} paid (${Number(tx.grossAmount).toLocaleString()} ETB). Payment verified and settled.`,
+                actionLabel: 'Open Payment Details',
+                actionTarget: 'activity',
+                targetTab:
+                  tx.transactionType === 'BOOKING'
+                    ? 'BOOKINGS'
+                    : tx.transactionType === 'ORDER'
+                      ? 'ORDERS'
+                      : 'DELIVERIES',
+                paymentTxRef: tx.txRef,
+              });
+              loadCatalog();
+            }}
+            onNotify={notify}
+          />
+        )}
 
-      <PaymentDetailsModal
-        open={Boolean(inspectPaymentModal)}
-        transaction={inspectPaymentModal?.transaction}
-        txRef={inspectPaymentModal?.txRef}
-        viewerRole={inspectPaymentModal?.viewerRole || 'RECEIVER'}
-        onClose={() => setInspectPaymentModal(null)}
-      />
+        {Boolean(inspectPaymentModal) && (
+          <PaymentDetailsModal
+            open={Boolean(inspectPaymentModal)}
+            transaction={inspectPaymentModal?.transaction}
+            txRef={inspectPaymentModal?.txRef}
+            viewerRole={inspectPaymentModal?.viewerRole || 'RECEIVER'}
+            onClose={() => setInspectPaymentModal(null)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

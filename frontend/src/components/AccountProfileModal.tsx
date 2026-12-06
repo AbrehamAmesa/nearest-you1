@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   KeyRound,
   Landmark,
+  Loader2,
   Lock,
   LogOut,
   MapPin,
@@ -106,6 +107,8 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
   const [saving, setSaving] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [loadingBanks, setLoadingBanks] = useState(false);
   const [localMsg, setLocalMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
@@ -133,12 +136,14 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
     setConfirmNewPassword('');
     setLocalMsg(null);
     clearAuthError();
+    setLoadingBanks(true);
     paymentApi
       .getBanks()
       .then((res) => {
         if (Array.isArray(res.data)) setBanks(res.data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingBanks(false));
   }, [open, firebaseUser, dbUser]);
 
   useEffect(() => {
@@ -293,7 +298,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B3A]/55 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B3A]/55 p-3 sm:p-4 overflow-y-auto"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -302,26 +307,26 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-modal-title"
-        className="w-full max-w-lg rounded-2xl border border-[#172B3A]/10 bg-white p-6 shadow-2xl space-y-5 my-auto"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#172B3A]/10 bg-white shadow-2xl my-auto"
       >
         {/* Modal Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#172B3A]/10 pb-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[#172B3A]/10 px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-center gap-3 min-w-0">
             {profilePhotoUrl ? (
               <img
                 src={profilePhotoUrl}
                 alt={fullName || 'Profile'}
-                className="h-12 w-12 shrink-0 rounded-full border border-[#172B3A]/15 object-cover"
+                className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 rounded-full border border-[#172B3A]/15 object-cover"
               />
             ) : (
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#176B52] font-display text-lg font-bold text-white">
+              <div className="flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-full bg-[#176B52] font-display text-lg font-bold text-white">
                 {displayInitial}
               </div>
             )}
             <div className="min-w-0">
               <h2
                 id="profile-modal-title"
-                className="truncate font-display text-lg font-bold text-[#172B3A]"
+                className="truncate font-display text-base sm:text-lg font-bold text-[#172B3A]"
               >
                 {dbUser?.fullName || firebaseUser.displayName || 'Account Profile'}
               </h2>
@@ -338,8 +343,9 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
           </button>
         </div>
 
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
         {/* Navigation Tabs */}
-        <div className="grid grid-cols-4 gap-1 rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5] p-1 text-[11px] sm:text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5] p-1 text-xs">
           {[
             { id: 'PROFILE', label: 'Edit Profile' },
             { id: 'PAYOUT', label: 'Payout Account' },
@@ -353,7 +359,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 setTab(item.id as typeof tab);
                 setLocalMsg(null);
               }}
-              className={`min-h-[36px] rounded-lg px-1 font-semibold transition-colors ${
+              className={`min-h-[38px] rounded-lg px-2 font-semibold transition-colors ${
                 tab === item.id
                   ? 'bg-white text-[#176B52] shadow-sm'
                   : 'text-[#172B3A]/65 hover:text-[#172B3A]'
@@ -478,8 +484,9 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="w-full min-h-[42px] rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
+              className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {saving ? 'Saving Profile...' : 'Save Profile Changes'}
             </button>
           </form>
@@ -506,7 +513,15 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block font-medium text-[#172B3A]/75">Ethiopian Bank</label>
+                <div className="flex items-center justify-between">
+                  <label className="block font-medium text-[#172B3A]/75">Ethiopian Bank</label>
+                  {loadingBanks && (
+                    <span className="inline-flex items-center gap-1 text-[10px] text-[#176B52]">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Loading banks...
+                    </span>
+                  )}
+                </div>
                 <select
                   value={payoutBankCode}
                   onChange={(e) => {
@@ -595,8 +610,9 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="w-full min-h-[42px] rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
+              className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {saving ? 'Saving & Provisioning Chapa Subaccount...' : 'Save Own Payout Account'}
             </button>
           </form>
@@ -687,8 +703,9 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 min-h-[40px] rounded-lg bg-[#172B3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#176B52] disabled:opacity-60"
+                  className="inline-flex flex-1 min-h-[40px] items-center justify-center gap-2 rounded-lg bg-[#172B3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#176B52] disabled:opacity-60"
                 >
+                  {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {saving
                     ? 'Updating...'
                     : hasPasswordProvider
@@ -700,8 +717,9 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                     type="button"
                     disabled={saving}
                     onClick={handleSendReset}
-                    className="min-h-[40px] rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
                   >
+                    {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     Email Reset Link
                   </button>
                 )}
@@ -766,7 +784,9 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
 
             <div
               className={`grid gap-2 ${
-                dbUser?.providerVerificationStatus === 'VERIFIED' ? 'grid-cols-1' : 'grid-cols-2'
+                dbUser?.providerVerificationStatus === 'VERIFIED'
+                  ? 'grid-cols-1'
+                  : 'grid-cols-1 min-[380px]:grid-cols-2'
               }`}
             >
               {dbUser?.providerVerificationStatus !== 'VERIFIED' && (
@@ -794,24 +814,35 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             </div>
           </div>
         )}
+        </div>
 
         {/* Footer Sign Out */}
-        <div className="flex items-center justify-between border-t border-[#172B3A]/10 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#172B3A]/10 bg-[#F4F6F5]/50 px-4 py-3 sm:px-6">
           <span className="text-[11px] text-[#172B3A]/55">
             {dbUser?.defaultSubCity || selectedSubCity} ·{' '}
             {preferredLanguage.toUpperCase()}
           </span>
           <button
             type="button"
+            disabled={signingOut}
             onClick={async () => {
-              await logout();
-              onClose();
-              onNotify('Signed out.');
+              setSigningOut(true);
+              try {
+                await logout();
+                onClose();
+                onNotify('Signed out.');
+              } finally {
+                setSigningOut(false);
+              }
             }}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#176B52]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#176B52] disabled:opacity-60"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
+            {signingOut ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <LogOut className="h-3.5 w-3.5" />
+            )}
+            {signingOut ? 'Signing out...' : 'Sign Out'}
           </button>
         </div>
       </div>

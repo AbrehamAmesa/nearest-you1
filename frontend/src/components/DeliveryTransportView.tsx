@@ -5,6 +5,7 @@ import {
   Car,
   CheckCircle2,
   KeyRound,
+  Loader2,
   Lock,
   MapPin,
   MessageSquareWarning,
@@ -133,7 +134,9 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   const [matchRadiusKm, setMatchRadiusKm] = useState<number>(policy.deliveryMatchRadiusKm || 5);
   const [queue, setQueue] = useState<DeliveryRecord[]>([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
   const [claimingId, setClaimingId] = useState<number | null>(null);
+  const [busyTransitionKey, setBusyTransitionKey] = useState<string | null>(null);
   const [broadcastingGpsId, setBroadcastingGpsId] = useState<number | null>(null);
   const [otpInputs, setOtpInputs] = useState<Record<number, string>>({});
 
@@ -154,8 +157,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   const [conflictTarget, setConflictTarget] = useState<DeliveryRecord | null>(null);
   const [conflictCategory, setConflictCategory] = useState<string>('HANDOVER_OTP_REFUSAL');
   const [conflictReason, setConflictReason] = useState('');
+  const [submittingConflict, setSubmittingConflict] = useState(false);
   const [counterTarget, setCounterTarget] = useState<DeliveryRecord | null>(null);
   const [counterText, setCounterText] = useState('');
+  const [submittingCounter, setSubmittingCounter] = useState(false);
   const [paymentDetailsModal, setPaymentDetailsModal] = useState<{
     deliverySummary?: DeliveryPaymentSummary | null;
     lookup?: PaymentReferenceLookup | null;
@@ -178,6 +183,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
       setGpsStatusText('Using Addis fallback center (manual hub selector available)');
       return;
     }
+    setLocatingGps(true);
     setGpsStatusText('Acquiring live GPS...');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -185,12 +191,14 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
         const lng = Number(pos.coords.longitude.toFixed(6));
         setDriverGps({ lat, lng });
         setGpsStatusText(`Live GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        setLocatingGps(false);
       },
       () => {
         setDriverGps((prev) =>
           prev || { lat: ADDIS_SUB_CITIES[0].lat, lng: ADDIS_SUB_CITIES[0].lng }
         );
         setGpsStatusText('GPS permission blocked; select hub or tap Allow Location');
+        setLocatingGps(false);
       },
       { enableHighAccuracy: true, timeout: 7000 }
     );
@@ -418,11 +426,14 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   };
 
   const handleTransition = async (id: number, status: string, requiresOtp = false) => {
+    const key = `${id}:${status}`;
+    if (busyTransitionKey === key) return;
     const otp = (otpInputs[id] || '').trim();
     if (requiresOtp && otp.length < 4) {
       onNotify('Enter the 6-digit handover OTP code first.');
       return;
     }
+    setBusyTransitionKey(key);
     if (status === 'ASSIGNED') {
       setClaimingId(id);
     }
@@ -439,7 +450,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
         method: 'POST',
         body: JSON.stringify(bodyPayload),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setOtpInputs((prev) => {
           const next = { ...prev };
@@ -454,9 +465,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
           await loadQueue();
         }
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      onNotify('Network error updating delivery assignment.');
     } finally {
+      setBusyTransitionKey(null);
       if (status === 'ASSIGNED') {
         setClaimingId(null);
       }
@@ -466,10 +478,13 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   const handleManualBroadcastGps = async (deliveryId: number) => {
     setBroadcastingGpsId(deliveryId);
     const finishPing = async (lat: number, lng: number) => {
-      setDriverGps({ lat, lng });
-      setGpsStatusText(`Live GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
-      await sendDriverLocationPing(deliveryId, lat, lng, false);
-      setBroadcastingGpsId(null);
+      try {
+        setDriverGps({ lat, lng });
+        setGpsStatusText(`Live GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        await sendDriverLocationPing(deliveryId, lat, lng, false);
+      } finally {
+        setBroadcastingGpsId(null);
+      }
     };
 
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -489,40 +504,54 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
 
   const handleOpenConflict = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!conflictTarget || !conflictReason.trim()) return;
-    const res = await authFetch(`/api/v1/deliveries/${conflictTarget.id}/conflict`, {
-      method: 'POST',
-      body: JSON.stringify({
-        reason: conflictReason.trim(),
-        category: conflictCategory,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(`Conflict opened & Escrow frozen on ${conflictTarget.trackingCode}.`);
-      setConflictTarget(null);
-      setConflictReason('');
-      await loadQueue();
-    } else {
-      onNotify(data.error || 'Could not freeze escrow.');
+    if (!conflictTarget || !conflictReason.trim() || submittingConflict) return;
+    setSubmittingConflict(true);
+    try {
+      const res = await authFetch(`/api/v1/deliveries/${conflictTarget.id}/conflict`, {
+        method: 'POST',
+        body: JSON.stringify({
+          reason: conflictReason.trim(),
+          category: conflictCategory,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(`Conflict opened & Escrow frozen on ${conflictTarget.trackingCode}.`);
+        setConflictTarget(null);
+        setConflictReason('');
+        await loadQueue();
+      } else {
+        onNotify(data.error || 'Could not freeze escrow.');
+      }
+    } catch {
+      onNotify('Network error reporting conflict.');
+    } finally {
+      setSubmittingConflict(false);
     }
   };
 
   const handleSubmitCounterStatement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!counterTarget || !counterText.trim()) return;
-    const res = await authFetch(`/api/v1/deliveries/${counterTarget.id}/conflict-statement`, {
-      method: 'POST',
-      body: JSON.stringify({ statement: counterText.trim() }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(`Driver counter-statement recorded for ${counterTarget.trackingCode}.`);
-      setCounterTarget(null);
-      setCounterText('');
-      await loadQueue();
-    } else {
-      onNotify(data.error || 'Could not submit counter-statement.');
+    if (!counterTarget || !counterText.trim() || submittingCounter) return;
+    setSubmittingCounter(true);
+    try {
+      const res = await authFetch(`/api/v1/deliveries/${counterTarget.id}/conflict-statement`, {
+        method: 'POST',
+        body: JSON.stringify({ statement: counterText.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(`Driver counter-statement recorded for ${counterTarget.trackingCode}.`);
+        setCounterTarget(null);
+        setCounterText('');
+        await loadQueue();
+      } else {
+        onNotify(data.error || 'Could not submit counter-statement.');
+      }
+    } catch {
+      onNotify('Network error submitting counter-statement.');
+    } finally {
+      setSubmittingCounter(false);
     }
   };
 
@@ -774,13 +803,18 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[44px] rounded-lg bg-[#176B52] px-4 py-3 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-3 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
               >
-                {submitting
-                  ? '...'
-                  : firebaseUser
-                    ? `${requestType === 'RIDE' ? t.confirmRide : t.confirmDelivery} · ${formatEtb(estimate.total)}`
-                    : `${t.signInToConfirm} · ${formatEtb(estimate.total)}`}
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Dispatching request...</span>
+                  </>
+                ) : firebaseUser ? (
+                  `${requestType === 'RIDE' ? t.confirmRide : t.confirmDelivery} · ${formatEtb(estimate.total)}`
+                ) : (
+                  `${t.signInToConfirm} · ${formatEtb(estimate.total)}`
+                )}
               </button>
             </form>
 
@@ -1026,9 +1060,16 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 <button
                   type="submit"
                   disabled={loadingTrack}
-                  className="w-full min-h-[44px] rounded-lg bg-[#176B52] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                  className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
                 >
-                  {loadingTrack ? 'Connecting...' : 'Start 5s Live Tracking'}
+                  {loadingTrack ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Connecting...</span>
+                    </>
+                  ) : (
+                    'Start 5s Live Tracking'
+                  )}
                 </button>
               </div>
             </div>
@@ -1242,11 +1283,16 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
 
               <button
                 type="button"
+                disabled={locatingGps}
                 onClick={refreshPartnerGps}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
               >
-                <Navigation className="h-3.5 w-3.5 shrink-0 text-[#176B52]" />
-                <span>Refresh GPS</span>
+                {locatingGps ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#176B52]" />
+                ) : (
+                  <Navigation className="h-3.5 w-3.5 shrink-0 text-[#176B52]" />
+                )}
+                <span>{locatingGps ? 'Locating GPS...' : 'Refresh GPS'}</span>
               </button>
 
               <button
@@ -1300,8 +1346,9 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
               </p>
             </div>
           ) : loadingQueue ? (
-            <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-sm text-[#172B3A]/60">
-              Scanning PostgreSQL dispatch queue within {matchRadiusKm} km...
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-sm text-[#172B3A]/70">
+              <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
+              <span>Scanning dispatch queue within {matchRadiusKm} km...</span>
             </div>
           ) : queue.length === 0 ? (
             <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-sm text-[#172B3A]/60">
@@ -1349,9 +1396,16 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                           type="button"
                           disabled={claimingId === d.id}
                           onClick={() => handleTransition(d.id, 'ASSIGNED', false)}
-                          className="min-h-[44px] w-full rounded-lg bg-[#176B52] px-4 py-2 font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
                         >
-                          {claimingId === d.id ? 'Claiming...' : t.acceptJob}
+                          {claimingId === d.id ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              <span>Claiming...</span>
+                            </>
+                          ) : (
+                            t.acceptJob
+                          )}
                         </button>
                       )}
 
@@ -1361,9 +1415,13 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                             type="button"
                             disabled={broadcastingGpsId === d.id}
                             onClick={() => handleManualBroadcastGps(d.id)}
-                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/50 px-3 py-2 font-semibold text-[#176B52]"
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/50 px-3 py-2 font-semibold text-[#176B52] disabled:opacity-60"
                           >
-                            <Radio className="h-3.5 w-3.5" />
+                            {broadcastingGpsId === d.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Radio className="h-3.5 w-3.5" />
+                            )}
                             {broadcastingGpsId === d.id ? 'Sending GPS...' : 'Broadcast Live GPS'}
                           </button>
 
@@ -1384,20 +1442,36 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                           {d.status === 'ASSIGNED' && (
                             <button
                               type="button"
+                              disabled={busyTransitionKey === `${d.id}:PICKED_UP`}
                               onClick={() => handleTransition(d.id, 'PICKED_UP', true)}
-                              className="min-h-[44px] w-full rounded-lg bg-[#172B3A] px-3 py-2 font-semibold text-white"
+                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#172B3A] px-3 py-2 font-semibold text-white disabled:opacity-60"
                             >
-                              {t.confirmPickupOtp}
+                              {busyTransitionKey === `${d.id}:PICKED_UP` && (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              )}
+                              <span>
+                                {busyTransitionKey === `${d.id}:PICKED_UP`
+                                  ? 'Verifying Pickup OTP...'
+                                  : t.confirmPickupOtp}
+                              </span>
                             </button>
                           )}
 
                           {d.status === 'PICKED_UP' && (
                             <button
                               type="button"
+                              disabled={busyTransitionKey === `${d.id}:COMPLETED`}
                               onClick={() => handleTransition(d.id, 'COMPLETED', true)}
-                              className="min-h-[44px] w-full rounded-lg bg-[#F4A62A] px-3 py-2 font-bold text-[#172B3A]"
+                              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#F4A62A] px-3 py-2 font-bold text-[#172B3A] disabled:opacity-60"
                             >
-                              {t.confirmDeliveryOtp}
+                              {busyTransitionKey === `${d.id}:COMPLETED` && (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              )}
+                              <span>
+                                {busyTransitionKey === `${d.id}:COMPLETED`
+                                  ? 'Releasing Escrow...'
+                                  : t.confirmDeliveryOtp}
+                              </span>
                             </button>
                           )}
 
@@ -1522,9 +1596,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                 type="button"
                                 disabled={claimingId === d.id}
                                 onClick={() => handleTransition(d.id, 'ASSIGNED', false)}
-                                className="min-h-[38px] rounded-md bg-[#176B52] px-3.5 py-1.5 font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#176B52] px-3.5 py-1.5 font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
                               >
-                                {claimingId === d.id ? 'Claiming...' : t.acceptJob}
+                                {claimingId === d.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                                <span>{claimingId === d.id ? 'Claiming...' : t.acceptJob}</span>
                               </button>
                             )}
 
@@ -1534,9 +1609,13 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                   type="button"
                                   disabled={broadcastingGpsId === d.id}
                                   onClick={() => handleManualBroadcastGps(d.id)}
-                                  className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#176B52]/30 bg-emerald-50/60 px-2.5 py-1.5 font-semibold text-[#176B52] hover:bg-emerald-100"
+                                  className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#176B52]/30 bg-emerald-50/60 px-2.5 py-1.5 font-semibold text-[#176B52] hover:bg-emerald-100 disabled:opacity-60"
                                 >
-                                  <Radio className="h-3.5 w-3.5" />
+                                  {broadcastingGpsId === d.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Radio className="h-3.5 w-3.5" />
+                                  )}
                                   {broadcastingGpsId === d.id ? 'Pinging...' : 'Send GPS'}
                                 </button>
 
@@ -1560,20 +1639,36 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                 {d.status === 'ASSIGNED' && (
                                   <button
                                     type="button"
+                                    disabled={busyTransitionKey === `${d.id}:PICKED_UP`}
                                     onClick={() => handleTransition(d.id, 'PICKED_UP', true)}
-                                    className="min-h-[38px] rounded-md bg-[#172B3A] px-3 py-1.5 font-semibold text-white"
+                                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#172B3A] px-3 py-1.5 font-semibold text-white disabled:opacity-60"
                                   >
-                                    {t.confirmPickupOtp}
+                                    {busyTransitionKey === `${d.id}:PICKED_UP` && (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    )}
+                                    <span>
+                                      {busyTransitionKey === `${d.id}:PICKED_UP`
+                                        ? 'Verifying...'
+                                        : t.confirmPickupOtp}
+                                    </span>
                                   </button>
                                 )}
 
                                 {d.status === 'PICKED_UP' && (
                                   <button
                                     type="button"
+                                    disabled={busyTransitionKey === `${d.id}:COMPLETED`}
                                     onClick={() => handleTransition(d.id, 'COMPLETED', true)}
-                                    className="min-h-[38px] rounded-md bg-[#F4A62A] px-3 py-1.5 font-bold text-[#172B3A]"
+                                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#F4A62A] px-3 py-1.5 font-bold text-[#172B3A] disabled:opacity-60"
                                   >
-                                    {t.confirmDeliveryOtp}
+                                    {busyTransitionKey === `${d.id}:COMPLETED` && (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    )}
+                                    <span>
+                                      {busyTransitionKey === `${d.id}:COMPLETED`
+                                        ? 'Verifying...'
+                                        : t.confirmDeliveryOtp}
+                                    </span>
                                   </button>
                                 )}
 
@@ -1703,9 +1798,11 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white"
+                disabled={submittingConflict}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
-                Freeze Escrow Now
+                {submittingConflict && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{submittingConflict ? 'Freezing Escrow...' : 'Freeze Escrow Now'}</span>
               </button>
             </div>
           </form>
@@ -1743,9 +1840,11 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white"
+                disabled={submittingCounter}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
-                Submit Counter-Statement
+                {submittingCounter && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{submittingCounter ? 'Submitting...' : 'Submit Counter-Statement'}</span>
               </button>
             </div>
           </form>

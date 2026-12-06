@@ -5,6 +5,7 @@ import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/live_chat_sheet.dart';
+import '../widgets/loading_helpers.dart';
 import '../widgets/payment_details_sheet.dart';
 import '../widgets/payment_gateway_sheet.dart';
 import 'auth_sheet.dart';
@@ -23,6 +24,7 @@ class _ActivityScreenState extends State<ActivityScreen>
   List<Listing> _myJobSeekerAds = [];
   List<PaymentTransactionRecord> _myPayments = [];
   bool _loadingExtras = false;
+  String? _busyKey;
 
   @override
   void initState() {
@@ -146,16 +148,27 @@ class _ActivityScreenState extends State<ActivityScreen>
     final bottomPad = app.cartCount > 0 ? 84.0 : 20.0;
     return RefreshIndicator(
       onRefresh: _refreshAll,
-      child: app.myOrders.isEmpty
+      child: app.workspaceLoading && app.myOrders.isEmpty
           ? ListView(
+              padding: const EdgeInsets.all(14),
               children: const [
-                SizedBox(height: 80),
-                Center(
-                    child: Text('No orders yet.',
-                        style: TextStyle(color: AppTheme.mutedInk))),
+                SizedBox(height: 36),
+                CenteredLoadingView(
+                  message: 'Loading your orders...',
+                  subtitle: 'Fetching order history and payment status.',
+                ),
               ],
             )
-          : ListView.builder(
+          : app.myOrders.isEmpty
+              ? ListView(
+                  children: const [
+                    SizedBox(height: 80),
+                    Center(
+                        child: Text('No orders yet.',
+                            style: TextStyle(color: AppTheme.mutedInk))),
+                  ],
+                )
+              : ListView.builder(
               padding: EdgeInsets.fromLTRB(14, 12, 14, bottomPad),
               itemCount: app.myOrders.length,
               itemBuilder: (_, i) {
@@ -251,16 +264,27 @@ class _ActivityScreenState extends State<ActivityScreen>
   Widget _buildBookingsTab(AppState app) {
     return RefreshIndicator(
       onRefresh: _refreshAll,
-      child: app.myBookings.isEmpty
+      child: app.workspaceLoading && app.myBookings.isEmpty
           ? ListView(
+              padding: const EdgeInsets.all(14),
               children: const [
-                SizedBox(height: 80),
-                Center(
-                    child: Text('No bookings yet.',
-                        style: TextStyle(color: AppTheme.mutedInk))),
+                SizedBox(height: 36),
+                CenteredLoadingView(
+                  message: 'Loading your bookings...',
+                  subtitle: 'Fetching quotes and scheduled service dates.',
+                ),
               ],
             )
-          : ListView.builder(
+          : app.myBookings.isEmpty
+              ? ListView(
+                  children: const [
+                    SizedBox(height: 80),
+                    Center(
+                        child: Text('No bookings yet.',
+                            style: TextStyle(color: AppTheme.mutedInk))),
+                  ],
+                )
+              : ListView.builder(
               padding: const EdgeInsets.all(14),
               itemCount: app.myBookings.length,
               itemBuilder: (_, i) {
@@ -295,13 +319,45 @@ class _ActivityScreenState extends State<ActivityScreen>
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: ElevatedButton(
-                              onPressed: () async {
-                                await app.api.updateBookingStatus(b.id,
-                                    quoteApproved: true);
-                                await app.refreshWorkspace();
-                              },
-                              child: Text(
-                                  'Approve Quote (${AppConfig.formatEtb(b.quotedPrice)})'),
+                              onPressed: _busyKey == 'quote:${b.id}'
+                                  ? null
+                                  : () async {
+                                      setState(() =>
+                                          _busyKey = 'quote:${b.id}');
+                                      try {
+                                        await app.api.updateBookingStatus(
+                                            b.id,
+                                            quoteApproved: true);
+                                        await app.refreshWorkspace();
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            const SnackBar(
+                                                content: Text(
+                                                    'Quote approved!')),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                                content:
+                                                    Text(e.toString())),
+                                          );
+                                        }
+                                      } finally {
+                                        if (mounted) {
+                                          setState(() => _busyKey = null);
+                                        }
+                                      }
+                                    },
+                              child: LoadingLabelRow(
+                                loading: _busyKey == 'quote:${b.id}',
+                                label:
+                                    'Approve Quote (${AppConfig.formatEtb(b.quotedPrice)})',
+                                loadingLabel: 'Approving...',
+                              ),
                             ),
                           ),
                         const SizedBox(height: 8),
@@ -354,16 +410,27 @@ class _ActivityScreenState extends State<ActivityScreen>
   Widget _buildDeliveriesTab(AppState app) {
     return RefreshIndicator(
       onRefresh: _refreshAll,
-      child: app.myDeliveries.isEmpty
+      child: app.workspaceLoading && app.myDeliveries.isEmpty
           ? ListView(
+              padding: const EdgeInsets.all(14),
               children: const [
-                SizedBox(height: 80),
-                Center(
-                    child: Text('No deliveries or rides yet.',
-                        style: TextStyle(color: AppTheme.mutedInk))),
+                SizedBox(height: 36),
+                CenteredLoadingView(
+                  message: 'Loading your deliveries...',
+                  subtitle: 'Syncing active trips and escrow receipts.',
+                ),
               ],
             )
-          : ListView.builder(
+          : app.myDeliveries.isEmpty
+              ? ListView(
+                  children: const [
+                    SizedBox(height: 80),
+                    Center(
+                        child: Text('No deliveries or rides yet.',
+                            style: TextStyle(color: AppTheme.mutedInk))),
+                  ],
+                )
+              : ListView.builder(
               padding: const EdgeInsets.all(14),
               itemCount: app.myDeliveries.length,
               itemBuilder: (_, i) {
@@ -439,16 +506,26 @@ class _ActivityScreenState extends State<ActivityScreen>
   Widget _buildMessagesTab(AppState app) {
     return RefreshIndicator(
       onRefresh: _refreshAll,
-      child: app.chatThreads.isEmpty
+      child: app.workspaceLoading && app.chatThreads.isEmpty
           ? ListView(
+              padding: const EdgeInsets.all(14),
               children: const [
-                SizedBox(height: 80),
-                Center(
-                    child: Text('No conversations yet.',
-                        style: TextStyle(color: AppTheme.mutedInk))),
+                SizedBox(height: 36),
+                CenteredLoadingView(
+                  message: 'Loading conversations...',
+                ),
               ],
             )
-          : ListView.builder(
+          : app.chatThreads.isEmpty
+              ? ListView(
+                  children: const [
+                    SizedBox(height: 80),
+                    Center(
+                        child: Text('No conversations yet.',
+                            style: TextStyle(color: AppTheme.mutedInk))),
+                  ],
+                )
+              : ListView.builder(
               padding: const EdgeInsets.all(14),
               itemCount: app.chatThreads.length,
               itemBuilder: (_, i) {
@@ -559,15 +636,38 @@ class _ActivityScreenState extends State<ActivityScreen>
                     title: Text(ad.title,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(AppConfig.formatEtb(ad.effectivePrice)),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded,
-                          color: AppTheme.danger),
-                      onPressed: () async {
-                        await app.api.deleteJobSeekerAd(ad.id);
-                        await _loadExtras();
-                        await app.loadCatalog(silent: true);
-                      },
-                    ),
+                    trailing: _busyKey == 'del_ad:${ad.id}'
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppTheme.danger,
+                              ),
+                            ),
+                          )
+                        : IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                color: AppTheme.danger),
+                            onPressed: () async {
+                              setState(() => _busyKey = 'del_ad:${ad.id}');
+                              try {
+                                await app.api.deleteJobSeekerAd(ad.id);
+                                await _loadExtras();
+                                await app.loadCatalog(silent: true);
+                              } catch (e) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(e.toString())),
+                                  );
+                                }
+                              } finally {
+                                if (mounted) setState(() => _busyKey = null);
+                              }
+                            },
+                          ),
                   ),
                 )),
           const Divider(height: 24),
@@ -606,16 +706,27 @@ class _ActivityScreenState extends State<ActivityScreen>
   Widget _buildPaymentsTab(AppState app) {
     return RefreshIndicator(
       onRefresh: _refreshAll,
-      child: _myPayments.isEmpty
+      child: _loadingExtras && _myPayments.isEmpty
           ? ListView(
+              padding: const EdgeInsets.all(14),
               children: const [
-                SizedBox(height: 80),
-                Center(
-                    child: Text('No payment transactions yet.',
-                        style: TextStyle(color: AppTheme.mutedInk))),
+                SizedBox(height: 36),
+                CenteredLoadingView(
+                  message: 'Loading payment transactions...',
+                  subtitle: 'Verifying receipts with payment gateways.',
+                ),
               ],
             )
-          : ListView.builder(
+          : _myPayments.isEmpty
+              ? ListView(
+                  children: const [
+                    SizedBox(height: 80),
+                    Center(
+                        child: Text('No payment transactions yet.',
+                            style: TextStyle(color: AppTheme.mutedInk))),
+                  ],
+                )
+              : ListView.builder(
               padding: const EdgeInsets.all(14),
               itemCount: _myPayments.length,
               itemBuilder: (_, i) {

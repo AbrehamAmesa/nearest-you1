@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronUp, FileText, RefreshCw, XCircle } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, FileText, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import { engagementApi } from '../api/index.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import type { ServiceContractRecord } from '../types/nearestyou.ts';
@@ -555,15 +555,16 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="rounded-lg border border-[#172B3A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
+              className="min-h-[38px] rounded-lg border border-[#172B3A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-lg bg-[#176B52] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
             >
+              {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {submitting ? 'Sending Offer...' : 'Send Contract Offer'}
             </button>
           </div>
@@ -572,7 +573,10 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
 
       {/* Existing Contracts List */}
       {loading && contracts.length === 0 ? (
-        <p className="py-2 text-xs text-[#172B3A]/55">Loading contract history...</p>
+        <p className="inline-flex items-center gap-2 py-2 text-xs text-[#172B3A]/55">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#176B52]" />
+          Loading contract history...
+        </p>
       ) : contracts.length === 0 ? (
         <p className="text-xs text-[#172B3A]/60">
           {effectiveIsOwner
@@ -600,9 +604,9 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                 className="space-y-2 rounded-lg border border-[#172B3A]/12 bg-[#F4F6F5]/40 p-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#172B3A]">{c.title}</p>
-                    <p className="mt-0.5 text-[11px] text-[#172B3A]/65">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-xs font-bold text-[#172B3A]">{c.title}</p>
+                    <p className="mt-0.5 break-words text-[11px] text-[#172B3A]/65">
                       <span className="font-mono">{c.contractReference}</span> ·{' '}
                       <span className={`font-semibold ${statusTextTone(c.status)}`}>
                         {c.status}
@@ -611,7 +615,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                       {formatPaymentScheduleLabel(c.paymentSchedule)}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-left sm:text-right shrink-0">
                     <p className="font-mono text-sm font-bold tabular-nums text-[#176B52]">
                       {formatEtb(c.agreedAmount)}
                     </p>
@@ -658,8 +662,9 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => handleRespond(c, 'CANCEL')}
-                      className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >
+                      {busy && <Loader2 className="h-3 w-3 animate-spin" />}
                       {busy ? 'Working...' : 'Withdraw Offer'}
                     </button>
                   </div>
@@ -672,9 +677,13 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => handleRespond(c, 'ACCEPT')}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {busy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        )}
                         <span>{busy ? 'Processing...' : 'Accept Contract'}</span>
                       </button>
                       <button
@@ -691,7 +700,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                             setCounterNotes('');
                           }
                         }}
-                        className="rounded-lg border border-[#172B3A]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-50"
+                        className="min-h-[38px] rounded-lg border border-[#172B3A]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-50"
                       >
                         {counterFormOpen ? 'Close Counter' : 'Counter Offer'}
                       </button>
@@ -699,7 +708,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => handleRespond(c, 'DECLINE')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                       >
                         <XCircle className="h-3.5 w-3.5" />
                         <span>Decline</span>
@@ -761,11 +770,11 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                             className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-2.5 py-1.5 text-xs"
                           />
                         </div>
-                        <div className="flex justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setCounterOpenId(null)}
-                            className="rounded-lg border border-[#172B3A]/15 px-3 py-1 text-xs font-semibold text-[#172B3A]/70"
+                            className="min-h-[36px] rounded-lg border border-[#172B3A]/15 px-3 py-1 text-xs font-semibold text-[#172B3A]/70"
                           >
                             Cancel
                           </button>
@@ -773,8 +782,9 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                             type="button"
                             disabled={busy}
                             onClick={() => handleRespond(c, 'COUNTER')}
-                            className="rounded-lg bg-[#176B52] px-3 py-1 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                           >
+                            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                             {busy ? 'Sending...' : 'Send Counter-Offer'}
                           </button>
                         </div>
@@ -789,16 +799,18 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => handleRespond(c, 'START')}
-                      className="rounded-lg bg-[#172B3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#172B3A]/90 disabled:opacity-50"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#172B3A]/90 disabled:opacity-50"
                     >
+                      {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       Start Work
                     </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => handleRespond(c, 'COMPLETE')}
-                      className="rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                     >
+                      {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       Mark Completed
                     </button>
                   </div>
@@ -810,8 +822,9 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => handleRespond(c, 'COMPLETE')}
-                      className="rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                     >
+                      {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       Mark Completed
                     </button>
                   </div>

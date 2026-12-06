@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileText,
   ImagePlus,
+  Loader2,
   Lock,
   Pencil,
   Play,
@@ -1532,7 +1533,11 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         disabled={editSaving || editMediaBusy}
                         className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                       >
-                        <CheckCircle2 className="h-4 w-4" />
+                        {editSaving ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4" />
+                        )}
                         {editSaving ? 'Saving Changes...' : 'Save Advertisement Changes'}
                       </button>
                       <button
@@ -1953,7 +1958,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5 sm:gap-2">
+                          <div className="grid grid-cols-2 min-[420px]:grid-cols-3 gap-1.5 sm:grid-cols-5 sm:gap-2">
                             {([
                               { id: 'CHAPA', label: 'Chapa' },
                               { id: 'PAYO', label: 'Payo' },
@@ -1980,8 +1985,9 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             type="button"
                             disabled={submitting}
                             onClick={handleBookOrReserve}
-                            className="w-full min-h-[44px] rounded-lg bg-[#176B52] px-5 py-3 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                            className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-3 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                           >
+                            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                             {submitting
                               ? 'Sending...'
                               : isJobSeeker
@@ -2058,8 +2064,9 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         type="button"
                         disabled={submitting}
                         onClick={handleApplyJob}
-                        className="w-full min-h-[44px] rounded-lg bg-[#176B52] px-5 py-3 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+                        className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-3 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                       >
+                        {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                         {submitting ? 'Submitting Application...' : 'Submit Job Application'}
                       </button>
                     </div>

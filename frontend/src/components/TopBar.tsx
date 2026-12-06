@@ -125,11 +125,11 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#172B3A]/10 bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-6 sm:px-6 sm:py-3.5">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-6 sm:px-6 sm:py-3.5">
         <button
           type="button"
           onClick={() => onNavigate('discover')}
-          className="font-display text-base font-bold tracking-tight text-[#172B3A] whitespace-nowrap shrink-0 sm:text-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#176B52]"
+          className="font-display text-sm font-bold tracking-tight text-[#172B3A] whitespace-nowrap shrink-0 sm:text-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#176B52]"
         >
           Nearest You
         </button>
@@ -160,14 +160,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           })}
         </nav>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {/* Always-Visible Sticky Header Cart Button */}
           {onOpenCart && (
             <button
               type="button"
               onClick={onOpenCart}
               aria-label={`${cartLabel} (${cartCount})`}
-              className={`relative inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+              className={`relative inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2 py-2 text-xs font-bold transition-colors whitespace-nowrap sm:gap-1.5 sm:px-2.5 ${
                 cartCount > 0
                   ? 'border-[#E09115] bg-[#F4A62A] text-[#172B3A] shadow-xs hover:bg-[#e5981d]'
                   : 'border-[#172B3A]/15 bg-[#F4F6F5] text-[#172B3A] hover:bg-white'
@@ -192,7 +192,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               aria-label={`Notifications (${unreadCount} unread)`}
               aria-expanded={inboxOpen}
               onClick={onToggleInbox}
-              className={`relative inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+              className={`relative inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2 py-2 text-xs font-bold transition-colors whitespace-nowrap sm:gap-1.5 sm:px-2.5 ${
                 unreadCount > 0
                   ? 'border-[#176B52]/35 bg-emerald-50 text-[#176B52] hover:bg-emerald-100/70'
                   : 'border-[#172B3A]/15 bg-[#F4F6F5] text-[#172B3A] hover:bg-white'
@@ -361,9 +361,9 @@ export const TopBar: React.FC<TopBarProps> = ({
               aria-haspopup="listbox"
               aria-expanded={langMenuOpen}
               onClick={() => setLangMenuOpen((prev) => !prev)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-2.5 py-2 text-xs font-bold text-[#172B3A] hover:bg-white transition-colors whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-2 py-2 text-xs font-bold text-[#172B3A] hover:bg-white transition-colors whitespace-nowrap sm:gap-1.5 sm:px-2.5"
             >
-              <Globe className="h-3.5 w-3.5 text-[#176B52]" />
+              <Globe className="hidden min-[380px]:block h-3.5 w-3.5 text-[#176B52]" />
               <span>{LANGUAGE_CODES[language]}</span>
               <ChevronDown className="h-3.5 w-3.5 text-[#172B3A]/60" />
             </button>
@@ -408,7 +408,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={onOpenAccountModal}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#176B52] px-3 py-1.5 text-xs sm:text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#125641] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#125641] whitespace-nowrap shrink-0 sm:gap-2 sm:px-3 sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]"
             >
               {avatarUrl ? (
                 <img
@@ -422,21 +422,21 @@ export const TopBar: React.FC<TopBarProps> = ({
                   {accountFirstName.charAt(0).toUpperCase()}
                 </span>
               )}
-              <span>{accountFirstName}</span>
+              <span className="max-w-[72px] truncate sm:max-w-none">{accountFirstName}</span>
             </button>
           ) : (
             <>
               <button
                 type="button"
                 onClick={() => openAuthModal('signin')}
-                className="min-h-[40px] rounded-lg border border-[#172B3A]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-[#172B3A] transition-colors duration-150 hover:bg-[#F4F6F5] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]"
+                className="min-h-[40px] rounded-lg border border-[#172B3A]/20 bg-white px-2 py-2 text-[11px] font-semibold text-[#172B3A] transition-colors duration-150 hover:bg-[#F4F6F5] whitespace-nowrap shrink-0 sm:px-3 sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]"
               >
                 {t.signIn}
               </button>
               <button
                 type="button"
                 onClick={() => openAuthModal('signup')}
-                className="min-h-[40px] rounded-lg bg-[#176B52] px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#125641] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]"
+                className="min-h-[40px] rounded-lg bg-[#176B52] px-2.5 py-2 text-[11px] font-semibold text-white transition-colors duration-150 hover:bg-[#125641] whitespace-nowrap shrink-0 sm:px-4 sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]"
               >
                 {t.signUp}
               </button>

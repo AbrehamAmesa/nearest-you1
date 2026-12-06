@@ -8,6 +8,7 @@ import '../core/config/app_config.dart';
 import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import 'loading_helpers.dart';
 import 'payment_details_sheet.dart';
 import 'smart_image.dart';
 
@@ -342,12 +343,14 @@ class _PaymentGatewaySheetState extends State<PaymentGatewaySheet> {
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: ElevatedButton.icon(
+                                  child: ElevatedButton(
                                     onPressed: _verifying ? null : _verifyChapa,
-                                    icon: const Icon(Icons.verified_rounded),
-                                    label: Text(_verifying
-                                        ? 'Verifying...'
-                                        : 'Verify Payment'),
+                                    child: LoadingLabelRow(
+                                      loading: _verifying,
+                                      icon: Icons.verified_rounded,
+                                      label: 'Verify Payment',
+                                      loadingLabel: 'Verifying...',
+                                    ),
                                   ),
                                 ),
                               ],
@@ -476,15 +479,17 @@ class _PaymentGatewaySheetState extends State<PaymentGatewaySheet> {
             ],
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.ink,
                 ),
                 onPressed: _verifying ? null : _verifyChapa,
-                icon: const Icon(Icons.verified_outlined),
-                label: Text(_verifying
-                    ? 'Checking Chapa Status...'
-                    : 'I Completed Payment · Verify Now'),
+                child: LoadingLabelRow(
+                  loading: _verifying,
+                  icon: Icons.verified_outlined,
+                  label: 'I Completed Payment · Verify Now',
+                  loadingLabel: 'Checking Chapa Status...',
+                ),
               ),
             ),
           ],
@@ -588,11 +593,14 @@ class _PaymentGatewaySheetState extends State<PaymentGatewaySheet> {
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 onPressed: _verifying ? null : _confirmPayo,
-                icon: const Icon(Icons.check_circle_outline_rounded),
-                label: Text(
-                    _verifying ? 'Submitting...' : 'Confirm & Submit Receipt'),
+                child: LoadingLabelRow(
+                  loading: _verifying,
+                  icon: Icons.check_circle_outline_rounded,
+                  label: 'Confirm & Submit Receipt',
+                  loadingLabel: 'Submitting...',
+                ),
               ),
             ),
           ],

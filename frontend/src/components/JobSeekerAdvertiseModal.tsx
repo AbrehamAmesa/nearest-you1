@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   FileText,
   ImagePlus,
+  Loader2,
   MapPin,
   Navigation,
   Pencil,
@@ -84,7 +85,9 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
   const [cvFileName, setCvFileName] = useState('');
   const [introVideoUrl, setIntroVideoUrl] = useState('');
   const [mediaBusy, setMediaBusy] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [busyAdId, setBusyAdId] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [myAds, setMyAds] = useState<Listing[]>([]);
   const [loadingMine, setLoadingMine] = useState(false);
@@ -129,15 +132,18 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
       onNotify('Browser geolocation is unavailable here.');
       return;
     }
+    setLocatingGps(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         setLatitude(lat);
         setLongitude(lng);
+        setLocatingGps(false);
         onNotify(`Updated your ad coordinates (${lat.toFixed(4)}, ${lng.toFixed(4)}).`);
       },
       () => {
+        setLocatingGps(false);
         onNotify('Could not access GPS; using selected Addis sub-city coordinates.');
       },
       { enableHighAccuracy: true, timeout: 8000 }
@@ -279,6 +285,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
 
   const handleToggleAvailability = async (ad: Listing) => {
     const next = ad.availabilityStatus === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
+    setBusyAdId(ad.id);
     try {
       await businessApi.updateAvailability(ad.id, { availabilityStatus: next });
       onNotify(`"${ad.title}" marked ${next}.`);
@@ -286,10 +293,13 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
       onSuccess();
     } catch {
       onNotify('Failed to update availability.');
+    } finally {
+      setBusyAdId(null);
     }
   };
 
   const handleRemoveAd = async (ad: Listing) => {
+    setBusyAdId(ad.id);
     try {
       await jobSeekerApi.remove(ad.id);
       onNotify(`Removed "${ad.title}".`);
@@ -297,6 +307,8 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
       onSuccess();
     } catch {
       onNotify('Could not remove advertisement.');
+    } finally {
+      setBusyAdId(null);
     }
   };
 
@@ -501,11 +513,17 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                   />
                   <button
                     type="button"
+                    disabled={locatingGps}
                     onClick={handleUseCurrentGps}
                     title="Use current GPS"
-                    className="flex h-10 shrink-0 items-center justify-center rounded-lg border border-[#176B52]/35 bg-emerald-50 px-2.5 text-[#176B52] hover:bg-emerald-100"
+                    aria-label="Use current GPS"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#176B52]/35 bg-emerald-50 text-[#176B52] hover:bg-emerald-100 disabled:opacity-60"
                   >
-                    <Navigation className="h-4 w-4" />
+                    {locatingGps ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Navigation className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -585,7 +603,11 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
               disabled={submitting || mediaBusy}
               className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#176B52] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
             >
-              <CheckCircle2 className="h-4 w-4" />
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
               {submitting ? 'Publishing Advertisement...' : 'Publish Job Seeker Advertisement'}
             </button>
           </form>
@@ -598,7 +620,10 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                   My Job Seeker Advertisements ({myAds.length})
                 </h3>
                 {loadingMine && (
-                  <span className="text-[11px] text-[#172B3A]/55">Refreshing...</span>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-[#176B52]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Refreshing...
+                  </span>
                 )}
               </div>
               {myAds.length === 0 ? (
@@ -642,22 +667,29 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                         )}
                         <button
                           type="button"
+                          disabled={busyAdId === ad.id}
                           onClick={() => handleToggleAvailability(ad)}
-                          className={`min-h-[34px] rounded-md border px-2.5 py-1 font-semibold ${
+                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md border px-2.5 py-1 font-semibold disabled:opacity-55 ${
                             ad.availabilityStatus === 'AVAILABLE'
                               ? 'border-[#176B52]/30 bg-white text-[#176B52]'
                               : 'border-[#172B3A]/20 bg-white text-[#172B3A]/60'
                           }`}
                         >
+                          {busyAdId === ad.id && <Loader2 className="h-3 w-3 animate-spin" />}
                           {ad.availabilityStatus}
                         </button>
                         <button
                           type="button"
+                          disabled={busyAdId === ad.id}
                           onClick={() => handleRemoveAd(ad)}
                           aria-label={`Remove ${ad.title}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-md border border-red-200 bg-white text-red-700 hover:bg-red-50"
+                          className="flex h-9 w-9 items-center justify-center rounded-md border border-red-200 bg-white text-red-700 hover:bg-red-50 disabled:opacity-55"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          {busyAdId === ad.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
                         </button>
                       </div>
                     </div>

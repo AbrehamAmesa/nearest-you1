@@ -253,15 +253,15 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-[#172B3A]/15 bg-white shadow-2xl">
+      <div className="my-auto flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#172B3A]/15 bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#172B3A]/10 bg-[#172B3A] px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-3 border-b border-[#172B3A]/10 bg-[#172B3A] px-4 py-3.5 sm:px-5 sm:py-4 text-white">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#176B52] text-white">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#176B52] text-white">
                 <Receipt className="h-4 w-4" />
               </span>
-              <h2 className="font-display text-base font-bold sm:text-lg">
+              <h2 className="break-words font-display text-base font-bold sm:text-lg">
                 Payment Details · {displayRefCode}
               </h2>
               <span
@@ -292,7 +292,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
           </button>
         </div>
 
-        <div className="max-h-[78dvh] overflow-y-auto p-5 space-y-4 text-xs">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs">
           {loading ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-[#172B3A]/70">
               <Loader2 className="h-6 w-6 animate-spin text-[#176B52]" />
@@ -430,14 +430,14 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                   </div>
 
                   {displayTxRef && (
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] text-[#172B3A]/55">Gateway Tx Reference</p>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-bold text-[#172B3A]">{displayTxRef}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="break-all font-mono font-bold text-[#172B3A]">{displayTxRef}</span>
                         <button
                           type="button"
                           onClick={() => handleCopy('txRef', displayTxRef)}
-                          className="inline-flex items-center gap-1 rounded border border-[#172B3A]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
+                          className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded border border-[#172B3A]/15 px-2 py-0.5 text-[10px] font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                         >
                           {copiedKey === 'txRef' ? (
                             <Check className="h-3 w-3 text-[#176B52]" />
@@ -451,20 +451,20 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                   )}
 
                   {gatewayTransactionId && (
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] text-[#172B3A]/55">
                         {gatewayLabel} Settlement ID
                       </p>
-                      <p className="font-mono font-semibold text-[#172B3A]">
+                      <p className="break-all font-mono font-semibold text-[#172B3A]">
                         {gatewayTransactionId}
                       </p>
                     </div>
                   )}
 
                   {payerReceiptRef && (
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] text-[#172B3A]/55">Payer Receipt / FT Reference</p>
-                      <p className="font-mono font-semibold text-[#176B52]">{payerReceiptRef}</p>
+                      <p className="break-all font-mono font-semibold text-[#176B52]">{payerReceiptRef}</p>
                     </div>
                   )}
                 </div>
@@ -524,7 +524,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
           )}
         </div>
 
-        <div className="flex justify-end border-t border-[#172B3A]/10 bg-[#F4F6F5] px-5 py-3">
+        <div className="flex justify-end border-t border-[#172B3A]/10 bg-[#F4F6F5] px-4 py-3 sm:px-5">
           <button
             type="button"
             onClick={onClose}

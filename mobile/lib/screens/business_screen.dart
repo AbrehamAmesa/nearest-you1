@@ -10,6 +10,7 @@ import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/live_chat_sheet.dart';
+import '../widgets/loading_helpers.dart';
 import '../widgets/payment_details_sheet.dart';
 import 'auth_sheet.dart';
 
@@ -24,7 +25,39 @@ class _BusinessScreenState extends State<BusinessScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
   bool _loading = false;
+  String? _busyKey;
   String? _error;
+
+  void _disposeControllersLater(List<TextEditingController> ctrls) {
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      for (final c in ctrls) {
+        c.dispose();
+      }
+    });
+  }
+
+  Future<void> _runPortalAction(
+    String key,
+    Future<void> Function() action, {
+    String? successMsg,
+  }) async {
+    setState(() => _busyKey = key);
+    try {
+      await action();
+      await _loadPortal();
+      if (mounted && successMsg != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(successMsg)));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busyKey = null);
+    }
+  }
 
   ProviderRegistration? _providerReg;
   List<ProviderRegistration> _pendingApprovals = [];
@@ -150,6 +183,8 @@ class _BusinessScreenState extends State<BusinessScreen>
     String? profilePhoto;
     String? selfiePhoto;
     final Map<int, ({String fileName, String dataUrl, String docNo})> docs = {};
+    bool submitting = false;
+    String? dialogErr;
 
     await showModalBottomSheet(
       context: context,
@@ -321,51 +356,75 @@ class _BusinessScreenState extends State<BusinessScreen>
                       );
                     }),
                   ],
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  if (dialogErr != null) ...[
+                    Text(dialogErr!,
+                        style: const TextStyle(
+                            color: AppTheme.danger, fontSize: 12.5)),
+                    const SizedBox(height: 8),
+                  ],
                   ElevatedButton(
-                    onPressed: () async {
-                      if (catId == null ||
-                          faydaFront == null ||
-                          profilePhoto == null ||
-                          selfiePhoto == null ||
-                          faydaCtrl.text.trim().isEmpty) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                              content: Text(
-                                  'Complete Fayda ID, photos, and selfie.')),
-                        );
-                        return;
-                      }
-                      await app.api.registerProvider({
-                        'fullName': nameCtrl.text.trim(),
-                        'phoneNumber': phoneCtrl.text.trim(),
-                        'serviceCategoryId': catId,
-                        'faydaIdNumber': faydaCtrl.text.trim(),
-                        'faydaFrontImage': faydaFront,
-                        'profilePhotoImage': profilePhoto,
-                        'livenessPassed': true,
-                        'livenessScore': 95,
-                        'livenessChallenges': ['LOOK_LEFT', 'BLINK', 'SMILE'],
-                        'livenessSelfieImage': selfiePhoto,
-                        'subCity': subCity,
-                        'landmark': landmarkCtrl.text.trim().isEmpty
-                            ? subCity
-                            : landmarkCtrl.text.trim(),
-                        'latitude': app.userLat,
-                        'longitude': app.userLng,
-                        'isLiveLocationActive': true,
-                        'documents': docs.entries
-                            .map((e) => {
-                                  'requirementId': e.key,
-                                  'fileName': e.value.fileName,
-                                  'fileDataUrl': e.value.dataUrl,
-                                })
-                            .toList(),
-                      });
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      await _loadPortal();
-                    },
-                    child: const Text('Submit Provider Verification'),
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            if (catId == null ||
+                                faydaFront == null ||
+                                profilePhoto == null ||
+                                selfiePhoto == null ||
+                                faydaCtrl.text.trim().isEmpty) {
+                              setSheet(() => dialogErr =
+                                  'Complete Fayda ID, photos, and selfie.');
+                              return;
+                            }
+                            setSheet(() {
+                              submitting = true;
+                              dialogErr = null;
+                            });
+                            try {
+                              await app.api.registerProvider({
+                                'fullName': nameCtrl.text.trim(),
+                                'phoneNumber': phoneCtrl.text.trim(),
+                                'serviceCategoryId': catId,
+                                'faydaIdNumber': faydaCtrl.text.trim(),
+                                'faydaFrontImage': faydaFront,
+                                'profilePhotoImage': profilePhoto,
+                                'livenessPassed': true,
+                                'livenessScore': 95,
+                                'livenessChallenges': [
+                                  'LOOK_LEFT',
+                                  'BLINK',
+                                  'SMILE'
+                                ],
+                                'livenessSelfieImage': selfiePhoto,
+                                'subCity': subCity,
+                                'landmark': landmarkCtrl.text.trim().isEmpty
+                                    ? subCity
+                                    : landmarkCtrl.text.trim(),
+                                'latitude': app.userLat,
+                                'longitude': app.userLng,
+                                'isLiveLocationActive': true,
+                                'documents': docs.entries
+                                    .map((e) => {
+                                          'requirementId': e.key,
+                                          'fileName': e.value.fileName,
+                                          'fileDataUrl': e.value.dataUrl,
+                                        })
+                                    .toList(),
+                              });
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              await _loadPortal();
+                            } catch (e) {
+                              setSheet(() {
+                                dialogErr = e.toString();
+                                submitting = false;
+                              });
+                            }
+                          },
+                    child: LoadingLabelRow(
+                      loading: submitting,
+                      label: 'Submit Provider Verification',
+                      loadingLabel: 'Submitting Verification...',
+                    ),
                   ),
                 ],
               ),
@@ -374,6 +433,7 @@ class _BusinessScreenState extends State<BusinessScreen>
         },
       ),
     );
+    _disposeControllersLater([nameCtrl, phoneCtrl, faydaCtrl, landmarkCtrl]);
   }
 
   Future<void> _openQrScannerForVouch() async {
@@ -435,6 +495,8 @@ class _BusinessScreenState extends State<BusinessScreen>
     final landmarkCtrl = TextEditingController();
     String subCity = AppConfig.addisSubCities.first;
     int? catId = app.categories.isNotEmpty ? app.categories.first.id : null;
+    bool submitting = false;
+    String? dialogErr;
 
     await showDialog(
       context: context,
@@ -445,6 +507,12 @@ class _BusinessScreenState extends State<BusinessScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (dialogErr != null) ...[
+                  Text(dialogErr!,
+                      style: const TextStyle(
+                          color: AppTheme.danger, fontSize: 12)),
+                  const SizedBox(height: 8),
+                ],
                 TextField(
                   controller: nameCtrl,
                   decoration:
@@ -505,44 +573,65 @@ class _BusinessScreenState extends State<BusinessScreen>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: submitting ? null : () => Navigator.pop(ctx),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().isEmpty ||
-                    licenseCtrl.text.trim().isEmpty ||
-                    catId == null) {
-                  return;
-                }
-                await app.api.createBusiness({
-                  'businessName': nameCtrl.text.trim(),
-                  'description': descCtrl.text.trim().isEmpty
-                      ? nameCtrl.text.trim()
-                      : descCtrl.text.trim(),
-                  'categoryId': catId,
-                  'licenseNumber': licenseCtrl.text.trim(),
-                  if (tinCtrl.text.trim().isNotEmpty)
-                    'tinNumber': tinCtrl.text.trim(),
-                  'contactPhone': phoneCtrl.text.trim(),
-                  'subCity': subCity,
-                  'landmark': landmarkCtrl.text.trim().isEmpty
-                      ? subCity
-                      : landmarkCtrl.text.trim(),
-                  'latitude': app.userLat,
-                  'longitude': app.userLng,
-                  'liveLocationActive': true,
-                });
-                if (ctx.mounted) Navigator.pop(ctx);
-                await _loadPortal();
-                await app.loadCatalog(silent: true);
-              },
-              child: const Text('Register'),
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      if (nameCtrl.text.trim().isEmpty ||
+                          licenseCtrl.text.trim().isEmpty ||
+                          catId == null) {
+                        setDlg(() => dialogErr =
+                            'Business name, category, and license number are required.');
+                        return;
+                      }
+                      setDlg(() {
+                        submitting = true;
+                        dialogErr = null;
+                      });
+                      try {
+                        await app.api.createBusiness({
+                          'businessName': nameCtrl.text.trim(),
+                          'description': descCtrl.text.trim().isEmpty
+                              ? nameCtrl.text.trim()
+                              : descCtrl.text.trim(),
+                          'categoryId': catId,
+                          'licenseNumber': licenseCtrl.text.trim(),
+                          if (tinCtrl.text.trim().isNotEmpty)
+                            'tinNumber': tinCtrl.text.trim(),
+                          'contactPhone': phoneCtrl.text.trim(),
+                          'subCity': subCity,
+                          'landmark': landmarkCtrl.text.trim().isEmpty
+                              ? subCity
+                              : landmarkCtrl.text.trim(),
+                          'latitude': app.userLat,
+                          'longitude': app.userLng,
+                          'liveLocationActive': true,
+                        });
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        await _loadPortal();
+                        await app.loadCatalog(silent: true);
+                      } catch (e) {
+                        setDlg(() {
+                          dialogErr = e.toString();
+                          submitting = false;
+                        });
+                      }
+                    },
+              child: LoadingLabelRow(
+                loading: submitting,
+                label: 'Register',
+                loadingLabel: 'Registering...',
+              ),
             ),
           ],
         ),
       ),
     );
+    _disposeControllersLater(
+        [nameCtrl, descCtrl, licenseCtrl, tinCtrl, phoneCtrl, landmarkCtrl]);
   }
 
   Future<void> _openBusinessPayoutDialog(Business b) async {
@@ -555,6 +644,8 @@ class _BusinessScreenState extends State<BusinessScreen>
         TextEditingController(text: b.payoutTelebirrNumber ?? b.contactPhone);
     final payoCtrl = TextEditingController(text: b.payoAccountHandle ?? '');
     String gateway = b.preferredPayoutGateway ?? 'BOTH';
+    bool submitting = false;
+    String? dialogErr;
 
     await showDialog(
       context: context,
@@ -565,6 +656,12 @@ class _BusinessScreenState extends State<BusinessScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (dialogErr != null) ...[
+                  Text(dialogErr!,
+                      style: const TextStyle(
+                          color: AppTheme.danger, fontSize: 12)),
+                  const SizedBox(height: 8),
+                ],
                 if (_banks.isNotEmpty)
                   DropdownButtonFormField<String>(
                     value: _banks.any((bk) => bk.code == bankCode)
@@ -618,33 +715,51 @@ class _BusinessScreenState extends State<BusinessScreen>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: submitting ? null : () => Navigator.pop(ctx),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () async {
-                String? bankName;
-                for (final bk in _banks) {
-                  if (bk.code == bankCode) bankName = bk.name;
-                }
-                await app.api.updateBusinessPayoutAccount(b.id, {
-                  if (bankCode != null) 'bankCode': bankCode,
-                  if (bankName != null) 'bankName': bankName,
-                  'accountNumber': accNoCtrl.text.trim(),
-                  'accountName': accNameCtrl.text.trim(),
-                  'telebirrNumber': teleCtrl.text.trim(),
-                  'payoAccountHandle': payoCtrl.text.trim(),
-                  'preferredPayoutGateway': gateway,
-                });
-                if (ctx.mounted) Navigator.pop(ctx);
-                await _loadPortal();
-              },
-              child: const Text('Save'),
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      setDlg(() {
+                        submitting = true;
+                        dialogErr = null;
+                      });
+                      try {
+                        String? bankName;
+                        for (final bk in _banks) {
+                          if (bk.code == bankCode) bankName = bk.name;
+                        }
+                        await app.api.updateBusinessPayoutAccount(b.id, {
+                          if (bankCode != null) 'bankCode': bankCode,
+                          if (bankName != null) 'bankName': bankName,
+                          'accountNumber': accNoCtrl.text.trim(),
+                          'accountName': accNameCtrl.text.trim(),
+                          'telebirrNumber': teleCtrl.text.trim(),
+                          'payoAccountHandle': payoCtrl.text.trim(),
+                          'preferredPayoutGateway': gateway,
+                        });
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        await _loadPortal();
+                      } catch (e) {
+                        setDlg(() {
+                          dialogErr = e.toString();
+                          submitting = false;
+                        });
+                      }
+                    },
+              child: LoadingLabelRow(
+                loading: submitting,
+                label: 'Save',
+                loadingLabel: 'Saving...',
+              ),
             ),
           ],
         ),
       ),
     );
+    _disposeControllersLater([accNoCtrl, accNameCtrl, teleCtrl, payoCtrl]);
   }
 
   Future<void> _openCreateOrEditListingDialog({Listing? existing}) async {
@@ -676,6 +791,8 @@ class _BusinessScreenState extends State<BusinessScreen>
             .toUpperCase();
     bool taxConfirmed = existing?.metadata?['taxConfirmedBySeller'] == true;
     final List<String> imgs = List.from(existing?.galleryImages ?? const []);
+    bool submitting = false;
+    String? sheetErr;
 
     await showModalBottomSheet(
       context: context,
@@ -862,66 +979,93 @@ class _BusinessScreenState extends State<BusinessScreen>
                   icon: const Icon(Icons.add_photo_alternate_outlined),
                   label: Text('Add Product/Service Photo (${imgs.length}/5)'),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
+                if (sheetErr != null) ...[
+                  Text(sheetErr!,
+                      style: const TextStyle(
+                          color: AppTheme.danger, fontSize: 12.5)),
+                  const SizedBox(height: 8),
+                ],
                 ElevatedButton(
-                  onPressed: () async {
-                    if (!taxConfirmed) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                            content: Text(
-                                'Please confirm Seller vs Buyer tax responsibility.')),
-                      );
-                      return;
-                    }
-                    final price = double.tryParse(priceCtrl.text.trim()) ?? 0;
-                    if (titleCtrl.text.trim().isEmpty || price <= 0) return;
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          if (!taxConfirmed) {
+                            setSheet(() => sheetErr =
+                                'Please confirm Seller vs Buyer tax responsibility.');
+                            return;
+                          }
+                          final price =
+                              double.tryParse(priceCtrl.text.trim()) ?? 0;
+                          if (titleCtrl.text.trim().isEmpty || price <= 0) {
+                            setSheet(() => sheetErr =
+                                'Enter a valid title and price above 0.');
+                            return;
+                          }
+                          setSheet(() {
+                            submitting = true;
+                            sheetErr = null;
+                          });
 
-                    final meta = <String, dynamic>{
-                      ...(existing?.metadata ?? const {}),
-                      'deliveryAvailable': deliveryAvailable,
-                      'freeDeliveryMaxKm':
-                          double.tryParse(freeKmCtrl.text.trim()) ?? 0,
-                      'taxResponsibility': taxResponsibility,
-                      'taxConfirmedBySeller': true,
-                    };
+                          final meta = <String, dynamic>{
+                            ...(existing?.metadata ?? const {}),
+                            'deliveryAvailable': deliveryAvailable,
+                            'freeDeliveryMaxKm':
+                                double.tryParse(freeKmCtrl.text.trim()) ?? 0,
+                            'taxResponsibility': taxResponsibility,
+                            'taxConfirmedBySeller': true,
+                          };
 
-                    if (existing == null) {
-                      await app.api.createListing({
-                        'businessId': bizId,
-                        'categoryId': catId,
-                        'listingType': listingType,
-                        'title': titleCtrl.text.trim(),
-                        'description': descCtrl.text.trim(),
-                        if (imgs.isNotEmpty) 'imageUrl': imgs.first,
-                        'imageUrls': imgs,
-                        'pricingModel': pricingModel,
-                        'pricingUnit': 'UNIT',
-                        'basePrice': price,
-                        'isQuoteBased': false,
-                        'isUnpaid': false,
-                        'metadata': meta,
-                        'status': 'ACTIVE',
-                      });
-                    } else {
-                      await app.api.updateListing(existing.id, {
-                        'title': titleCtrl.text.trim(),
-                        'description': descCtrl.text.trim(),
-                        if (imgs.isNotEmpty) 'imageUrl': imgs.first,
-                        'imageUrls': imgs,
-                        'pricingModel': pricingModel,
-                        'pricingUnit': existing.pricingUnit,
-                        'basePrice': price,
-                        'metadata': meta,
-                        'availabilityStatus': existing.availabilityStatus,
-                        'status': 'ACTIVE',
-                      });
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    await _loadPortal();
-                    await app.loadCatalog(silent: true);
-                  },
-                  child: Text(
-                      existing == null ? 'Publish Listing' : 'Save Changes'),
+                          try {
+                            if (existing == null) {
+                              await app.api.createListing({
+                                'businessId': bizId,
+                                'categoryId': catId,
+                                'listingType': listingType,
+                                'title': titleCtrl.text.trim(),
+                                'description': descCtrl.text.trim(),
+                                if (imgs.isNotEmpty) 'imageUrl': imgs.first,
+                                'imageUrls': imgs,
+                                'pricingModel': pricingModel,
+                                'pricingUnit': 'UNIT',
+                                'basePrice': price,
+                                'isQuoteBased': false,
+                                'isUnpaid': false,
+                                'metadata': meta,
+                                'status': 'ACTIVE',
+                              });
+                            } else {
+                              await app.api.updateListing(existing.id, {
+                                'title': titleCtrl.text.trim(),
+                                'description': descCtrl.text.trim(),
+                                if (imgs.isNotEmpty) 'imageUrl': imgs.first,
+                                'imageUrls': imgs,
+                                'pricingModel': pricingModel,
+                                'pricingUnit': existing.pricingUnit,
+                                'basePrice': price,
+                                'metadata': meta,
+                                'availabilityStatus':
+                                    existing.availabilityStatus,
+                                'status': 'ACTIVE',
+                              });
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _loadPortal();
+                            await app.loadCatalog(silent: true);
+                          } catch (e) {
+                            setSheet(() {
+                              sheetErr = e.toString();
+                              submitting = false;
+                            });
+                          }
+                        },
+                  child: LoadingLabelRow(
+                    loading: submitting,
+                    label:
+                        existing == null ? 'Publish Listing' : 'Save Changes',
+                    loadingLabel:
+                        existing == null ? 'Publishing...' : 'Saving...',
+                  ),
                 ),
               ],
             ),
@@ -929,6 +1073,7 @@ class _BusinessScreenState extends State<BusinessScreen>
         ),
       ),
     );
+    _disposeControllersLater([titleCtrl, descCtrl, priceCtrl, freeKmCtrl]);
   }
 
   Future<void> _acceptOrderDialog(OrderRecord o) async {
@@ -970,14 +1115,20 @@ class _BusinessScreenState extends State<BusinessScreen>
         ],
       ),
     );
+    final readyMins = int.tryParse(readyCtrl.text) ?? 20;
+    final delivMins = int.tryParse(delivCtrl.text) ?? 45;
+    _disposeControllersLater([readyCtrl, delivCtrl]);
     if (ok == true) {
-      await context.read<AppState>().api.updateOrderStatus(
-            o.id,
-            orderStatus: 'PREPARING',
-            estimatedReadyMinutes: int.tryParse(readyCtrl.text) ?? 20,
-            estimatedDeliveryMinutes: int.tryParse(delivCtrl.text) ?? 45,
-          );
-      await _loadPortal();
+      await _runPortalAction(
+        'order:${o.id}',
+        () => context.read<AppState>().api.updateOrderStatus(
+              o.id,
+              orderStatus: 'PREPARING',
+              estimatedReadyMinutes: readyMins,
+              estimatedDeliveryMinutes: delivMins,
+            ),
+        successMsg: 'Order ${o.orderNumber} accepted.',
+      );
     }
   }
 
@@ -1058,6 +1209,18 @@ class _BusinessScreenState extends State<BusinessScreen>
 
   Widget _buildKycTab(AppState app) {
     final reg = _providerReg;
+    if (_loading && reg == null && _myBusinesses.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(14),
+        children: const [
+          SizedBox(height: 36),
+          CenteredLoadingView(
+            message: 'Loading business & KYC portal...',
+            subtitle: 'Fetching verification status, listings, and payouts.',
+          ),
+        ],
+      );
+    }
     return RefreshIndicator(
       onRefresh: _loadPortal,
       child: ListView(
@@ -1102,31 +1265,46 @@ class _BusinessScreenState extends State<BusinessScreen>
                       ),
                       const SizedBox(height: 6),
                       Center(
-                        child: TextButton.icon(
-                          onPressed: () async {
-                            await app.api.regenerateProviderQr();
-                            await _loadPortal();
-                          },
-                          icon: const Icon(Icons.refresh_rounded, size: 17),
-                          label: const Text('Regenerate Peer QR'),
+                        child: TextButton(
+                          onPressed: _busyKey == 'regen_qr'
+                              ? null
+                              : () => _runPortalAction(
+                                    'regen_qr',
+                                    () => app.api.regenerateProviderQr(),
+                                    successMsg: 'Peer QR regenerated.',
+                                  ),
+                          child: LoadingLabelRow(
+                            loading: _busyKey == 'regen_qr',
+                            icon: Icons.refresh_rounded,
+                            label: 'Regenerate Peer QR',
+                            loadingLabel: 'Regenerating QR...',
+                            indicatorColor: AppTheme.primary,
+                          ),
                         ),
                       ),
                     ],
                     if (reg.status == 'VERIFIED') ...[
                       const SizedBox(height: 8),
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          await app.api.updateProviderLiveLocation(
-                            latitude: app.userLat,
-                            longitude: app.userLng,
-                            isLiveLocationActive: !reg.isLiveLocationActive,
-                          );
-                          await _loadPortal();
-                        },
-                        icon: const Icon(Icons.gps_fixed_rounded),
-                        label: Text(reg.isLiveLocationActive
-                            ? 'Live GPS Active · Pause'
-                            : 'Activate Live GPS'),
+                      ElevatedButton(
+                        onPressed: _busyKey == 'live_gps'
+                            ? null
+                            : () => _runPortalAction(
+                                  'live_gps',
+                                  () => app.api.updateProviderLiveLocation(
+                                    latitude: app.userLat,
+                                    longitude: app.userLng,
+                                    isLiveLocationActive:
+                                        !reg.isLiveLocationActive,
+                                  ),
+                                ),
+                        child: LoadingLabelRow(
+                          loading: _busyKey == 'live_gps',
+                          icon: Icons.gps_fixed_rounded,
+                          label: reg.isLiveLocationActive
+                              ? 'Live GPS Active · Pause'
+                              : 'Activate Live GPS',
+                          loadingLabel: 'Updating Live GPS...',
+                        ),
                       ),
                     ],
                   ],
@@ -1160,27 +1338,39 @@ class _BusinessScreenState extends State<BusinessScreen>
                     title: Text(p.fullName,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text('${p.subCity} · ${p.status}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.check_circle_rounded,
-                              color: AppTheme.primary),
-                          onPressed: () async {
-                            await app.api.approveProvider(p.id, 'VERIFIED');
-                            await _loadPortal();
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.cancel_rounded,
-                              color: AppTheme.danger),
-                          onPressed: () async {
-                            await app.api.approveProvider(p.id, 'REJECTED');
-                            await _loadPortal();
-                          },
-                        ),
-                      ],
-                    ),
+                    trailing: _busyKey == 'prov:${p.id}'
+                        ? const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.check_circle_rounded,
+                                    color: AppTheme.primary),
+                                onPressed: () => _runPortalAction(
+                                  'prov:${p.id}',
+                                  () =>
+                                      app.api.approveProvider(p.id, 'VERIFIED'),
+                                  successMsg: '${p.fullName} verified.',
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.cancel_rounded,
+                                    color: AppTheme.danger),
+                                onPressed: () => _runPortalAction(
+                                  'prov:${p.id}',
+                                  () =>
+                                      app.api.approveProvider(p.id, 'REJECTED'),
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                 )),
           ],
@@ -1265,22 +1455,34 @@ class _BusinessScreenState extends State<BusinessScreen>
                       onPressed: () =>
                           _openCreateOrEditListingDialog(existing: l),
                     ),
-                    IconButton(
-                      icon: Icon(
-                        l.availabilityStatus == 'AVAILABLE'
-                            ? Icons.toggle_on_rounded
-                            : Icons.toggle_off_rounded,
-                        color: AppTheme.primary,
-                        size: 28,
-                      ),
-                      onPressed: () async {
-                        final next = l.availabilityStatus == 'AVAILABLE'
-                            ? 'BUSY'
-                            : 'AVAILABLE';
-                        await app.api.updateListingAvailability(l.id, next);
-                        await _loadPortal();
-                      },
-                    ),
+                    _busyKey == 'avail:${l.id}'
+                        ? const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : IconButton(
+                            icon: Icon(
+                              l.availabilityStatus == 'AVAILABLE'
+                                  ? Icons.toggle_on_rounded
+                                  : Icons.toggle_off_rounded,
+                              color: AppTheme.primary,
+                              size: 28,
+                            ),
+                            onPressed: () {
+                              final next = l.availabilityStatus == 'AVAILABLE'
+                                  ? 'BUSY'
+                                  : 'AVAILABLE';
+                              _runPortalAction(
+                                'avail:${l.id}',
+                                () => app.api
+                                    .updateListingAvailability(l.id, next),
+                              );
+                            },
+                          ),
                   ],
                 ),
               ),
@@ -1334,26 +1536,44 @@ class _BusinessScreenState extends State<BusinessScreen>
                                 o.orderStatus == 'PLACED' ||
                                 o.orderStatus == 'CONFIRMED')
                               ElevatedButton(
-                                onPressed: () => _acceptOrderDialog(o),
-                                child: const Text('Accept & Set ETA'),
+                                onPressed: _busyKey == 'order:${o.id}'
+                                    ? null
+                                    : () => _acceptOrderDialog(o),
+                                child: LoadingLabelRow(
+                                  loading: _busyKey == 'order:${o.id}',
+                                  label: 'Accept & Set ETA',
+                                  loadingLabel: 'Updating...',
+                                ),
                               ),
                             if (o.orderStatus == 'PREPARING')
                               ElevatedButton(
-                                onPressed: () async {
-                                  await app.api.updateOrderStatus(o.id,
-                                      orderStatus: 'READY');
-                                  await _loadPortal();
-                                },
-                                child: const Text('Mark Ready'),
+                                onPressed: _busyKey == 'order:${o.id}'
+                                    ? null
+                                    : () => _runPortalAction(
+                                          'order:${o.id}',
+                                          () => app.api.updateOrderStatus(o.id,
+                                              orderStatus: 'READY'),
+                                        ),
+                                child: LoadingLabelRow(
+                                  loading: _busyKey == 'order:${o.id}',
+                                  label: 'Mark Ready',
+                                  loadingLabel: 'Updating...',
+                                ),
                               ),
                             if (o.orderStatus == 'READY')
                               ElevatedButton(
-                                onPressed: () async {
-                                  await app.api.updateOrderStatus(o.id,
-                                      orderStatus: 'COMPLETED');
-                                  await _loadPortal();
-                                },
-                                child: const Text('Complete'),
+                                onPressed: _busyKey == 'order:${o.id}'
+                                    ? null
+                                    : () => _runPortalAction(
+                                          'order:${o.id}',
+                                          () => app.api.updateOrderStatus(o.id,
+                                              orderStatus: 'COMPLETED'),
+                                        ),
+                                child: LoadingLabelRow(
+                                  loading: _busyKey == 'order:${o.id}',
+                                  label: 'Complete',
+                                  loadingLabel: 'Completing...',
+                                ),
                               ),
                             OutlinedButton(
                               onPressed: () => PaymentDetailsSheet.show(
@@ -1392,12 +1612,18 @@ class _BusinessScreenState extends State<BusinessScreen>
                   subtitle: Text('${b.scheduledDate} · ${b.bookingStatus}'),
                   trailing: b.bookingStatus == 'PENDING'
                       ? ElevatedButton(
-                          onPressed: () async {
-                            await app.api.updateBookingStatus(b.id,
-                                bookingStatus: 'CONFIRMED');
-                            await _loadPortal();
-                          },
-                          child: const Text('Confirm'),
+                          onPressed: _busyKey == 'booking:${b.id}'
+                              ? null
+                              : () => _runPortalAction(
+                                    'booking:${b.id}',
+                                    () => app.api.updateBookingStatus(b.id,
+                                        bookingStatus: 'CONFIRMED'),
+                                  ),
+                          child: LoadingLabelRow(
+                            loading: _busyKey == 'booking:${b.id}',
+                            label: 'Confirm',
+                            loadingLabel: 'Confirming...',
+                          ),
                         )
                       : null,
                 ),
@@ -1414,29 +1640,39 @@ class _BusinessScreenState extends State<BusinessScreen>
                   subtitle: Text(
                       '${a.experienceYears}y exp · ${a.applicationStatus}'),
                   trailing: a.applicationStatus == 'SUBMITTED'
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.check_rounded,
-                                  color: AppTheme.primary),
-                              onPressed: () async {
-                                await app.api
-                                    .updateApplicationStatus(a.id, 'SHORTLISTED');
-                                await _loadPortal();
-                              },
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.close_rounded,
-                                  color: AppTheme.danger),
-                              onPressed: () async {
-                                await app.api
-                                    .updateApplicationStatus(a.id, 'REJECTED');
-                                await _loadPortal();
-                              },
-                            ),
-                          ],
-                        )
+                      ? _busyKey == 'app:${a.id}'
+                          ? const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.check_rounded,
+                                      color: AppTheme.primary),
+                                  onPressed: () => _runPortalAction(
+                                    'app:${a.id}',
+                                    () => app.api.updateApplicationStatus(
+                                        a.id, 'SHORTLISTED'),
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.close_rounded,
+                                      color: AppTheme.danger),
+                                  onPressed: () => _runPortalAction(
+                                    'app:${a.id}',
+                                    () => app.api.updateApplicationStatus(
+                                        a.id, 'REJECTED'),
+                                  ),
+                                ),
+                              ],
+                            )
                       : null,
                 ),
               )),

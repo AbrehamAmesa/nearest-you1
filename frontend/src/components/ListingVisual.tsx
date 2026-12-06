@@ -93,14 +93,16 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
         : 0;
 
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (slides.length <= 1 || autoRotateMs <= 0) return;
     const timer = setInterval(() => {
-      const next = (currentIdx + 1) % slides.length;
-      setInternalIdx(next);
-      onSlideChange?.(next);
+      setInternalIdx((prev) => {
+        const next = (prev + 1) % slides.length;
+        onSlideChange?.(next);
+        return next;
+      });
     }, autoRotateMs);
     return () => clearInterval(timer);
-  }, [slides.length, autoRotateMs, currentIdx, onSlideChange]);
+  }, [slides.length, autoRotateMs, onSlideChange]);
 
   const handleMarkFailed = (src: string) => {
     setFailedSrcs((prev) => ({ ...prev, [src]: true }));
@@ -123,6 +125,8 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
         <img
           src={slides[0]}
           alt={`${title} company logo`}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => handleMarkFailed(slides[0])}
           className="max-h-full max-w-[78%] object-contain"
@@ -136,22 +140,19 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
 
   // Multi-image or single product/service photo (auto-rotates when > 1 image)
   if (slides.length > 0) {
+    const activeSrc = slides[currentIdx] || slides[0];
     return (
       <div className={`relative overflow-hidden bg-[#ECEFED] ${className}`}>
-        {slides.map((src, idx) => (
-          <img
-            key={`${src.slice(0, 48)}-${idx}`}
-            src={src}
-            alt={`${title} (${idx + 1}/${slides.length})`}
-            referrerPolicy="no-referrer"
-            onError={() => handleMarkFailed(src)}
-            className={`absolute inset-0 h-full w-full object-cover object-[50%_20%] transition-all duration-500 ${
-              idx === currentIdx
-                ? 'opacity-100 scale-100 group-hover:scale-[1.02]'
-                : 'opacity-0 pointer-events-none scale-[1.01]'
-            }`}
-          />
-        ))}
+        <img
+          key={`${activeSrc.slice(0, 48)}-${currentIdx}`}
+          src={activeSrc}
+          alt={`${title} (${currentIdx + 1}/${slides.length})`}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => handleMarkFailed(activeSrc)}
+          className="absolute inset-0 h-full w-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.02]"
+        />
 
         {slides.length > 1 && (
           <>
@@ -211,6 +212,8 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
         <img
           src={ytThumb}
           alt={`${title} intro video`}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => handleMarkFailed(ytThumb)}
           className="h-full w-full object-cover opacity-90 transition-transform duration-300 group-hover:scale-[1.02]"

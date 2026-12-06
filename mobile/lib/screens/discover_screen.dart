@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -7,6 +8,7 @@ import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/listing_policy.dart';
+import '../widgets/loading_helpers.dart';
 import '../widgets/smart_image.dart';
 import 'auth_sheet.dart';
 import 'compare_sheet.dart';
@@ -23,6 +25,8 @@ class DiscoverScreen extends StatefulWidget {
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
   final _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
+  String _debouncedQuery = '';
   int? _selectedCategoryId;
   bool _showMap = false;
   String _sortBy = 'distance'; // distance | price_asc | price_desc | rating | newest
@@ -35,13 +39,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
 
+  void _onSearchChanged(String val) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 220), () {
+      if (mounted) {
+        setState(() => _debouncedQuery = val.trim().toLowerCase());
+      }
+    });
+    setState(() {});
+  }
+
   List<({Listing listing, Business business, double distanceKm})> _filteredListings(
       AppState app) {
-    final q = _searchCtrl.text.trim().toLowerCase();
+    final q = _debouncedQuery;
     final out = <({Listing listing, Business business, double distanceKm})>[];
 
     for (final l in app.listings) {
@@ -262,85 +277,98 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
     return RefreshIndicator(
       onRefresh: () => app.loadCatalog(silent: false),
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(14, 10, 14, bottomPad),
-        children: [
-          // Location Banner (displays listings immediately before GPS lock, updates when GPS arrives)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  app.hasExactGps
-                      ? Icons.gps_fixed_rounded
-                      : Icons.location_searching_rounded,
-                  color: AppTheme.primary,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                // Location Banner (displays listings immediately before GPS lock, updates when GPS arrives)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.border),
+                  ),
+                  child: Row(
                     children: [
-                      Text(
+                      Icon(
                         app.hasExactGps
-                            ? '${app.t('nearest_first')} · ${app.detectedLocation?.label ?? 'Exact GPS'}'
-                            : app.t('showing_before_gps'),
-                        style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.ink),
+                            ? Icons.gps_fixed_rounded
+                            : Icons.location_searching_rounded,
+                        color: AppTheme.primary,
+                        size: 20,
                       ),
-                      if (app.gpsError != null)
-                        Text(app.gpsError!,
-                            style: const TextStyle(
-                                fontSize: 11, color: AppTheme.warning)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              app.hasExactGps
+                                  ? '${app.t('nearest_first')} · ${app.detectedLocation?.label ?? 'Exact GPS'}'
+                                  : app.t('showing_before_gps'),
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.ink),
+                            ),
+                            if (app.gpsError != null)
+                              Text(app.gpsError!,
+                                  style: const TextStyle(
+                                      fontSize: 11, color: AppTheme.warning)),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: app.detectingGps
+                            ? null
+                            : () => app.refreshExactGps(silent: false),
+                        child: app.detectingGps
+                            ? const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2),
+                              )
+                            : Text(
+                                app.t('update_gps'),
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w800),
+                              ),
+                      ),
                     ],
                   ),
                 ),
-                TextButton(
-                  onPressed: app.detectingGps
-                      ? null
-                      : () => app.refreshExactGps(silent: false),
-                  child: Text(
-                    app.detectingGps ? '...' : app.t('update_gps'),
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
+                const SizedBox(height: 10),
 
-          // Search + Camera/Image Search + Filters
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: app.t('search_hint'),
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _searchCtrl.text.isNotEmpty
-                        ? IconButton(
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                          )
-                        : null,
-                    isDense: true,
-                  ),
-                ),
-              ),
+                // Search + Camera/Image Search + Filters
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onChanged: _onSearchChanged,
+                        decoration: InputDecoration(
+                          hintText: app.t('search_hint'),
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: _searchCtrl.text.isNotEmpty
+                              ? IconButton(
+                                  onPressed: () {
+                                    _searchDebounce?.cancel();
+                                    _searchCtrl.clear();
+                                    setState(() => _debouncedQuery = '');
+                                  },
+                                  icon: const Icon(Icons.close_rounded,
+                                      size: 18),
+                                )
+                              : null,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
               const SizedBox(width: 8),
               IconButton.filledTonal(
                 tooltip: app.t('scan_image'),
@@ -545,20 +573,60 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2)),
             ],
           ),
+          if (app.catalogLoading && app.listings.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            const ClipRRect(
+              borderRadius: BorderRadius.all(Radius.circular(4)),
+              child: LinearProgressIndicator(minHeight: 3),
+            ),
+          ],
           const SizedBox(height: 8),
 
-          if (!app.catalogLoading && items.isEmpty)
+          if (app.catalogLoading && app.listings.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: CenteredLoadingView(
+                message: 'Loading nearby services & waking server...',
+                subtitle: 'Please wait a moment while live listings sync.',
+              ),
+            )
+          else if (!app.catalogLoading && items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 36),
               child: Center(
-                child: Text(
-                  app.t('no_results'),
-                  style: const TextStyle(color: AppTheme.mutedInk),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      app.t('no_results'),
+                      style: const TextStyle(color: AppTheme.mutedInk),
+                    ),
+                    if (app.catalogError != null) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () => app.loadCatalog(silent: false),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ],
                 ),
+              ),
+            ),
+              ]),
+            ),
+          ),
+          if (items.isNotEmpty)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(14, 0, 14, bottomPad),
+              sliver: SliverList.builder(
+                itemCount: items.length,
+                itemBuilder: (ctx, index) =>
+                    _buildListingCard(ctx, app, items[index]),
               ),
             )
           else
-            ...items.map((pair) => _buildListingCard(context, app, pair)),
+            SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
         ],
       ),
     );

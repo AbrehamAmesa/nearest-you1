@@ -12,6 +12,7 @@ import {
   FileText,
   ImagePlus,
   Landmark,
+  Loader2,
   MapPin,
   Menu,
   MessageSquare,
@@ -224,6 +225,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
   const [payoAccountHandle, setPayoAccountHandle] = useState('');
   const [preferredPayoutGateway, setPreferredPayoutGateway] = useState<'BOTH' | 'CHAPA' | 'PAYO'>('BOTH');
   const [savingPayout, setSavingPayout] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [submittingBiz, setSubmittingBiz] = useState(false);
+  const [publishingListing, setPublishingListing] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const [providerReg, setProviderReg] = useState<ProviderRegistration | null>(null);
   const [portalReqs, setPortalReqs] = useState<CategoryDocumentRequirement[]>(documentRequirements);
@@ -383,6 +389,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
   const loadPortalData = async () => {
     if (!firebaseUser) return;
+    if (ownedBusinesses.length === 0) setPortalLoading(true);
+    setRefreshing(true);
     try {
       const [portalRes, meRes, threadsRes, banksRes] = await Promise.allSettled([
         authFetch('/api/v1/business/portal'),
@@ -421,6 +429,9 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       }
     } catch (err) {
       console.error(err);
+    } finally {
+      setPortalLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -570,38 +581,46 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
   const handleRegisterBusiness = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await authFetch('/api/v1/businesses', {
-      method: 'POST',
-      body: JSON.stringify({
-        businessName: bizName,
-        description: bizDesc,
-        categoryId: bizCatId,
-        licenseNumber,
-        contactPhone,
-        email: bizEmail || firebaseUser?.email || 'owner@business.et',
-        subCity,
-        landmark,
-        latitude: String(bizLat),
-        longitude: String(bizLng),
-        liveLocationActive: bizLiveActive,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(
-        `Business "${data.businessName}" registered with live coordinates (Status: ${data.verificationStatus}).`
-      );
-      setBizName('');
-      setBizDesc('');
-      setLicenseNumber('');
-      setLandmark('');
-      await refreshProfile();
-      await loadPortalData();
-      onRefreshCatalog();
-      setTab('CATALOG');
-      setCatalogComposerOpen(true);
-    } else {
-      onNotify(data.error || 'Failed to register business.');
+    if (submittingBiz) return;
+    setSubmittingBiz(true);
+    try {
+      const res = await authFetch('/api/v1/businesses', {
+        method: 'POST',
+        body: JSON.stringify({
+          businessName: bizName,
+          description: bizDesc,
+          categoryId: bizCatId,
+          licenseNumber,
+          contactPhone,
+          email: bizEmail || firebaseUser?.email || 'owner@business.et',
+          subCity,
+          landmark,
+          latitude: String(bizLat),
+          longitude: String(bizLng),
+          liveLocationActive: bizLiveActive,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(
+          `Business "${data.businessName}" registered with live coordinates (Status: ${data.verificationStatus}).`
+        );
+        setBizName('');
+        setBizDesc('');
+        setLicenseNumber('');
+        setLandmark('');
+        await refreshProfile();
+        await loadPortalData();
+        onRefreshCatalog();
+        setTab('CATALOG');
+        setCatalogComposerOpen(true);
+      } else {
+        onNotify(data.error || 'Failed to register business.');
+      }
+    } catch {
+      onNotify('Network error while registering business.');
+    } finally {
+      setSubmittingBiz(false);
     }
   };
 
@@ -690,8 +709,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
   const handlePublishListing = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (publishingListing) return;
     setValidationError(null);
     setValidationSuccess(null);
+    setPublishingListing(true);
+    try {
 
     if (!selectedBizId) {
       setValidationError('Register and verify a business profile before publishing listings.');
@@ -797,28 +819,33 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       }),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      setValidationError(data.error || 'Mandatory pricing validation rejected this listing.');
-      return;
-    }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setValidationError(data.error || 'Mandatory pricing validation rejected this listing.');
+        return;
+      }
 
-    setValidationSuccess(
-      `Published "${data.title}" at ${formatEtb(data.basePrice)} / ${data.pricingUnit}.`
-    );
-    setTitle('');
-    setDescription('');
-    setProductImages([]);
-    setImageUrlInput('');
-    setCompanyLogoUrl('');
-    setCvUrl('');
-    setCvFileName('');
-    setIntroVideoUrl('');
-    setFreeDeliveryMaxKm('0');
-    setTaxResponsibility('');
-    setTaxConfirmed(false);
-    setReturnPolicyNote('');
-    onRefreshCatalog();
+      setValidationSuccess(
+        `Published "${data.title}" at ${formatEtb(data.basePrice)} / ${data.pricingUnit}.`
+      );
+      setTitle('');
+      setDescription('');
+      setProductImages([]);
+      setImageUrlInput('');
+      setCompanyLogoUrl('');
+      setCvUrl('');
+      setCvFileName('');
+      setIntroVideoUrl('');
+      setFreeDeliveryMaxKm('0');
+      setTaxResponsibility('');
+      setTaxConfirmed(false);
+      setReturnPolicyNote('');
+      onRefreshCatalog();
+    } catch {
+      setValidationError('Network error while publishing listing.');
+    } finally {
+      setPublishingListing(false);
+    }
   };
 
   const handleUpdateOrderStatus = async (
@@ -830,47 +857,77 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       rejectionReason?: string;
     }
   ) => {
-    const res = await authFetch(`/api/v1/orders/${orderId}/status`, {
-      method: 'POST',
-      body: JSON.stringify({
-        orderStatus,
-        ...(extra?.estimatedReadyMinutes !== undefined
-          ? { estimatedReadyMinutes: extra.estimatedReadyMinutes }
-          : {}),
-        ...(extra?.estimatedDeliveryMinutes !== undefined
-          ? { estimatedDeliveryMinutes: extra.estimatedDeliveryMinutes }
-          : {}),
-        ...(extra?.rejectionReason ? { rejectionReason: extra.rejectionReason } : {}),
-      }),
-    });
-    if (res.ok) {
-      onNotify(`Order status updated to ${orderStatus}.`);
-      loadPortalData();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      onNotify(err.error || 'Could not update order status.');
+    const key = `order-${orderId}-${orderStatus}`;
+    setBusyKey(key);
+    try {
+      const res = await authFetch(`/api/v1/orders/${orderId}/status`, {
+        method: 'POST',
+        body: JSON.stringify({
+          orderStatus,
+          ...(extra?.estimatedReadyMinutes !== undefined
+            ? { estimatedReadyMinutes: extra.estimatedReadyMinutes }
+            : {}),
+          ...(extra?.estimatedDeliveryMinutes !== undefined
+            ? { estimatedDeliveryMinutes: extra.estimatedDeliveryMinutes }
+            : {}),
+          ...(extra?.rejectionReason ? { rejectionReason: extra.rejectionReason } : {}),
+        }),
+      });
+      if (res.ok) {
+        onNotify(`Order status updated to ${orderStatus}.`);
+        await loadPortalData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not update order status.');
+      }
+    } catch {
+      onNotify('Network error updating order status.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleUpdateBooking = async (bookingId: number, patch: Record<string, unknown>) => {
-    const res = await authFetch(`/api/v1/bookings/${bookingId}/status`, {
-      method: 'POST',
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      onNotify('Booking updated.');
-      loadPortalData();
+    const key = `booking-${bookingId}-${String(patch.bookingStatus || 'UPDATE')}`;
+    setBusyKey(key);
+    try {
+      const res = await authFetch(`/api/v1/bookings/${bookingId}/status`, {
+        method: 'POST',
+        body: JSON.stringify(patch),
+      });
+      if (res.ok) {
+        onNotify('Booking updated.');
+        await loadPortalData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not update booking.');
+      }
+    } catch {
+      onNotify('Network error updating booking.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleUpdateApplication = async (appId: number, applicationStatus: string) => {
-    const res = await authFetch(`/api/v1/applications/${appId}/status`, {
-      method: 'POST',
-      body: JSON.stringify({ applicationStatus }),
-    });
-    if (res.ok) {
-      onNotify(`Applicant status updated to ${applicationStatus}.`);
-      loadPortalData();
+    const key = `app-${appId}-${applicationStatus}`;
+    setBusyKey(key);
+    try {
+      const res = await authFetch(`/api/v1/applications/${appId}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ applicationStatus }),
+      });
+      if (res.ok) {
+        onNotify(`Applicant status updated to ${applicationStatus}.`);
+        await loadPortalData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not update applicant status.');
+      }
+    } catch {
+      onNotify('Network error updating applicant status.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -946,37 +1003,54 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
     regId: number,
     status: 'VERIFIED' | 'REJECTED' | 'REVOKED'
   ) => {
-    const res = await authFetch(`/api/v1/providers/${regId}/approve`, {
-      method: 'POST',
-      body: JSON.stringify({
-        status,
-        reviewNotes: approvalNotes[regId] || undefined,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      onNotify(
-        status === 'REVOKED'
-          ? `Provider authority revoked for registration #${regId}.`
-          : `Provider registration #${regId} marked ${status}.`
-      );
-      loadApprovalsQueue();
-      loadPortalData();
-      onRefreshCatalog();
-    } else {
-      onNotify(data.error || 'Approval action failed.');
+    setBusyKey(`reg-${regId}-${status}`);
+    try {
+      const res = await authFetch(`/api/v1/providers/${regId}/approve`, {
+        method: 'POST',
+        body: JSON.stringify({
+          status,
+          reviewNotes: approvalNotes[regId] || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onNotify(
+          status === 'REVOKED'
+            ? `Provider authority revoked for registration #${regId}.`
+            : `Provider registration #${regId} marked ${status}.`
+        );
+        loadApprovalsQueue();
+        loadPortalData();
+        onRefreshCatalog();
+      } else {
+        onNotify(data.error || 'Approval action failed.');
+      }
+    } catch {
+      onNotify('Network error processing provider approval.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
   const handleToggleAvailability = async (listing: Listing) => {
-    const next = listing.availabilityStatus === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
-    const res = await authFetch(`/api/v1/listings/${listing.id}/availability`, {
-      method: 'PATCH',
-      body: JSON.stringify({ availabilityStatus: next }),
-    });
-    if (res.ok) {
-      onNotify(`"${listing.title}" marked ${next}.`);
-      onRefreshCatalog();
+    setBusyKey(`listing-${listing.id}`);
+    try {
+      const next = listing.availabilityStatus === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
+      const res = await authFetch(`/api/v1/listings/${listing.id}/availability`, {
+        method: 'PATCH',
+        body: JSON.stringify({ availabilityStatus: next }),
+      });
+      if (res.ok) {
+        onNotify(`"${listing.title}" marked ${next}.`);
+        onRefreshCatalog();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        onNotify(err.error || 'Could not update listing availability.');
+      }
+    } catch {
+      onNotify('Network error updating listing availability.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -1442,7 +1516,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
         </div>
 
         {/* Workspace Top Header */}
-        <header className="border-b border-[#172B3A]/10 bg-white px-5 py-4 sm:px-8">
+        <header className="border-b border-[#172B3A]/10 bg-white px-4 py-4 sm:px-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#172B3A]/55">
@@ -1458,14 +1532,17 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
+                disabled={refreshing}
                 onClick={() => {
                   loadPortalData();
                   onRefreshCatalog();
                 }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60 whitespace-nowrap shrink-0"
               >
-                <RefreshCw className="h-3.5 w-3.5 text-[#172B3A]/70" />
-                <span>Refresh</span>
+                <RefreshCw
+                  className={`h-3.5 w-3.5 text-[#172B3A]/70 ${refreshing ? 'animate-spin' : ''}`}
+                />
+                <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
               </button>
 
               {tab === 'CATALOG' ? (
@@ -1512,37 +1589,43 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
           aria-label="Business metrics summary"
           className="grid grid-cols-2 border-b border-[#172B3A]/10 bg-white xl:grid-cols-4 divide-y xl:divide-y-0 xl:divide-x divide-[#172B3A]/10"
         >
-          <div className="px-5 py-3.5 sm:px-8">
+          <div className="px-3.5 py-3 sm:px-8">
             <p className="text-[11px] font-medium text-[#172B3A]/60">My Businesses</p>
-            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#172B3A]">
+            <p className="mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#172B3A]">
               {ownedBusinesses.length}
             </p>
           </div>
-          <div className="px-5 py-3.5 sm:px-8">
+          <div className="px-3.5 py-3 sm:px-8">
             <p className="text-[11px] font-medium text-[#172B3A]/60">Published Listings</p>
-            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#172B3A]">
+            <p className="mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#172B3A]">
               {portalListings.length}
-              <span className="ml-2 font-sans text-[11px] font-medium text-[#176B52]">
-                · {availableListingsCount} available
+              <span className="ml-1.5 font-sans text-[11px] font-medium text-[#176B52]">
+                · {availableListingsCount} active
               </span>
             </p>
           </div>
-          <div className="px-5 py-3.5 sm:px-8">
+          <div className="px-3.5 py-3 sm:px-8">
             <p className="text-[11px] font-medium text-[#172B3A]/60">Gross Merchant Volume</p>
-            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#172B3A]">
+            <p className="mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#172B3A]">
               {formatEtb(totalGross)}
             </p>
           </div>
-          <div className="px-5 py-3.5 sm:px-8">
+          <div className="px-3.5 py-3 sm:px-8">
             <p className="text-[11px] font-medium text-[#172B3A]/60">Net Provider Settlement</p>
-            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#176B52]">
+            <p className="mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#176B52]">
               {formatEtb(totalNet)}
             </p>
           </div>
         </section>
 
         {/* Main Workspace Body */}
-        <div className="flex-1 space-y-6 p-5 sm:p-8">
+        <div className="flex-1 space-y-6 p-3.5 sm:p-8">
+          {portalLoading && ownedBusinesses.length === 0 && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#172B3A]/10 bg-white px-4 py-3 text-xs text-[#172B3A]/75">
+              <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
+              <span>Loading your provider workspace, catalog, orders, and payouts...</span>
+            </div>
+          )}
           {tab === 'PROVIDER_KYC' && (
             <ProviderOnboardingWizard
               categories={categories}
@@ -1646,8 +1729,9 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   <button
                     type="submit"
                     disabled={vouchSubmitting}
-                    className="min-h-[42px] w-full rounded-lg bg-[#172B3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#172B3A]/90 disabled:opacity-50"
+                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#172B3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#172B3A]/90 disabled:opacity-50"
                   >
+                    {vouchSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {vouchSubmitting
                       ? 'Verifying Eligibility & QR...'
                       : 'Authenticate Provider & Forward for Final Approval'}
@@ -1693,16 +1777,19 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 </div>
                 <button
                   type="button"
+                  disabled={loadingApprovals}
                   onClick={loadApprovalsQueue}
-                  className="min-h-[38px] rounded-lg border border-[#172B3A]/15 px-3 py-1.5 font-semibold text-[#172B3A] hover:bg-[#F4F6F5] whitespace-nowrap"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60 whitespace-nowrap"
                 >
-                  Refresh Queue
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingApprovals ? 'animate-spin' : ''}`} />
+                  {loadingApprovals ? 'Refreshing...' : 'Refresh Queue'}
                 </button>
               </div>
 
               {loadingApprovals ? (
-                <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-xs text-[#172B3A]/60">
-                  Loading peer-authenticated provider registrations...
+                <div className="flex items-center justify-center gap-2 rounded-xl border border-[#172B3A]/10 bg-white p-10 text-xs text-[#172B3A]/65">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
+                  <span>Loading peer-authenticated provider registrations...</span>
                 </div>
               ) : approvalsQueue.length === 0 ? (
                 <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-xs text-[#172B3A]/60">
@@ -1714,10 +1801,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   return (
                     <div
                       key={reg.id}
-                      className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-5 text-xs"
+                      className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-4 sm:p-5 text-xs"
                     >
                       <div className="flex flex-col gap-4 border-b border-[#172B3A]/10 pb-4 md:flex-row md:items-start md:justify-between">
-                        <div className="space-y-1">
+                        <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-display text-base font-bold text-[#172B3A]">
                               {reg.fullName}
@@ -1733,17 +1820,19 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               {reg.status}
                             </span>
                           </div>
-                          <p className="font-mono text-[#172B3A]/75 tabular-nums">
+                          <p className="font-mono text-[#172B3A]/75 tabular-nums break-words">
                             Fayda: {reg.faydaIdNumber} · Phone: {reg.phoneNumber} · Alive:{' '}
                             {reg.livenessScore}%
                           </p>
                           <p className="flex items-center gap-1 text-[#172B3A]/70">
-                            <MapPin className="h-3.5 w-3.5 text-[#176B52]" />
-                            {reg.subCity}, {reg.landmark} ({Number(reg.latitude).toFixed(4)},{' '}
-                            {Number(reg.longitude).toFixed(4)})
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#176B52]" />
+                            <span className="break-words">
+                              {reg.subCity}, {reg.landmark} ({Number(reg.latitude).toFixed(4)},{' '}
+                              {Number(reg.longitude).toFixed(4)})
+                            </span>
                           </p>
                           {reg.vouchedByName && (
-                            <p className="font-medium text-[#176B52]">
+                            <p className="font-medium text-[#176B52] break-words">
                               ✓ Vouched via QR by {reg.vouchedByName} ({reg.vouchedByEmail})
                             </p>
                           )}
@@ -1761,41 +1850,60 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 ? 'Optional revocation reason...'
                                 : 'Optional approval note...'
                             }
-                            className="h-9 rounded-lg border border-[#172B3A]/15 px-3 text-xs"
+                            className="h-9 min-w-0 flex-1 sm:flex-none rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                           />
                           {reg.status === 'VERIFIED' ? (
                             <button
                               type="button"
+                              disabled={busyKey?.startsWith(`reg-${reg.id}-`)}
                               onClick={() => handleApproveRejectReg(reg.id, 'REVOKED')}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-3.5 py-1.5 font-semibold text-red-700 hover:bg-red-100 whitespace-nowrap"
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-3.5 py-1.5 font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 whitespace-nowrap"
                             >
-                              <ShieldOff className="h-3.5 w-3.5" />
+                              {busyKey === `reg-${reg.id}-REVOKED` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <ShieldOff className="h-3.5 w-3.5" />
+                              )}
                               Revoke Authority
                             </button>
                           ) : reg.status === 'REJECTED' || reg.status === 'REVOKED' ? (
                             <button
                               type="button"
+                              disabled={busyKey?.startsWith(`reg-${reg.id}-`)}
                               onClick={() => handleApproveRejectReg(reg.id, 'VERIFIED')}
-                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 font-semibold text-white hover:bg-[#125641] whitespace-nowrap"
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 font-semibold text-white hover:bg-[#125641] disabled:opacity-50 whitespace-nowrap"
                             >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {busyKey === `reg-${reg.id}-VERIFIED` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              )}
                               Re-Approve Provider
                             </button>
                           ) : (
                             <>
                               <button
                                 type="button"
+                                disabled={busyKey?.startsWith(`reg-${reg.id}-`)}
                                 onClick={() => handleApproveRejectReg(reg.id, 'VERIFIED')}
-                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 font-semibold text-white hover:bg-[#125641] whitespace-nowrap"
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 font-semibold text-white hover:bg-[#125641] disabled:opacity-50 whitespace-nowrap"
                               >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {busyKey === `reg-${reg.id}-VERIFIED` ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                )}
                                 Approve Provider
                               </button>
                               <button
                                 type="button"
+                                disabled={busyKey?.startsWith(`reg-${reg.id}-`)}
                                 onClick={() => handleApproveRejectReg(reg.id, 'REJECTED')}
-                                className="min-h-[38px] rounded-lg border border-red-200 px-3.5 py-1.5 font-semibold text-red-700 hover:bg-red-50 whitespace-nowrap"
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-red-200 px-3.5 py-1.5 font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 whitespace-nowrap"
                               >
+                                {busyKey === `reg-${reg.id}-REJECTED` && (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                )}
                                 Reject
                               </button>
                             </>
@@ -2162,7 +2270,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               value={companyLogoUrl.startsWith('data:') ? '' : companyLogoUrl}
                               onChange={(e) => setCompanyLogoUrl(e.target.value)}
                               placeholder="Or paste company logo image URL..."
-                              className="h-9 min-w-[180px] flex-1 rounded-lg border border-[#172B3A]/15 bg-white px-3 text-xs"
+                              className="h-9 min-w-0 w-full sm:w-auto sm:min-w-[180px] flex-1 rounded-lg border border-[#172B3A]/15 bg-white px-3 text-xs"
                             />
                           </div>
 
@@ -2316,14 +2424,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               />
                             </label>
 
-                            <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
+                            <div className="flex min-w-0 w-full sm:w-auto sm:min-w-[200px] flex-1 items-center gap-1.5">
                               <input
                                 type="url"
                                 value={imageUrlInput}
                                 onChange={(e) => setImageUrlInput(e.target.value)}
                                 disabled={productImages.length >= MAX_PRODUCT_IMAGES}
                                 placeholder="Or paste product image URL..."
-                                className="h-9 flex-1 rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs disabled:opacity-50"
+                                className="h-9 min-w-0 flex-1 rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs disabled:opacity-50"
                               />
                               <button
                                 type="button"
@@ -2331,7 +2439,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 disabled={
                                   productImages.length >= MAX_PRODUCT_IMAGES || !imageUrlInput.trim()
                                 }
-                                className="h-9 rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-45"
+                                className="h-9 shrink-0 rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-45"
                               >
                                 Add
                               </button>
@@ -2339,7 +2447,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           </div>
 
                           {productImages.length > 0 && (
-                            <div className="grid grid-cols-5 gap-2 pt-1">
+                            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 pt-1">
                               {productImages.map((src, idx) => (
                                 <div
                                   key={`${src.slice(0, 32)}-${idx}`}
@@ -2692,9 +2800,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
                     <button
                       type="submit"
-                      className="min-h-[42px] rounded-lg bg-[#176B52] px-5 py-2 text-xs font-semibold text-white hover:bg-[#125641] whitespace-nowrap"
+                      disabled={publishingListing || mediaBusy}
+                      className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60 whitespace-nowrap"
                     >
-                      Validate Pricing &amp; Publish Listing
+                      {publishingListing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {publishingListing
+                        ? 'Publishing Listing...'
+                        : 'Validate Pricing & Publish Listing'}
                     </button>
                   </div>
                 </form>
@@ -2805,11 +2917,15 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               )}
                               <button
                                 type="button"
+                                disabled={busyKey === `listing-${item.id}`}
                                 onClick={() => handleToggleAvailability(item)}
-                                className={`min-h-[36px] rounded-md border px-3 py-1 font-medium ${statusToneClass(
+                                className={`inline-flex min-h-[36px] items-center gap-1 rounded-md border px-3 py-1 font-medium disabled:opacity-50 ${statusToneClass(
                                   item.availabilityStatus
                                 )}`}
                               >
+                                {busyKey === `listing-${item.id}` && (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                )}
                                 {item.availabilityStatus}
                               </button>
                             </div>
@@ -2909,9 +3025,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   )}
                                   <button
                                     type="button"
+                                    disabled={busyKey === `listing-${item.id}`}
                                     onClick={() => handleToggleAvailability(item)}
-                                    className="rounded-md border border-[#172B3A]/15 px-2.5 py-1 font-medium text-[#172B3A]/80 hover:bg-[#F4F6F5]"
+                                    className="inline-flex items-center gap-1 rounded-md border border-[#172B3A]/15 px-2.5 py-1 font-medium text-[#172B3A]/80 hover:bg-[#F4F6F5] disabled:opacity-50"
                                   >
+                                    {busyKey === `listing-${item.id}` && (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    )}
                                     {item.availabilityStatus === 'AVAILABLE' ? 'Pause' : 'Activate'}
                                   </button>
                                 </div>
@@ -3079,6 +3199,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             <div className="flex flex-wrap gap-2">
                               <button
                                 type="button"
+                                disabled={busyKey?.startsWith(`order-${o.id}-`)}
                                 onClick={() =>
                                   handleUpdateOrderStatus(o.id, 'ACCEPTED', {
                                     estimatedReadyMinutes: Math.max(5, Number(readyMinVal) || 20),
@@ -3088,20 +3209,27 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                     ),
                                   })
                                 }
-                                className="min-h-[36px] rounded bg-[#176B52] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#125641]"
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded bg-[#176B52] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                               >
+                                {busyKey === `order-${o.id}-ACCEPTED` && (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                )}
                                 Accept Order
                               </button>
                               <button
                                 type="button"
+                                disabled={busyKey?.startsWith(`order-${o.id}-`)}
                                 onClick={() =>
                                   handleUpdateOrderStatus(o.id, 'REJECTED', {
                                     rejectionReason:
                                       rejectReasonVal.trim() || 'Declined by seller',
                                   })
                                 }
-                                className="min-h-[36px] rounded border border-red-200 bg-white px-3 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-red-200 bg-white px-3 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                               >
+                                {busyKey === `order-${o.id}-REJECTED` && (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                )}
                                 Reject
                               </button>
                             </div>
@@ -3167,9 +3295,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               <button
                                 key={st}
                                 type="button"
+                                disabled={busyKey?.startsWith(`order-${o.id}-`)}
                                 onClick={() => handleUpdateOrderStatus(o.id, st)}
-                                className="min-h-[36px] rounded border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-medium hover:bg-[#F4F6F5]"
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-medium hover:bg-[#F4F6F5] disabled:opacity-50"
                               >
+                                {busyKey === `order-${o.id}-${st}` && (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                )}
                                 {st.replace(/_/g, ' ')}
                               </button>
                             ))}
@@ -3323,6 +3455,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                     />
                                     <button
                                       type="button"
+                                      disabled={busyKey?.startsWith(`order-${o.id}-`)}
                                       onClick={() =>
                                         handleUpdateOrderStatus(o.id, 'ACCEPTED', {
                                           estimatedReadyMinutes: Math.max(
@@ -3335,20 +3468,27 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                           ),
                                         })
                                       }
-                                      className="rounded bg-[#176B52] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#125641]"
+                                      className="inline-flex items-center gap-1 rounded bg-[#176B52] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                                     >
+                                      {busyKey === `order-${o.id}-ACCEPTED` && (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      )}
                                       Accept Order
                                     </button>
                                     <button
                                       type="button"
+                                      disabled={busyKey?.startsWith(`order-${o.id}-`)}
                                       onClick={() =>
                                         handleUpdateOrderStatus(o.id, 'REJECTED', {
                                           rejectionReason:
                                             rejectReasonVal.trim() || 'Declined by seller',
                                         })
                                       }
-                                      className="rounded border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                                      className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                                     >
+                                      {busyKey === `order-${o.id}-REJECTED` && (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      )}
                                       Reject
                                     </button>
                                   </div>
@@ -3415,9 +3555,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                         <button
                                           key={st}
                                           type="button"
+                                          disabled={busyKey?.startsWith(`order-${o.id}-`)}
                                           onClick={() => handleUpdateOrderStatus(o.id, st)}
-                                          className="rounded border border-[#172B3A]/15 px-2 py-1 text-[11px] font-medium hover:bg-[#F4F6F5]"
+                                          className="inline-flex items-center gap-1 rounded border border-[#172B3A]/15 px-2 py-1 text-[11px] font-medium hover:bg-[#F4F6F5] disabled:opacity-50"
                                         >
+                                          {busyKey === `order-${o.id}-${st}` && (
+                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                          )}
                                           {st.replace(/_/g, ' ')}
                                         </button>
                                       )
@@ -3564,13 +3708,18 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           </button>
                           <button
                             type="button"
+                            disabled={busyKey?.startsWith(`booking-${b.id}-`)}
                             onClick={() => handleUpdateBooking(b.id, { bookingStatus: 'CONFIRMED' })}
-                            className="min-h-[36px] rounded border border-[#172B3A]/15 px-3 py-1.5 font-medium"
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded border border-[#172B3A]/15 px-3 py-1.5 font-medium disabled:opacity-50"
                           >
+                            {busyKey === `booking-${b.id}-CONFIRMED` && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
                             Confirm
                           </button>
                           <button
                             type="button"
+                            disabled={busyKey?.startsWith(`booking-${b.id}-`)}
                             onClick={() =>
                               handleUpdateBooking(b.id, {
                                 bookingStatus: 'QUOTED',
@@ -3578,15 +3727,22 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 quoteApproved: false,
                               })
                             }
-                            className="min-h-[36px] rounded border border-[#172B3A]/15 px-3 py-1.5 font-medium"
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded border border-[#172B3A]/15 px-3 py-1.5 font-medium disabled:opacity-50"
                           >
+                            {busyKey === `booking-${b.id}-QUOTED` && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
                             +250 ETB Quote
                           </button>
                           <button
                             type="button"
+                            disabled={busyKey?.startsWith(`booking-${b.id}-`)}
                             onClick={() => handleUpdateBooking(b.id, { bookingStatus: 'COMPLETED' })}
-                            className="min-h-[36px] rounded bg-[#172B3A] px-3 py-1.5 font-semibold text-white"
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded bg-[#172B3A] px-3 py-1.5 font-semibold text-white disabled:opacity-50"
                           >
+                            {busyKey === `booking-${b.id}-COMPLETED` && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
                             Complete
                           </button>
                         </div>
@@ -3703,15 +3859,20 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={busyKey?.startsWith(`booking-${b.id}-`)}
                                   onClick={() =>
                                     handleUpdateBooking(b.id, { bookingStatus: 'CONFIRMED' })
                                   }
-                                  className="rounded border border-[#172B3A]/15 px-2.5 py-1 font-medium hover:bg-[#F4F6F5]"
+                                  className="inline-flex items-center gap-1 rounded border border-[#172B3A]/15 px-2.5 py-1 font-medium hover:bg-[#F4F6F5] disabled:opacity-50"
                                 >
+                                  {busyKey === `booking-${b.id}-CONFIRMED` && (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  )}
                                   Confirm
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={busyKey?.startsWith(`booking-${b.id}-`)}
                                   onClick={() =>
                                     handleUpdateBooking(b.id, {
                                       bookingStatus: 'QUOTED',
@@ -3719,17 +3880,24 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                       quoteApproved: false,
                                     })
                                   }
-                                  className="rounded border border-[#172B3A]/15 px-2.5 py-1 font-medium hover:bg-[#F4F6F5]"
+                                  className="inline-flex items-center gap-1 rounded border border-[#172B3A]/15 px-2.5 py-1 font-medium hover:bg-[#F4F6F5] disabled:opacity-50"
                                 >
+                                  {busyKey === `booking-${b.id}-QUOTED` && (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  )}
                                   Send +250 ETB Quote
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={busyKey?.startsWith(`booking-${b.id}-`)}
                                   onClick={() =>
                                     handleUpdateBooking(b.id, { bookingStatus: 'COMPLETED' })
                                   }
-                                  className="rounded bg-[#172B3A] px-2.5 py-1 font-semibold text-white"
+                                  className="inline-flex items-center gap-1 rounded bg-[#172B3A] px-2.5 py-1 font-semibold text-white disabled:opacity-50"
                                 >
+                                  {busyKey === `booking-${b.id}-COMPLETED` && (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  )}
                                   Complete
                                 </button>
                               </div>
@@ -3929,9 +4097,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             <button
                               key={st}
                               type="button"
+                              disabled={busyKey?.startsWith(`app-${a.id}-`)}
                               onClick={() => handleUpdateApplication(a.id, st)}
-                              className="min-h-[36px] rounded border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-medium"
+                              className="inline-flex min-h-[36px] items-center gap-1 rounded border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
                             >
+                              {busyKey === `app-${a.id}-${st}` && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
                               {st.replace('_', ' ')}
                             </button>
                           )
@@ -3985,9 +4157,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 <button
                                   key={st}
                                   type="button"
+                                  disabled={busyKey?.startsWith(`app-${a.id}-`)}
                                   onClick={() => handleUpdateApplication(a.id, st)}
-                                  className="rounded border border-[#172B3A]/15 px-2 py-1 text-[11px] font-medium hover:bg-[#F4F6F5]"
+                                  className="inline-flex items-center gap-1 rounded border border-[#172B3A]/15 px-2 py-1 text-[11px] font-medium hover:bg-[#F4F6F5] disabled:opacity-50"
                                 >
+                                  {busyKey === `app-${a.id}-${st}` && (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  )}
                                   {st.replace('_', ' ')}
                                 </button>
                               )
@@ -4030,7 +4206,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               <div className="grid gap-6 lg:grid-cols-12">
                 <form
                   onSubmit={handleRegisterBusiness}
-                  className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-5 sm:p-6 lg:col-span-7"
+                  className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-7"
                 >
                   <div className="border-b border-[#172B3A]/10 pb-3">
                     <h2 className="font-display text-base font-bold text-[#172B3A]">
@@ -4190,13 +4366,15 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
                   <button
                     type="submit"
-                    className="min-h-[42px] rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641]"
+                    disabled={submittingBiz}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
                   >
-                    Submit Business for Verification
+                    {submittingBiz && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {submittingBiz ? 'Submitting Business...' : 'Submit Business for Verification'}
                   </button>
                 </form>
 
-                <div className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-5 sm:p-6 lg:col-span-5">
+                <div className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-5">
                   <div className="border-b border-[#172B3A]/10 pb-3">
                     <h3 className="font-display text-base font-bold text-[#172B3A]">
                       Registered Storefronts ({ownedBusinesses.length})
@@ -4220,11 +4398,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         return (
                           <div key={biz.id} className="space-y-2 py-3.5 first:pt-0 last:pb-0 text-xs">
                             <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <p className="font-display text-sm font-bold text-[#172B3A]">
+                              <div className="min-w-0">
+                                <p className="font-display text-sm font-bold text-[#172B3A] break-words">
                                   {biz.businessName}
                                 </p>
-                                <p className="text-[#172B3A]/65">
+                                <p className="text-[#172B3A]/65 break-words">
                                   {biz.subCity} · {biz.landmark}
                                 </p>
                               </div>
@@ -4279,7 +4457,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
             <div className="grid gap-6 lg:grid-cols-12">
               <form
                 onSubmit={handleSaveBusinessPayout}
-                className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-5 sm:p-6 lg:col-span-5"
+                className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-5"
               >
                 <div className="border-b border-[#172B3A]/10 pb-3">
                   <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#172B3A]">
@@ -4320,7 +4498,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       const activeBiz = ownedBusinesses.find((b) => b.id === payoutBizId);
                       if (!activeBiz?.chapaSubaccountId) return null;
                       return (
-                        <div className="rounded-lg border border-[#176B52]/25 bg-emerald-50/50 px-3 py-2 font-mono text-[11px] font-semibold text-[#176B52]">
+                        <div className="rounded-lg border border-[#176B52]/25 bg-emerald-50/50 px-3 py-2 font-mono text-[11px] font-semibold text-[#176B52] break-all">
                           Active Chapa Subaccount ID: {activeBiz.chapaSubaccountId}
                         </div>
                       );
@@ -4433,8 +4611,9 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     <button
                       type="submit"
                       disabled={savingPayout}
-                      className="w-full min-h-[42px] rounded-lg bg-[#176B52] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
+                      className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
                     >
+                      {savingPayout && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       {savingPayout
                         ? 'Saving & Provisioning Subaccount...'
                         : 'Save My Business Sales Account'}
@@ -4443,7 +4622,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 )}
               </form>
 
-              <div className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-5 sm:p-6 lg:col-span-7">
+              <div className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-7">
                 <div className="flex flex-col gap-3 border-b border-[#172B3A]/10 pb-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#172B3A]">
@@ -4477,9 +4656,9 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     <div className="divide-y divide-[#172B3A]/10 md:hidden">
                       {filteredTransactions.map((ptx) => (
                         <div key={`mptx-${ptx.id}`} className="space-y-1.5 py-3 text-xs">
-                          <div className="flex items-center justify-between gap-2 font-mono">
-                            <span className="font-bold text-[#172B3A]">{ptx.txRef}</span>
-                            <span className="font-bold text-[#176B52]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
+                            <span className="font-bold text-[#172B3A] break-all">{ptx.txRef}</span>
+                            <span className="font-bold text-[#176B52] shrink-0">
                               {ptx.gateway} · {ptx.status}
                             </span>
                           </div>
@@ -4597,21 +4776,22 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       </div>
 
       {inspectDocModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B3A]/70 p-4">
-          <div className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#172B3A]/10 px-5 py-3">
-              <p className="font-display text-sm font-semibold text-[#172B3A]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172B3A]/70 p-3 sm:p-4">
+          <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between gap-2 border-b border-[#172B3A]/10 px-4 sm:px-5 py-3">
+              <p className="font-display text-sm font-semibold text-[#172B3A] truncate">
                 {inspectDocModal.title}
               </p>
               <button
                 type="button"
                 onClick={() => setInspectDocModal(null)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-[#F4F6F5]"
+                aria-label="Close document preview"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-[#F4F6F5]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="bg-[#F4F6F5] p-4">
+            <div className="flex-1 overflow-y-auto bg-[#F4F6F5] p-3 sm:p-4">
               <img
                 src={inspectDocModal.url}
                 alt={inspectDocModal.title}

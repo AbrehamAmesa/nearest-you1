@@ -11,6 +11,7 @@ import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/services/ws_service.dart';
 import '../core/theme/app_theme.dart';
+import 'loading_helpers.dart';
 
 class LiveChatSheet extends StatefulWidget {
   final String? threadKey;
@@ -93,6 +94,7 @@ class _LiveChatSheetState extends State<LiveChatSheet> {
   String? _playingMessageKey;
   String? _error;
   bool _showContracts = false;
+  int? _contractBusyId;
 
   List<ChatMessage> _messages = [];
   List<ServiceContractRecord> _contracts = [];
@@ -378,6 +380,8 @@ class _LiveChatSheetState extends State<LiveChatSheet> {
     );
     String contractType = 'ONE_TIME_CONTRACT';
     String schedule = 'ON_COMPLETION';
+    bool submitting = false;
+    String? dlgErr;
 
     final created = await showDialog<bool>(
       context: context,
@@ -388,6 +392,12 @@ class _LiveChatSheetState extends State<LiveChatSheet> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (dlgErr != null) ...[
+                  Text(dlgErr!,
+                      style: const TextStyle(
+                          color: AppTheme.danger, fontSize: 12)),
+                  const SizedBox(height: 8),
+                ],
                 TextField(
                   controller: titleCtrl,
                   decoration: const InputDecoration(labelText: 'Contract Title'),
@@ -445,39 +455,67 @@ class _LiveChatSheetState extends State<LiveChatSheet> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
+              onPressed: submitting ? null : () => Navigator.pop(ctx, false),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () async {
-                final amt = double.tryParse(amountCtrl.text.trim()) ?? 0;
-                if (titleCtrl.text.trim().isEmpty ||
-                    scopeCtrl.text.trim().isEmpty ||
-                    amt <= 0) {
-                  return;
-                }
-                final app = context.read<AppState>();
-                await app.api.createContract({
-                  if (_activeThreadKey != null) 'threadKey': _activeThreadKey,
-                  if (widget.businessId != null) 'businessId': widget.businessId,
-                  if (widget.listingId != null) 'listingId': widget.listingId,
-                  if (widget.bookingId != null) 'bookingId': widget.bookingId,
-                  if (widget.recipientUid != null)
-                    'recipientUid': widget.recipientUid,
-                  'contractType': contractType,
-                  'title': titleCtrl.text.trim(),
-                  'scopeSummary': scopeCtrl.text.trim(),
-                  'paymentSchedule': schedule,
-                  'agreedAmount': amt,
-                });
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              },
-              child: const Text('Send Offer'),
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      final amt = double.tryParse(amountCtrl.text.trim()) ?? 0;
+                      if (titleCtrl.text.trim().isEmpty ||
+                          scopeCtrl.text.trim().isEmpty ||
+                          amt <= 0) {
+                        setDlg(() => dlgErr =
+                            'Title, scope, and an amount above 0 are required.');
+                        return;
+                      }
+                      setDlg(() {
+                        submitting = true;
+                        dlgErr = null;
+                      });
+                      try {
+                        final app = context.read<AppState>();
+                        await app.api.createContract({
+                          if (_activeThreadKey != null)
+                            'threadKey': _activeThreadKey,
+                          if (widget.businessId != null)
+                            'businessId': widget.businessId,
+                          if (widget.listingId != null)
+                            'listingId': widget.listingId,
+                          if (widget.bookingId != null)
+                            'bookingId': widget.bookingId,
+                          if (widget.recipientUid != null)
+                            'recipientUid': widget.recipientUid,
+                          'contractType': contractType,
+                          'title': titleCtrl.text.trim(),
+                          'scopeSummary': scopeCtrl.text.trim(),
+                          'paymentSchedule': schedule,
+                          'agreedAmount': amt,
+                        });
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } catch (e) {
+                        setDlg(() {
+                          dlgErr = e.toString();
+                          submitting = false;
+                        });
+                      }
+                    },
+              child: LoadingLabelRow(
+                loading: submitting,
+                label: 'Send Offer',
+                loadingLabel: 'Sending...',
+              ),
             ),
           ],
         ),
       ),
     );
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      titleCtrl.dispose();
+      scopeCtrl.dispose();
+      amountCtrl.dispose();
+    });
     if (created == true) {
       await _loadContracts();
     }
@@ -522,19 +560,29 @@ class _LiveChatSheetState extends State<LiveChatSheet> {
             ],
           ),
         );
+        final nextAmt = double.tryParse(amtCtrl.text.trim()) ?? c.agreedAmount;
+        final nextNotes = noteCtrl.text.trim();
+        Future<void>.delayed(const Duration(milliseconds: 350), () {
+          amtCtrl.dispose();
+          noteCtrl.dispose();
+        });
         if (ok == true) {
+          setState(() => _contractBusyId = c.id);
           await app.api.respondContract(c.id, {
             'action': 'COUNTER',
-            'counterAmount': double.tryParse(amtCtrl.text.trim()) ?? c.agreedAmount,
-            'counterNotes': noteCtrl.text.trim(),
+            'counterAmount': nextAmt,
+            'counterNotes': nextNotes,
           });
         }
       } else {
+        setState(() => _contractBusyId = c.id);
         await app.api.respondContract(c.id, {'action': action});
       }
       await _loadContracts();
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _contractBusyId = null);
     }
   }
 
@@ -794,25 +842,33 @@ class _LiveChatSheetState extends State<LiveChatSheet> {
                       if (canRespond)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
-                          child: Row(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               OutlinedButton(
-                                onPressed: () =>
-                                    _respondContract(c, 'ACCEPT'),
-                                child: const Text('Accept',
-                                    style: TextStyle(fontSize: 11.5)),
+                                onPressed: _contractBusyId == c.id
+                                    ? null
+                                    : () => _respondContract(c, 'ACCEPT'),
+                                child: LoadingLabelRow(
+                                  loading: _contractBusyId == c.id,
+                                  label: 'Accept',
+                                  loadingLabel: 'Updating...',
+                                  indicatorColor: AppTheme.primary,
+                                ),
                               ),
-                              const SizedBox(width: 6),
                               OutlinedButton(
-                                onPressed: () =>
-                                    _respondContract(c, 'COUNTER'),
+                                onPressed: _contractBusyId == c.id
+                                    ? null
+                                    : () => _respondContract(c, 'COUNTER'),
                                 child: const Text('Counter',
                                     style: TextStyle(fontSize: 11.5)),
                               ),
-                              const SizedBox(width: 6),
                               TextButton(
-                                onPressed: () =>
-                                    _respondContract(c, 'DECLINE'),
+                                onPressed: _contractBusyId == c.id
+                                    ? null
+                                    : () => _respondContract(c, 'DECLINE'),
                                 child: const Text('Decline',
                                     style: TextStyle(
                                         fontSize: 11.5,

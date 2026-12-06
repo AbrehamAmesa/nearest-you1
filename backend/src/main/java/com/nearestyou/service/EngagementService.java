@@ -80,13 +80,12 @@ public class EngagementService {
         Set<Long> myBookingIds = new HashSet<>();
         for (Booking b : myBookings) myBookingIds.add(b.getId());
 
-        List<Message> scopedMessages = messageRepo.findAllByOrderByCreatedAtDesc().stream()
-                .filter(m -> m.getSenderUid().equals(uid)
-                        || uid.equals(m.getRecipientUid())
-                        || ownedIds.contains(m.getBusinessId())
-                        || (m.getOrderId() != null && myOrderIds.contains(m.getOrderId()))
-                        || (m.getBookingId() != null && myBookingIds.contains(m.getBookingId())))
-                .toList();
+        List<Message> scopedMessages = messageRepo.findScopedMessagesDesc(
+                List.of(uid),
+                nonEmptyLongs(ownedIds),
+                nonEmptyLongs(myOrderIds),
+                nonEmptyLongs(myBookingIds)
+        );
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("orders", myOrders);
@@ -207,35 +206,78 @@ public class EngagementService {
         Set<Long> myBookingIds = new HashSet<>();
         for (Booking b : myBookings) myBookingIds.add(b.getId());
 
+        List<Message> relevantMessages = principal.isAdmin()
+                ? messageRepo.findAllByOrderByCreatedAtAsc()
+                : messageRepo.findScopedMessagesAsc(
+                        List.of(uid),
+                        nonEmptyLongs(ownedBizIds),
+                        nonEmptyLongs(myOrderIds),
+                        nonEmptyLongs(myBookingIds)
+                );
+
+        Set<Long> neededBizIds = new HashSet<>(ownedBizIds);
+        Set<Long> neededListingIds = new HashSet<>();
+        Set<Long> neededOrderIds = new HashSet<>(myOrderIds);
+        Set<Long> neededBookingIds = new HashSet<>(myBookingIds);
+        Set<String> neededUserUids = new HashSet<>();
+
+        for (Message m : relevantMessages) {
+            if (m.getBusinessId() != null) neededBizIds.add(m.getBusinessId());
+            if (m.getListingId() != null) neededListingIds.add(m.getListingId());
+            if (m.getOrderId() != null) neededOrderIds.add(m.getOrderId());
+            if (m.getBookingId() != null) neededBookingIds.add(m.getBookingId());
+            if (m.getSenderUid() != null && !m.getSenderUid().isBlank()) neededUserUids.add(m.getSenderUid());
+            if (m.getRecipientUid() != null && !m.getRecipientUid().isBlank()) neededUserUids.add(m.getRecipientUid());
+        }
+
         Map<Long, Business> bizMap = new HashMap<>();
-        for (Business b : businessRepo.findAll()) bizMap.put(b.getId(), b);
+        for (Business b : owned) bizMap.put(b.getId(), b);
+        neededBizIds.removeAll(bizMap.keySet());
+        if (!neededBizIds.isEmpty()) {
+            for (Business b : businessRepo.findAllById(neededBizIds)) bizMap.put(b.getId(), b);
+        }
+        for (Business b : bizMap.values()) {
+            if (b.getOwnerUid() != null && !b.getOwnerUid().isBlank()) neededUserUids.add(b.getOwnerUid());
+        }
 
         Map<Long, ServiceListing> listingMap = new HashMap<>();
-        for (ServiceListing l : listingRepo.findAll()) listingMap.put(l.getId(), l);
+        if (!neededListingIds.isEmpty()) {
+            for (ServiceListing l : listingRepo.findAllById(neededListingIds)) listingMap.put(l.getId(), l);
+        }
 
         Map<Long, CustomerOrder> orderMap = new HashMap<>();
-        for (CustomerOrder o : orderRepo.findAll()) orderMap.put(o.getId(), o);
+        for (CustomerOrder o : myOrders) orderMap.put(o.getId(), o);
+        neededOrderIds.removeAll(orderMap.keySet());
+        if (!neededOrderIds.isEmpty()) {
+            for (CustomerOrder o : orderRepo.findAllById(neededOrderIds)) orderMap.put(o.getId(), o);
+        }
+        for (CustomerOrder o : orderMap.values()) {
+            if (o.getCustomerUid() != null && !o.getCustomerUid().isBlank()) neededUserUids.add(o.getCustomerUid());
+        }
 
         Map<Long, Booking> bookingMap = new HashMap<>();
-        for (Booking b : bookingRepo.findAll()) bookingMap.put(b.getId(), b);
+        for (Booking b : myBookings) bookingMap.put(b.getId(), b);
+        neededBookingIds.removeAll(bookingMap.keySet());
+        if (!neededBookingIds.isEmpty()) {
+            for (Booking b : bookingRepo.findAllById(neededBookingIds)) bookingMap.put(b.getId(), b);
+        }
+        for (Booking b : bookingMap.values()) {
+            if (b.getCustomerUid() != null && !b.getCustomerUid().isBlank()) neededUserUids.add(b.getCustomerUid());
+        }
 
         Map<String, UserAccount> userMap = new HashMap<>();
-        for (UserAccount u : userRepo.findAll()) {
-            if (u.getUid() != null) userMap.put(u.getUid(), u);
-            if (u.getFirebaseUid() != null) userMap.putIfAbsent(u.getFirebaseUid(), u);
+        if (!neededUserUids.isEmpty()) {
+            List<UserAccount> matchedUsers = new ArrayList<>();
+            matchedUsers.addAll(userRepo.findByUidIn(neededUserUids));
+            matchedUsers.addAll(userRepo.findByFirebaseUidIn(neededUserUids));
+            for (UserAccount u : matchedUsers) {
+                if (u.getUid() != null) userMap.put(u.getUid(), u);
+                if (u.getFirebaseUid() != null) userMap.putIfAbsent(u.getFirebaseUid(), u);
+            }
         }
 
         Map<String, List<Message>> grouped = new LinkedHashMap<>();
-        List<Message> allAsc = messageRepo.findAllByOrderByCreatedAtAsc();
-        for (Message m : allAsc) {
-            boolean participant = principal.isAdmin()
-                    || uid.equals(m.getSenderUid())
-                    || uid.equals(m.getRecipientUid())
-                    || ownedBizIds.contains(m.getBusinessId())
-                    || (m.getOrderId() != null && myOrderIds.contains(m.getOrderId()))
-                    || (m.getBookingId() != null && myBookingIds.contains(m.getBookingId()));
-            if (!participant) continue;
-
+        for (Message m : relevantMessages) {
             String key = resolveCanonicalThreadKey(m, bizMap.get(m.getBusinessId()));
             grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(m);
         }
@@ -1015,15 +1057,54 @@ public class EngagementService {
         Instant oneDayAgo = Instant.now().minus(Duration.ofDays(1));
         List<Map<String, Object>> items = new ArrayList<>();
 
-        Map<Long, Business> bizMap = new HashMap<>();
-        for (Business b : businessRepo.findAll()) bizMap.put(b.getId(), b);
-
-        Map<Long, ServiceListing> listingMap = new HashMap<>();
-        for (ServiceListing l : listingRepo.findAll()) listingMap.put(l.getId(), l);
-
         List<Business> owned = businessRepo.findByOwnerUidOrderByIdAsc(uid);
         List<Long> ownedBizIds = new ArrayList<>();
-        for (Business b : owned) ownedBizIds.add(b.getId());
+        Map<Long, Business> bizMap = new HashMap<>();
+        for (Business b : owned) {
+            ownedBizIds.add(b.getId());
+            bizMap.put(b.getId(), b);
+        }
+
+        List<CustomerOrder> ownedOrders = ownedBizIds.isEmpty()
+                ? List.of()
+                : orderRepo.findByBusinessIdInOrderByCreatedAtDesc(ownedBizIds);
+        List<Booking> ownedBookings = ownedBizIds.isEmpty()
+                ? List.of()
+                : bookingRepo.findByBusinessIdInOrderByCreatedAtDesc(ownedBizIds);
+        List<JobApplication> ownedApps = ownedBizIds.isEmpty()
+                ? List.of()
+                : appRepo.findByBusinessIdInOrderByCreatedAtDesc(ownedBizIds);
+        List<CustomerOrder> myOrders = orderRepo.findByCustomerUidOrderByCreatedAtDesc(uid);
+        List<Booking> myBookings = bookingRepo.findByCustomerUidOrderByCreatedAtDesc(uid);
+        List<JobApplication> myApps = appRepo.findByApplicantUidOrderByCreatedAtDesc(uid);
+
+        Set<Long> neededBizIds = new HashSet<>();
+        Set<Long> neededListingIds = new HashSet<>();
+        for (Booking b : ownedBookings) {
+            if (b.getListingId() != null) neededListingIds.add(b.getListingId());
+        }
+        for (JobApplication a : ownedApps) {
+            if (a.getListingId() != null) neededListingIds.add(a.getListingId());
+        }
+        for (CustomerOrder o : myOrders) {
+            if (o.getBusinessId() != null && !bizMap.containsKey(o.getBusinessId())) neededBizIds.add(o.getBusinessId());
+        }
+        for (Booking b : myBookings) {
+            if (b.getBusinessId() != null && !bizMap.containsKey(b.getBusinessId())) neededBizIds.add(b.getBusinessId());
+            if (b.getListingId() != null) neededListingIds.add(b.getListingId());
+        }
+        for (JobApplication a : myApps) {
+            if (a.getBusinessId() != null && !bizMap.containsKey(a.getBusinessId())) neededBizIds.add(a.getBusinessId());
+            if (a.getListingId() != null) neededListingIds.add(a.getListingId());
+        }
+
+        if (!neededBizIds.isEmpty()) {
+            for (Business b : businessRepo.findAllById(neededBizIds)) bizMap.put(b.getId(), b);
+        }
+        Map<Long, ServiceListing> listingMap = new HashMap<>();
+        if (!neededListingIds.isEmpty()) {
+            for (ServiceListing l : listingRepo.findAllById(neededListingIds)) listingMap.put(l.getId(), l);
+        }
 
         // 1. Incoming latest messages per conversation thread where counterparty spoke last
         for (Map<String, Object> th : getChatThreads(principal)) {
@@ -1050,7 +1131,7 @@ public class EngagementService {
 
         // 2. Order Receiver (business owner) actionable orders
         if (!ownedBizIds.isEmpty()) {
-            for (CustomerOrder o : orderRepo.findByBusinessIdInOrderByCreatedAtDesc(ownedBizIds)) {
+            for (CustomerOrder o : ownedOrders) {
                 if (myUids.contains(o.getCustomerUid())) continue;
                 String st = o.getOrderStatus() != null ? o.getOrderStatus().toUpperCase(Locale.ROOT) : "";
                 boolean isRequest = "REQUESTED".equals(st) || "PENDING".equals(st);
@@ -1071,7 +1152,7 @@ public class EngagementService {
             }
 
             // 3. Service Receiver (business owner) bookings
-            for (Booking b : bookingRepo.findByBusinessIdInOrderByCreatedAtDesc(ownedBizIds)) {
+            for (Booking b : ownedBookings) {
                 if (myUids.contains(b.getCustomerUid())) continue;
                 String st = b.getBookingStatus() != null ? b.getBookingStatus().toUpperCase(Locale.ROOT) : "";
                 boolean isPending = "PENDING".equals(st);
@@ -1094,7 +1175,7 @@ public class EngagementService {
             }
 
             // 4. Employer submitted job applications
-            for (JobApplication a : appRepo.findByBusinessIdInOrderByCreatedAtDesc(ownedBizIds)) {
+            for (JobApplication a : ownedApps) {
                 if (!"SUBMITTED".equalsIgnoreCase(a.getApplicationStatus())) continue;
                 if (a.getCreatedAt() != null && a.getCreatedAt().isBefore(sevenDaysAgo)) continue;
                 ServiceListing lst = listingMap.get(a.getListingId());
@@ -1113,7 +1194,7 @@ public class EngagementService {
         }
 
         // 5. Requester (customer) order updates
-        for (CustomerOrder o : orderRepo.findByCustomerUidOrderByCreatedAtDesc(uid)) {
+        for (CustomerOrder o : myOrders) {
             if (o.getCreatedAt() != null && o.getCreatedAt().isBefore(sevenDaysAgo)) continue;
             String st = o.getOrderStatus() != null ? o.getOrderStatus().toUpperCase(Locale.ROOT) : "";
             if (!Set.of("ACCEPTED", "PREPARING", "READY", "OUT_FOR_DELIVERY", "REJECTED", "COMPLETED").contains(st)) {
@@ -1139,7 +1220,7 @@ public class EngagementService {
         }
 
         // 6. Requester (customer) booking updates
-        for (Booking b : bookingRepo.findByCustomerUidOrderByCreatedAtDesc(uid)) {
+        for (Booking b : myBookings) {
             if (b.getCreatedAt() != null && b.getCreatedAt().isBefore(sevenDaysAgo)) continue;
             String st = b.getBookingStatus() != null ? b.getBookingStatus().toUpperCase(Locale.ROOT) : "";
             if (!Set.of("QUOTED", "CONFIRMED", "COMPLETED", "CANCELLED").contains(st)) continue;
@@ -1179,7 +1260,7 @@ public class EngagementService {
         }
 
         // 8. Applicant job status updates
-        for (JobApplication a : appRepo.findByApplicantUidOrderByCreatedAtDesc(uid)) {
+        for (JobApplication a : myApps) {
             if (a.getCreatedAt() != null && a.getCreatedAt().isBefore(sevenDaysAgo)) continue;
             if ("SUBMITTED".equalsIgnoreCase(a.getApplicationStatus())) continue;
             Business biz = bizMap.get(a.getBusinessId());
@@ -1262,5 +1343,9 @@ public class EngagementService {
         out.put("createdAt", timestamp.toString());
         out.put("createdAtMs", timestamp.toEpochMilli());
         return out;
+    }
+
+    private Collection<Long> nonEmptyLongs(Collection<Long> ids) {
+        return (ids == null || ids.isEmpty()) ? List.of(-1L) : ids;
     }
 }

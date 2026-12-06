@@ -80,6 +80,14 @@ public class AdminGovernanceService {
     @Transactional(readOnly = true)
     public Map<String, Object> getAdminPortalData() {
         List<ProviderRegistration> regs = providerRepo.findAllByOrderByUpdatedAtDesc();
+        List<Long> regIds = regs.stream().map(ProviderRegistration::getId).toList();
+        Map<Long, List<ProviderDocument>> docsByRegId = new HashMap<>();
+        if (!regIds.isEmpty()) {
+            for (ProviderDocument doc : providerDocRepo.findByRegistrationIdInOrderByRegistrationIdAscIdAsc(regIds)) {
+                docsByRegId.computeIfAbsent(doc.getRegistrationId(), k -> new ArrayList<>()).add(doc);
+            }
+        }
+
         List<Map<String, Object>> enrichedProviders = regs.stream().map(reg -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", reg.getId());
@@ -105,7 +113,7 @@ public class AdminGovernanceService {
             m.put("reviewedByUid", reg.getReviewedByUid());
             m.put("createdAt", reg.getCreatedAt());
             m.put("updatedAt", reg.getUpdatedAt());
-            m.put("documents", providerDocRepo.findByRegistrationIdOrderByIdAsc(reg.getId()));
+            m.put("documents", docsByRegId.getOrDefault(reg.getId(), List.of()));
             return m;
         }).toList();
 

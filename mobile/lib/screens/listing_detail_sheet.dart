@@ -8,6 +8,7 @@ import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/listing_policy.dart';
 import '../widgets/live_chat_sheet.dart';
+import '../widgets/loading_helpers.dart';
 import '../widgets/payment_gateway_sheet.dart';
 import '../widgets/smart_image.dart';
 import 'auth_sheet.dart';
@@ -77,8 +78,10 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
   final _reviewTxCtrl = TextEditingController();
   final _reviewCommentCtrl = TextEditingController();
 
-  bool _busy = false;
+  String? _busyAction;
   String? _statusMsg;
+
+  bool get _busy => _busyAction != null;
 
   @override
   void initState() {
@@ -141,7 +144,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
       if (ok != true || !mounted) return;
     }
     setState(() {
-      _busy = true;
+      _busyAction = 'booking';
       _statusMsg = null;
     });
     try {
@@ -179,7 +182,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
     } catch (e) {
       setState(() => _statusMsg = e.toString());
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
@@ -197,7 +200,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
       return;
     }
     setState(() {
-      _busy = true;
+      _busyAction = 'job';
       _statusMsg = null;
     });
     try {
@@ -214,7 +217,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
     } catch (e) {
       setState(() => _statusMsg = e.toString());
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
@@ -231,7 +234,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
       return;
     }
     setState(() {
-      _busy = true;
+      _busyAction = 'review';
       _statusMsg = null;
     });
     try {
@@ -248,7 +251,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
     } catch (e) {
       setState(() => _statusMsg = e.toString());
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
@@ -560,7 +563,11 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _busy ? null : _submitJobApplication,
-                  child: Text(_busy ? 'Submitting...' : 'Submit Application'),
+                  child: LoadingLabelRow(
+                    loading: _busyAction == 'job',
+                    label: 'Submit Application',
+                    loadingLabel: 'Submitting...',
+                  ),
                 ),
               ),
             ] else if (!l.isJobSeekerAd) ...[
@@ -648,9 +655,12 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _busy ? null : _submitBooking,
-                  child: Text(_busy
-                      ? 'Booking...'
-                      : 'Confirm Booking (${AppConfig.formatEtb(_estimatedServiceTotal())})'),
+                  child: LoadingLabelRow(
+                    loading: _busyAction == 'booking',
+                    label:
+                        'Confirm Booking (${AppConfig.formatEtb(_estimatedServiceTotal())})',
+                    loadingLabel: 'Booking...',
+                  ),
                 ),
               ),
             ],
@@ -714,7 +724,12 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: _busy ? null : _submitReview,
-              child: const Text('Submit Review'),
+              child: LoadingLabelRow(
+                loading: _busyAction == 'review',
+                label: 'Submit Review',
+                loadingLabel: 'Submitting Review...',
+                indicatorColor: AppTheme.primary,
+              ),
             ),
           ],
         ),

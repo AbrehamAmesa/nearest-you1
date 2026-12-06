@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../core/config/app_config.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/loading_helpers.dart';
 import '../widgets/smart_image.dart';
 import 'auth_sheet.dart';
 
@@ -285,14 +286,15 @@ class _JobSeekerAdvertiseSheetState extends State<JobSeekerAdvertiseSheet> {
                   labelText: 'YouTube Intro Video URL (optional)'),
             ),
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
                   onPressed: _addPhoto,
                   icon: const Icon(Icons.add_photo_alternate_outlined),
                   label: Text('Add Photo (${_imageUrls.length}/5)'),
                 ),
-                const SizedBox(width: 10),
                 OutlinedButton.icon(
                   onPressed: _pickCv,
                   icon: const Icon(Icons.attach_file_rounded),
@@ -322,8 +324,11 @@ class _JobSeekerAdvertiseSheetState extends State<JobSeekerAdvertiseSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _submitting ? null : _submit,
-                child: Text(
-                    _submitting ? 'Publishing...' : 'Publish Job Seeker Ad'),
+                child: LoadingLabelRow(
+                  loading: _submitting,
+                  label: 'Publish Job Seeker Ad',
+                  loadingLabel: 'Publishing...',
+                ),
               ),
             ),
           ],

@@ -6,6 +6,7 @@ import {
   Clock,
   Copy,
   FileCheck2,
+  Loader2,
   MapPin,
   QrCode,
   RefreshCw,
@@ -348,15 +349,25 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
   const handleFaydaFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await compressImageFileToDataUrl(file);
-    setFaydaFrontImage(url);
+    setErrorMsg(null);
+    try {
+      const url = await compressImageFileToDataUrl(file);
+      setFaydaFrontImage(url);
+    } catch {
+      setErrorMsg('Could not read the selected Fayda ID image.');
+    }
   };
 
   const handleProfilePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await compressImageFileToDataUrl(file);
-    setProfilePhotoImage(url);
+    setErrorMsg(null);
+    try {
+      const url = await compressImageFileToDataUrl(file);
+      setProfilePhotoImage(url);
+    } catch {
+      setErrorMsg('Could not read the selected portrait photo.');
+    }
   };
 
   const handleDocUpload = async (
@@ -365,17 +376,22 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = await compressImageFileToDataUrl(file);
-    setUploadedDocs((prev) => ({
-      ...prev,
-      [req.id]: {
-        requirementId: req.id,
-        documentName: req.documentName,
-        documentNumber: prev[req.id]?.documentNumber || '',
-        fileName: file.name,
-        fileDataUrl: url,
-      },
-    }));
+    setErrorMsg(null);
+    try {
+      const url = await compressImageFileToDataUrl(file);
+      setUploadedDocs((prev) => ({
+        ...prev,
+        [req.id]: {
+          requirementId: req.id,
+          documentName: req.documentName,
+          documentNumber: prev[req.id]?.documentNumber || '',
+          fileName: file.name,
+          fileDataUrl: url,
+        },
+      }));
+    } catch {
+      setErrorMsg(`Could not read document file for "${req.documentName}".`);
+    }
   };
 
   const handleDocNumberChange = (req: CategoryDocumentRequirement, docNumber: string) => {
@@ -577,15 +593,15 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                   <img
                     src={qrImageUrl}
                     alt="10-minute Peer Authentication QR Code"
-                    className="h-48 w-48 rounded-lg border border-[#172B3A]/15 p-2 bg-white"
+                    className="h-40 w-40 sm:h-48 sm:w-48 rounded-lg border border-[#172B3A]/15 p-2 bg-white"
                   />
                 ) : (
-                  <div className="flex h-48 w-48 items-center justify-center rounded-lg border border-dashed border-[#172B3A]/20 text-[#172B3A]/50">
+                  <div className="flex h-40 w-40 sm:h-48 sm:w-48 items-center justify-center rounded-lg border border-dashed border-[#172B3A]/20 text-[#172B3A]/50">
                     Generating QR...
                   </div>
                 )}
               </div>
-              <div className="space-y-3 sm:col-span-8">
+              <div className="min-w-0 space-y-3 sm:col-span-8">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#172B3A]">
                     <QrCode className="h-4 w-4 text-[#176B52]" />
@@ -609,7 +625,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                   review data stays locked.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 py-2 font-mono text-xs">
-                  <span className="truncate font-bold text-[#172B3A]">
+                  <span className="min-w-0 break-all font-bold text-[#172B3A]">
                     {existingRegistration.qrVoucherToken}
                   </span>
                   <button
@@ -620,7 +636,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                         onNotify('QR voucher token copied.');
                       }
                     }}
-                    className="ml-auto inline-flex min-h-[36px] items-center gap-1 rounded border border-[#172B3A]/15 bg-white px-2.5 py-1 font-sans text-[11px] font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
+                    className="ml-auto inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded border border-[#172B3A]/15 bg-white px-2.5 py-1 font-sans text-[11px] font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                   >
                     <Copy className="h-3 w-3" />
                     Copy Token
@@ -632,7 +648,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                   onClick={handleRegenerateQr}
                   className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#172B3A]/90 disabled:opacity-50"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className={`h-3.5 w-3.5 ${regeneratingQr ? 'animate-spin' : ''}`} />
                   {regeneratingQr ? 'Generating...' : 'Regenerate 10-Min QR Code'}
                 </button>
               </div>
@@ -642,7 +658,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       )}
 
       {/* Step 1: Service Category & Admin-Mapped Required Documents */}
-      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-4">
+      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
         <div className="border-b border-[#172B3A]/10 pb-3">
           <h2 className="font-display text-base font-semibold text-[#172B3A]">
             1. Select Service Type & Inspect Admin-Mapped Requirements
@@ -723,7 +739,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       </div>
 
       {/* Step 2: Fayda ID & Personal Portrait */}
-      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-4">
+      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
         <div className="border-b border-[#172B3A]/10 pb-3">
           <h2 className="font-display text-base font-semibold text-[#172B3A]">
             2. Fayda National ID & Provider Portrait Photo
@@ -792,7 +808,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       </div>
 
       {/* Step 3: Interactive Alive / Liveness Test */}
-      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-4">
+      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#172B3A]/10 pb-3">
           <div>
             <h2 className="font-display text-base font-semibold text-[#172B3A]">
@@ -822,22 +838,22 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                   muted
                   className="h-60 w-full object-cover"
                 />
-                <div className="flex items-center justify-between gap-2 bg-[#172B3A] p-3 text-xs text-white">
-                  <span>
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#172B3A] p-3 text-xs text-white">
+                  <span className="min-w-0">
                     Prompt {challengeIdx + 1}/{LIVENESS_STEPS.length}:{' '}
                     <strong>{LIVENESS_STEPS[challengeIdx]}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={advanceLivenessChallenge}
-                    className="rounded-md bg-[#F4A62A] px-3 py-1.5 font-bold text-[#172B3A]"
+                    className="min-h-[38px] shrink-0 rounded-md bg-[#F4A62A] px-3 py-1.5 font-bold text-[#172B3A]"
                   >
                     {challengeIdx < LIVENESS_STEPS.length - 1 ? 'Confirm Step' : 'Capture & Pass'}
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-dashed border-[#172B3A]/20 bg-[#F4F6F5] p-6 text-center">
+              <div className="flex min-h-[15rem] flex-col items-center justify-center rounded-xl border border-dashed border-[#172B3A]/20 bg-[#F4F6F5] p-4 sm:p-6 text-center">
                 <Camera className="h-8 w-8 text-[#176B52]" />
                 <p className="mt-2 text-xs font-medium text-[#172B3A]">
                   {livenessPassed
@@ -848,7 +864,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                   <button
                     type="button"
                     onClick={startLiveCamera}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641]"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641]"
                   >
                     <Camera className="h-3.5 w-3.5" />
                     {livenessPassed ? 'Retake Live Camera Test' : 'Start Live Camera Test'}
@@ -856,7 +872,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                   <button
                     type="button"
                     onClick={handleFallbackPortraitLiveness}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#172B3A]/20 bg-white px-3 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#172B3A]/20 bg-white px-3 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     No Webcam? Verify Portrait Frame
@@ -899,7 +915,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       </div>
 
       {/* Step 4: Upload Required Category Documents */}
-      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-4">
+      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-[#172B3A]/10 pb-3">
           <div>
             <h2 className="font-display text-base font-semibold text-[#172B3A]">
@@ -963,7 +979,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       </div>
 
       {/* Step 5: Real-Time Map Location Registration */}
-      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-6 space-y-4">
+      <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
         <div className="border-b border-[#172B3A]/10 pb-3">
           <h2 className="flex items-center gap-2 font-display text-base font-semibold text-[#172B3A]">
             <MapPin className="h-4 w-4 text-[#176B52]" />
@@ -1033,8 +1049,9 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       <button
         type="submit"
         disabled={submitting}
-        className="w-full min-h-[46px] rounded-xl bg-[#176B52] px-6 py-3 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
+        className="inline-flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#176B52] px-6 py-3 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
       >
+        {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
         {submitting
           ? 'Submitting Provider Verification...'
           : existingRegistration
