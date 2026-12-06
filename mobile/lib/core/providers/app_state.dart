@@ -53,6 +53,7 @@ class AppState extends ChangeNotifier {
     ridePerKmRate: 26,
     deliveryMatchRadiusKm: 15,
   );
+  GroupDeliveryPolicy groupDeliveryPolicy = const GroupDeliveryPolicy();
 
   // Cart & Compare
   final List<CartItem> cart = [];
@@ -64,10 +65,12 @@ class AppState extends ChangeNotifier {
   List<OrderRecord> myOrders = [];
   List<BookingRecord> myBookings = [];
   List<DeliveryRecord> myDeliveries = [];
+  List<DeliveryGroupRecord> myDeliveryGroups = [];
   List<JobApplicationRecord> myApplications = [];
   List<int> favoriteIds = [];
   List<PendingNotificationItem> pendingNotifications = [];
   List<ChatThreadSummary> chatThreads = [];
+  int groupUpdateVersion = 0;
 
   // External deep navigation requests (from notifications)
   String? pendingOpenThreadKey;
@@ -194,6 +197,13 @@ class AppState extends ChangeNotifier {
       if (data['policy'] is Map) {
         policy = PlatformPolicy.fromJson(
             Map<String, dynamic>.from(data['policy'] as Map));
+      }
+      if (data['settings'] is Map &&
+          (data['settings'] as Map)['group_delivery_policy'] is Map) {
+        groupDeliveryPolicy = GroupDeliveryPolicy.fromJson(
+          Map<String, dynamic>.from(
+              (data['settings'] as Map)['group_delivery_policy'] as Map),
+        );
       }
       if (data['detectedLocation'] is Map) {
         detectedLocation = DetectedLocation.fromJson(
@@ -396,6 +406,7 @@ class AppState extends ChangeNotifier {
     await Future.wait([
       refreshNotifications(),
       refreshChatThreads(),
+      refreshDeliveryGroups(),
     ]);
     notifyListeners();
   }
@@ -422,6 +433,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> refreshDeliveryGroups() async {
+    if (currentUser == null) {
+      myDeliveryGroups = [];
+      return;
+    }
+    try {
+      myDeliveryGroups = await api.getMyDeliveryGroups();
+    } catch (_) {}
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     currentUser = null;
     authToken = null;
@@ -429,6 +451,7 @@ class AppState extends ChangeNotifier {
     myOrders = [];
     myBookings = [];
     myDeliveries = [];
+    myDeliveryGroups = [];
     myApplications = [];
     favoriteIds = [];
     pendingNotifications = [];
@@ -447,6 +470,11 @@ class AppState extends ChangeNotifier {
       case 'chat:message':
         unawaited(refreshChatThreads());
         unawaited(refreshNotifications());
+        break;
+      case 'delivery_group:updated':
+        groupUpdateVersion++;
+        unawaited(refreshWorkspace());
+        notifyListeners();
         break;
       case 'order:updated':
       case 'booking:updated':

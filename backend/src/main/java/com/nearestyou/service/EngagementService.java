@@ -32,6 +32,8 @@ public class EngagementService {
     private final ProviderRegistrationRepository providerRepo;
     private final ServiceContractRepository contractRepo;
     private final PaymentTransactionRepository paymentRepo;
+    private final DeliveryGroupRepository deliveryGroupRepo;
+    private final DeliveryGroupStopRepository deliveryGroupStopRepo;
     private final LiveChatBroker liveChatBroker;
 
     public EngagementService(
@@ -48,6 +50,8 @@ public class EngagementService {
             ProviderRegistrationRepository providerRepo,
             ServiceContractRepository contractRepo,
             PaymentTransactionRepository paymentRepo,
+            DeliveryGroupRepository deliveryGroupRepo,
+            DeliveryGroupStopRepository deliveryGroupStopRepo,
             LiveChatBroker liveChatBroker
     ) {
         this.favoriteRepo = favoriteRepo;
@@ -63,6 +67,8 @@ public class EngagementService {
         this.providerRepo = providerRepo;
         this.contractRepo = contractRepo;
         this.paymentRepo = paymentRepo;
+        this.deliveryGroupRepo = deliveryGroupRepo;
+        this.deliveryGroupStopRepo = deliveryGroupStopRepo;
         this.liveChatBroker = liveChatBroker;
     }
 
@@ -96,6 +102,12 @@ public class EngagementService {
         out.put("messages", scopedMessages);
         out.put("contracts", contractRepo.findByClientUidOrServiceGiverUidOrderByUpdatedAtDesc(uid, uid));
         out.put("ownedBusinesses", owned);
+        List<DeliveryGroupStop> myGroupStops = deliveryGroupStopRepo.findByCustomerUidOrderByCreatedAtDesc(uid);
+        Set<Long> myGroupIds = new LinkedHashSet<>();
+        for (DeliveryGroupStop s : myGroupStops) myGroupIds.add(s.getDeliveryGroupId());
+        List<DeliveryGroup> myDeliveryGroups = myGroupIds.isEmpty() ? List.of() : deliveryGroupRepo.findAllById(myGroupIds);
+        out.put("deliveryGroupStops", myGroupStops);
+        out.put("deliveryGroups", myDeliveryGroups);
         return out;
     }
 

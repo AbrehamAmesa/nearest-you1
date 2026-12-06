@@ -148,7 +148,12 @@ public final class NearestYouDtos {
         @NotBlank String deliveryAddress,
         BigDecimal deliveryFee,
         BigDecimal distanceKm,
-        @NotEmpty List<OrderItemInput> items
+        @NotEmpty List<OrderItemInput> items,
+        String deliveryMode,
+        BigDecimal deliveryLat,
+        BigDecimal deliveryLng,
+        String roadName,
+        String subCity
     ) {}
 
     public record CreateOrdersRequest(@NotEmpty List<OrderGroupInput> groups, @NotBlank String paymentMethod) {}
@@ -189,7 +194,10 @@ public final class NearestYouDtos {
         @NotBlank String vehicleType,
         @NotBlank String urgency,
         @NotNull BigDecimal distanceKm,
-        @NotBlank String paymentMethod
+        @NotBlank String paymentMethod,
+        String deliveryMode,
+        String roadName,
+        String subCity
     ) {}
 
     public record TransitionDeliveryRequest(
@@ -408,5 +416,46 @@ public final class NearestYouDtos {
         Boolean providerTransferConfirmed,
         Boolean commissionTransferConfirmed,
         String notes
+    ) {}
+
+    public record GroupDeliveryQuoteRequest(
+        String sourceType,
+        Long businessId,
+        String deliveryAddress,
+        BigDecimal pickupLat,
+        BigDecimal pickupLng,
+        BigDecimal dropoffLat,
+        BigDecimal dropoffLng,
+        BigDecimal distanceKm,
+        BigDecimal standardFeeOverride,
+        String vehicleType,
+        String urgency,
+        String roadName,
+        String subCity
+    ) {}
+
+    public record GroupDeliveryPolicyRequest(
+        Boolean enabled,
+        Double maxGroupingDistanceKm,
+        Double maxDetourRatio,
+        Integer maxOrdersPerGroup,
+        Integer maxWaitMinutes,
+        String feeSharingRule,
+        Double routeDiscountFactor,
+        Integer minSavingsPercent,
+        List<String> eligibleRoads,
+        List<String> eligibleZones
+    ) {}
+
+    public record ClaimGroupRequest(
+        BigDecimal driverLat,
+        BigDecimal driverLng
+    ) {}
+
+    public record TransitionGroupStopRequest(
+        @NotBlank String status,
+        String otp,
+        BigDecimal driverLat,
+        BigDecimal driverLng
     ) {}
 }

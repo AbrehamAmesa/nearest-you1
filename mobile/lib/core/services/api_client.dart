@@ -547,6 +547,90 @@ class ApiClient {
     return DeliveryRecord.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
+  // ---------------- Smart Group Delivery ----------------
+
+  Future<GroupDeliveryPolicy> getGroupDeliveryPolicy() async {
+    final res = await _request('GET', '/api/v1/delivery-groups/policy');
+    final map = Map<String, dynamic>.from(res as Map);
+    final inner = map['policy'] is Map
+        ? Map<String, dynamic>.from(map['policy'] as Map)
+        : map;
+    return GroupDeliveryPolicy.fromJson(inner);
+  }
+
+  Future<GroupDeliveryQuote> quoteGroupDelivery(
+      Map<String, dynamic> payload) async {
+    final res = await _request('POST', '/api/v1/delivery-groups/quote',
+        body: payload);
+    return GroupDeliveryQuote.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  Future<List<DeliveryGroupRecord>> getMyDeliveryGroups() async {
+    final res = await _request('GET', '/api/v1/delivery-groups/mine');
+    final list = res is Map && res['groups'] is List
+        ? res['groups'] as List
+        : (res is List ? res : const []);
+    return list
+        .map((e) =>
+            DeliveryGroupRecord.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  Future<List<DeliveryGroupRecord>> getPartnerDeliveryGroups({
+    double? lat,
+    double? lng,
+  }) async {
+    final res = await _request('GET', '/api/v1/delivery-groups/partner-queue',
+        query: {
+          if (lat != null) 'lat': lat,
+          if (lng != null) 'lng': lng,
+        });
+    final list = res is Map && res['groups'] is List
+        ? res['groups'] as List
+        : (res is List ? res : const []);
+    return list
+        .map((e) =>
+            DeliveryGroupRecord.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  Future<DeliveryGroupRecord> claimDeliveryGroup(
+    int groupId, {
+    double? driverLat,
+    double? driverLng,
+  }) async {
+    final res = await _request(
+      'POST',
+      '/api/v1/delivery-groups/$groupId/claim',
+      body: {
+        if (driverLat != null) 'driverLat': driverLat,
+        if (driverLng != null) 'driverLng': driverLng,
+      },
+    );
+    return DeliveryGroupRecord.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  Future<DeliveryGroupRecord> transitionDeliveryGroupStop(
+    int groupId,
+    int stopId, {
+    required String status,
+    String? otp,
+    double? driverLat,
+    double? driverLng,
+  }) async {
+    final res = await _request(
+      'POST',
+      '/api/v1/delivery-groups/$groupId/stops/$stopId/transition',
+      body: {
+        'status': status,
+        if (otp != null && otp.isNotEmpty) 'otp': otp,
+        if (driverLat != null) 'driverLat': driverLat,
+        if (driverLng != null) 'driverLng': driverLng,
+      },
+    );
+    return DeliveryGroupRecord.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
   // ---------------- Engagement: Favorites, Notifications, Chat, Voice, Contracts, Jobs, Reviews ----------------
 
   Future<bool?> toggleFavorite(int listingId) async {

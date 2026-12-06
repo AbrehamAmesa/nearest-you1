@@ -1,9 +1,10 @@
 import L from 'leaflet';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MapPin, Navigation, Radio } from 'lucide-react';
+import { MapPin, Navigation, Radio, Route } from 'lucide-react';
 import type {
   Business,
   Category,
+  DeliveryGroupRecord,
   Listing,
   LiveProviderPublicMarker,
 } from '../types/nearestyou.ts';
@@ -599,6 +600,160 @@ export const LiveDriverTrackerMap: React.FC<LiveDriverTrackerMapProps> = ({
                 driverUpdatedAt ? ` · ${new Date(driverUpdatedAt).toLocaleTimeString()}` : ''
               }`
             : 'Waiting for driver GPS signal...'}
+        </span>
+      </div>
+      <div ref={containerRef} className={`w-full ${heightClass}`} />
+    </div>
+  );
+};
+
+interface GroupedRouteMapProps {
+  group: DeliveryGroupRecord;
+  heightClass?: string;
+}
+
+export const GroupedRouteMap: React.FC<GroupedRouteMapProps> = ({
+  group,
+  heightClass = 'h-[240px] sm:h-[290px]',
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    const initLat = Number(group.hubLat ?? group.centroidLat ?? 9.0108);
+    const initLng = Number(group.hubLng ?? group.centroidLng ?? 38.7613);
+    const map = L.map(containerRef.current, {
+      center: [initLat, initLng],
+      zoom: 13,
+      zoomControl: true,
+    });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map);
+    const layer = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    layerRef.current = layer;
+
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(containerRef.current);
+
+    return () => {
+      ro.disconnect();
+      map.remove();
+      mapRef.current = null;
+      layerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = layerRef.current;
+    if (!map || !layer) return;
+
+    layer.clearLayers();
+    const bounds: L.LatLngExpression[] = [];
+
+    if (group.hubLat != null && group.hubLng != null) {
+      const hLat = Number(group.hubLat);
+      const hLng = Number(group.hubLng);
+      if (Number.isFinite(hLat) && Number.isFinite(hLng)) {
+        bounds.push([hLat, hLng]);
+        L.marker([hLat, hLng], { icon: createDivPin('#172B3A', '#F4A62A', 'H', 28) })
+          .bindPopup(`Route Hub · ${group.roadName}`)
+          .addTo(layer);
+      }
+    }
+
+    const polyPoints: L.LatLngExpression[] = Array.isArray(group.routePolyline)
+      ? group.routePolyline
+          .filter((p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+          .map((p) => [Number(p[0]), Number(p[1])] as [number, number])
+      : [];
+
+    const orderedStops = [...(group.stops || [])].sort(
+      (a, b) => (a.stopSequence || 0) - (b.stopSequence || 0)
+    );
+    const fallbackStops: L.LatLngExpression[] = [];
+    if (group.hubLat != null && group.hubLng != null) {
+      const hLat = Number(group.hubLat);
+      const hLng = Number(group.hubLng);
+      if (Number.isFinite(hLat) && Number.isFinite(hLng)) {
+        fallbackStops.push([hLat, hLng]);
+      }
+    }
+
+    for (const stop of orderedStops) {
+      const dLat = stop.dropoffLat != null ? Number(stop.dropoffLat) : null;
+      const dLng = stop.dropoffLng != null ? Number(stop.dropoffLng) : null;
+      if (dLat != null && dLng != null && Number.isFinite(dLat) && Number.isFinite(dLng)) {
+        const pt: L.LatLngExpression = [dLat, dLng];
+        bounds.push(pt);
+        fallbackStops.push(pt);
+        const done = stop.stopStatus === 'DELIVERED';
+        const picked = stop.stopStatus === 'PICKED_UP';
+        const pinColor = done ? '#176B52' : picked ? '#F4A62A' : '#172B3A';
+        const textColor = picked ? '#172B3A' : '#FFFFFF';
+        const pin = L.divIcon({
+          className: 'ny-group-stop-pin',
+          html: `<div style="width:28px;height:28px;border-radius:9999px;background:${pinColor};border:2px solid #FFFFFF;box-shadow:0 2px 8px rgba(23,43,58,0.3);display:flex;align-items:center;justify-content:center;color:${textColor};font-weight:700;font-size:11px;">#${stop.stopSequence}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+        });
+        L.marker(pt, { icon: pin })
+          .bindPopup(
+            `Stop #${stop.stopSequence}: ${stop.orderNumberOrCode} (${stop.stopStatus})<br/>${stop.dropoffLabel}`
+          )
+          .addTo(layer);
+      }
+    }
+
+    if (polyPoints.length >= 2) {
+      L.polyline(polyPoints, { color: '#176B52', weight: 4, opacity: 0.85 }).addTo(layer);
+      polyPoints.forEach((pt) => bounds.push(pt));
+    } else if (fallbackStops.length >= 2) {
+      L.polyline(fallbackStops, {
+        color: '#176B52',
+        weight: 3.5,
+        dashArray: '6 5',
+        opacity: 0.8,
+      }).addTo(layer);
+    }
+
+    if (group.driverLat != null && group.driverLng != null) {
+      const drLat = Number(group.driverLat);
+      const drLng = Number(group.driverLng);
+      if (Number.isFinite(drLat) && Number.isFinite(drLng)) {
+        bounds.push([drLat, drLng]);
+        L.marker([drLat, drLng], {
+          icon: createDivPin('#F4A62A', '#172B3A', 'DRV', 30),
+          zIndexOffset: 500,
+        })
+          .bindPopup(`${group.driverName || 'Assigned Partner'} · Live Position`)
+          .addTo(layer);
+      }
+    }
+
+    if (bounds.length >= 2) {
+      map.fitBounds(L.latLngBounds(bounds), { padding: [30, 30], maxZoom: 15 });
+    } else if (bounds.length === 1) {
+      map.setView(bounds[0], 14);
+    }
+  }, [group]);
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#172B3A]/12 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#172B3A]/10 bg-[#F4F6F5] px-3 py-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
+          <Route className="h-3.5 w-3.5" />
+          Optimized Road Corridor · {group.roadName}
+        </span>
+        <span className="font-mono text-[11px] tabular-nums text-[#172B3A]/75">
+          {group.stops?.length || group.memberCount} stops ·{' '}
+          {group.totalRouteDistanceKm ? `${group.totalRouteDistanceKm} km` : 'OSRM route'} · ~
+          {group.estimatedRouteMinutes || 25} min
         </span>
       </div>
       <div ref={containerRef} className={`w-full ${heightClass}`} />

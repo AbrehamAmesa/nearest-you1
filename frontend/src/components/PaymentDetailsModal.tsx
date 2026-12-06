@@ -35,6 +35,11 @@ export interface PaymentReferenceLookup {
   taxAmount?: number | string | null;
   escrowStatus?: string | null;
   createdAt?: string | null;
+  deliveryMode?: string | null;
+  originalDeliveryFee?: number | string | null;
+  sharedDeliveryFee?: number | string | null;
+  deliverySavings?: number | string | null;
+  roadName?: string | null;
 }
 
 interface PaymentDetailsModalProps {
@@ -334,6 +339,23 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                   </p>
                 </div>
               </div>
+
+              {lookup?.deliveryMode === 'GROUP' && Number(lookup.deliverySavings || 0) > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#176B52]/25 bg-emerald-50/40 px-4 py-3 text-xs">
+                  <div>
+                    <p className="font-semibold text-[#176B52]">
+                      Smart Group Delivery Applied{lookup.roadName ? ` · ${lookup.roadName}` : ''}
+                    </p>
+                    <p className="text-[11px] text-[#172B3A]/70">
+                      Standard fee {formatEtb(lookup.originalDeliveryFee || 0)} reduced to shared fee{' '}
+                      {formatEtb(lookup.sharedDeliveryFee || 0)}
+                    </p>
+                  </div>
+                  <span className="font-mono font-bold tabular-nums text-[#176B52]">
+                    Saved {formatEtb(lookup.deliverySavings || 0)}
+                  </span>
+                </div>
+              )}
 
               {/* Financial Breakdown */}
               {(() => {

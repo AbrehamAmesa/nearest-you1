@@ -153,6 +153,33 @@ public class DeliveryRequest {
     @Column(nullable = false)
     private String status = "REQUESTED";
 
+    @Column(name = "delivery_mode", nullable = false)
+    private String deliveryMode = "STANDARD";
+
+    @Column(name = "delivery_group_id")
+    private Long deliveryGroupId;
+
+    @Column(name = "original_delivery_fee", precision = 12, scale = 2)
+    private BigDecimal originalDeliveryFee;
+
+    @Column(name = "shared_delivery_fee", precision = 12, scale = 2)
+    private BigDecimal sharedDeliveryFee;
+
+    @Column(name = "delivery_savings", precision = 12, scale = 2)
+    private BigDecimal deliverySavings = BigDecimal.ZERO;
+
+    @Column(name = "road_name")
+    private String roadName;
+
+    @Column(name = "normalized_road_key")
+    private String normalizedRoadKey;
+
+    @Column(name = "stop_sequence")
+    private Integer stopSequence;
+
+    @Column(name = "group_wait_expires_at")
+    private Instant groupWaitExpiresAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -290,6 +317,33 @@ public class DeliveryRequest {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getDeliveryMode() { return deliveryMode; }
+    public void setDeliveryMode(String deliveryMode) { this.deliveryMode = deliveryMode; }
+
+    public Long getDeliveryGroupId() { return deliveryGroupId; }
+    public void setDeliveryGroupId(Long deliveryGroupId) { this.deliveryGroupId = deliveryGroupId; }
+
+    public BigDecimal getOriginalDeliveryFee() { return originalDeliveryFee; }
+    public void setOriginalDeliveryFee(BigDecimal originalDeliveryFee) { this.originalDeliveryFee = originalDeliveryFee; }
+
+    public BigDecimal getSharedDeliveryFee() { return sharedDeliveryFee; }
+    public void setSharedDeliveryFee(BigDecimal sharedDeliveryFee) { this.sharedDeliveryFee = sharedDeliveryFee; }
+
+    public BigDecimal getDeliverySavings() { return deliverySavings; }
+    public void setDeliverySavings(BigDecimal deliverySavings) { this.deliverySavings = deliverySavings; }
+
+    public String getRoadName() { return roadName; }
+    public void setRoadName(String roadName) { this.roadName = roadName; }
+
+    public String getNormalizedRoadKey() { return normalizedRoadKey; }
+    public void setNormalizedRoadKey(String normalizedRoadKey) { this.normalizedRoadKey = normalizedRoadKey; }
+
+    public Integer getStopSequence() { return stopSequence; }
+    public void setStopSequence(Integer stopSequence) { this.stopSequence = stopSequence; }
+
+    public Instant getGroupWaitExpiresAt() { return groupWaitExpiresAt; }
+    public void setGroupWaitExpiresAt(Instant groupWaitExpiresAt) { this.groupWaitExpiresAt = groupWaitExpiresAt; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

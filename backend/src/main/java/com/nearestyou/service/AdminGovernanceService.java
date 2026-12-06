@@ -40,6 +40,7 @@ public class AdminGovernanceService {
     private final ProviderDocumentRepository providerDocRepo;
     private final PaymentTransactionRepository paymentRepo;
     private final UserSyncService userSyncService;
+    private final GroupDeliveryService groupDeliveryService;
 
     public AdminGovernanceService(
             UserAccountRepository userRepo,
@@ -57,7 +58,8 @@ public class AdminGovernanceService {
             ProviderRegistrationRepository providerRepo,
             ProviderDocumentRepository providerDocRepo,
             PaymentTransactionRepository paymentRepo,
-            UserSyncService userSyncService
+            UserSyncService userSyncService,
+            GroupDeliveryService groupDeliveryService
     ) {
         this.userRepo = userRepo;
         this.businessRepo = businessRepo;
@@ -75,6 +77,7 @@ public class AdminGovernanceService {
         this.providerDocRepo = providerDocRepo;
         this.paymentRepo = paymentRepo;
         this.userSyncService = userSyncService;
+        this.groupDeliveryService = groupDeliveryService;
     }
 
     @Transactional(readOnly = true)
@@ -134,6 +137,7 @@ public class AdminGovernanceService {
         data.put("documentTypes", documentTypeRepo.findAllByOrderByDocumentNameAscIdAsc());
         data.put("documentRequirements", requirementRepo.findAllByOrderByCategoryIdAscIdAsc());
         data.put("providerRegistrations", enrichedProviders);
+        data.put("deliveryGroups", groupDeliveryService.getAllGroupsForAdmin());
         return data;
     }
 

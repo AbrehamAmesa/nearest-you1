@@ -1,9 +1,10 @@
-import { catalogApi, commerceApi } from '../api/index.ts';
+import { catalogApi, commerceApi, groupDeliveryApi } from '../api/index.ts';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Car,
   CheckCircle2,
+  Clock,
   KeyRound,
   Loader2,
   Lock,
@@ -13,12 +14,17 @@ import {
   Package,
   Radio,
   Receipt,
+  Route,
   ShieldCheck,
   Truck,
+  Users,
 } from 'lucide-react';
 import type {
+  DeliveryGroupRecord,
   DeliveryPaymentSummary,
   DeliveryRecord,
+  GroupDeliveryPolicy,
+  GroupDeliveryQuote,
   KnownLocationRecord,
   PaymentInitTarget,
   PlatformPolicy,
@@ -31,10 +37,11 @@ import {
   type SelectedPlacePoint,
 } from './DeliveryRoutePickerMap.tsx';
 import { PaymentDetailsModal, type PaymentReferenceLookup } from './PaymentDetailsModal.tsx';
-import { LiveDriverTrackerMap } from './ServiceMap.tsx';
+import { GroupedRouteMap, LiveDriverTrackerMap } from './ServiceMap.tsx';
 
 interface DeliveryTransportViewProps {
   policy: PlatformPolicy;
+  groupDeliveryPolicy?: GroupDeliveryPolicy;
   knownLocations?: KnownLocationRecord[];
   language: AppLanguage;
   requestedMode?: 'CUSTOMER' | 'TRACK' | 'PARTNER';
@@ -54,6 +61,7 @@ const CONFLICT_CATEGORIES = [
 
 export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   policy,
+  groupDeliveryPolicy,
   knownLocations: propKnownLocations,
   language,
   requestedMode,
@@ -119,6 +127,9 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
     'MOTORCYCLE'
   );
   const [urgency, setUrgency] = useState<'STANDARD' | 'EXPRESS'>('STANDARD');
+  const [deliveryMode, setDeliveryMode] = useState<'STANDARD' | 'GROUP'>('STANDARD');
+  const [groupQuote, setGroupQuote] = useState<GroupDeliveryQuote | null>(null);
+  const [quotingGroup, setQuotingGroup] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'CHAPA' | 'PAYO' | 'TELEBIRR' | 'CBE_BIRR' | 'CASH'>('CHAPA');
   const [submitting, setSubmitting] = useState(false);
 
@@ -133,6 +144,11 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   const [gpsStatusText, setGpsStatusText] = useState<string>('Detecting GPS...');
   const [matchRadiusKm, setMatchRadiusKm] = useState<number>(policy.deliveryMatchRadiusKm || 5);
   const [queue, setQueue] = useState<DeliveryRecord[]>([]);
+  const [groupQueue, setGroupQueue] = useState<DeliveryGroupRecord[]>([]);
+  const [expandedGroupMapId, setExpandedGroupMapId] = useState<number | null>(null);
+  const [claimingGroupId, setClaimingGroupId] = useState<number | null>(null);
+  const [stopOtpInputs, setStopOtpInputs] = useState<Record<number, string>>({});
+  const [busyStopKey, setBusyStopKey] = useState<string | null>(null);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [locatingGps, setLocatingGps] = useState(false);
   const [claimingId, setClaimingId] = useState<number | null>(null);
@@ -221,9 +237,12 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
         params.set('lng', String(coords.lng));
       }
       const qs = params.toString();
-      const res = await authFetch(`/api/v1/deliveries${qs ? `?${qs}` : ''}`);
-      if (res.ok) {
-        const data = await res.json();
+      const [deliveriesResult, groupsResult] = await Promise.allSettled([
+        authFetch(`/api/v1/deliveries${qs ? `?${qs}` : ''}`),
+        groupDeliveryApi.getPartnerQueue(coords ? { lat: coords.lat, lng: coords.lng } : undefined),
+      ]);
+      if (deliveriesResult.status === 'fulfilled' && deliveriesResult.value.ok) {
+        const data = await deliveriesResult.value.json();
         setQueue(data.deliveries || []);
         if (data.matchRadiusKm) {
           setMatchRadiusKm(Number(data.matchRadiusKm));
@@ -231,6 +250,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
         if (!coords && data.driverLat && data.driverLng) {
           setDriverGps({ lat: Number(data.driverLat), lng: Number(data.driverLng) });
         }
+      }
+      if (groupsResult.status === 'fulfilled') {
+        const grpData = groupsResult.value.data;
+        setGroupQueue(Array.isArray(grpData?.groups) ? grpData.groups : []);
       }
     } catch (err) {
       console.error(err);
@@ -366,6 +389,72 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
     return { baseFee, perKm, vehicleMult, distanceFee, expressFee, taxableSubtotal, vatAmount, total };
   }, [requestType, vehicleType, urgency, distanceKm, policy]);
 
+  useEffect(() => {
+    if (
+      requestType !== 'DELIVERY' ||
+      groupDeliveryPolicy?.enabled === false ||
+      !pickup ||
+      !destination
+    ) {
+      setGroupQuote(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setQuotingGroup(true);
+      try {
+        const res = await groupDeliveryApi.quote({
+          sourceType: 'DISPATCH_BATCH',
+          pickupLat: pickup.lat,
+          pickupLng: pickup.lng,
+          dropoffLat: destination.lat,
+          dropoffLng: destination.lng,
+          deliveryAddress: destination.label,
+          distanceKm,
+          vehicleType,
+          urgency,
+          standardFeeOverride: estimate.total,
+        });
+        if (!cancelled && res.data) {
+          setGroupQuote(res.data as GroupDeliveryQuote);
+        }
+      } catch {
+        if (!cancelled) setGroupQuote(null);
+      } finally {
+        if (!cancelled) setQuotingGroup(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    requestType,
+    groupDeliveryPolicy?.enabled,
+    pickup?.lat,
+    pickup?.lng,
+    destination?.lat,
+    destination?.lng,
+    destination?.label,
+    distanceKm,
+    vehicleType,
+    urgency,
+    estimate.total,
+  ]);
+
+  const effectivePayableTotal =
+    requestType === 'DELIVERY' &&
+    deliveryMode === 'GROUP' &&
+    groupQuote?.eligible
+      ? Math.min(estimate.total, Number(groupQuote.sharedDeliveryFee))
+      : estimate.total;
+  const effectiveSavingsEtb =
+    requestType === 'DELIVERY' &&
+    deliveryMode === 'GROUP' &&
+    groupQuote?.eligible
+      ? Math.max(0, Math.round((estimate.total - effectivePayableTotal) * 100) / 100)
+      : 0;
+
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pickup || !destination) {
@@ -399,6 +488,12 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
           urgency,
           distanceKm,
           paymentMethod,
+          deliveryMode:
+            requestType === 'DELIVERY' && deliveryMode === 'GROUP' && groupQuote?.eligible
+              ? 'GROUP'
+              : 'STANDARD',
+          roadName: groupQuote?.roadName || undefined,
+          subCity: groupQuote?.subCity || undefined,
         }),
       });
       const data = await res.json();
@@ -422,6 +517,59 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
       onNotify(err instanceof Error ? err.message : 'Request failed.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleClaimGroup = async (groupId: number) => {
+    if (claimingGroupId === groupId) return;
+    setClaimingGroupId(groupId);
+    try {
+      await groupDeliveryApi.claim(
+        groupId,
+        driverGps ? { driverLat: driverGps.lat, driverLng: driverGps.lng } : undefined
+      );
+      onNotify('Grouped road route claimed! Follow stops #1, #2, ... in sequence.');
+      await loadQueue();
+    } catch (err: any) {
+      onNotify(err?.response?.data?.error || 'Could not claim grouped route.');
+      await loadQueue();
+    } finally {
+      setClaimingGroupId(null);
+    }
+  };
+
+  const handleTransitionGroupStop = async (
+    groupId: number,
+    stopId: number,
+    nextStatus: 'PICKED_UP' | 'DELIVERED',
+    requiresOtp?: boolean
+  ) => {
+    const key = `${groupId}:${stopId}:${nextStatus}`;
+    if (busyStopKey === key) return;
+    const otp = (stopOtpInputs[stopId] || '').trim();
+    if (requiresOtp && otp.length < 4) {
+      onNotify('Enter the 6-digit handover OTP for this stop first.');
+      return;
+    }
+    setBusyStopKey(key);
+    try {
+      await groupDeliveryApi.transitionStop(groupId, stopId, {
+        status: nextStatus,
+        otp: otp || undefined,
+        driverLat: driverGps?.lat,
+        driverLng: driverGps?.lng,
+      });
+      setStopOtpInputs((prev) => {
+        const next = { ...prev };
+        delete next[stopId];
+        return next;
+      });
+      onNotify(`Route stop updated to ${nextStatus.replace('_', ' ')}.`);
+      await loadQueue();
+    } catch (err: any) {
+      onNotify(err?.response?.data?.error || 'Could not update stop status.');
+    } finally {
+      setBusyStopKey(null);
     }
   };
 
@@ -800,6 +948,86 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 </div>
               </div>
 
+              {requestType === 'DELIVERY' && groupDeliveryPolicy?.enabled !== false && (
+                <div className="space-y-2.5 rounded-xl border border-[#172B3A]/12 bg-[#F4F6F5]/75 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B3A]">
+                      <Route className="h-3.5 w-3.5 text-[#176B52]" />
+                      Delivery Mode · Standard vs Same-Road Group
+                    </span>
+                    {quotingGroup && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-[#176B52]">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Checking route corridor...
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMode('STANDARD')}
+                      className={`rounded-lg border p-3 text-left transition-colors ${
+                        deliveryMode === 'STANDARD'
+                          ? 'border-[#172B3A] bg-white shadow-sm'
+                          : 'border-[#172B3A]/15 bg-white/70 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#172B3A]">Standard Delivery</span>
+                        <span className="font-mono text-xs font-bold tabular-nums text-[#172B3A]">
+                          {formatEtb(estimate.total)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-[#172B3A]/65">
+                        Dedicated solo dispatch · ~{groupQuote?.standardEstimatedMinutes || durationMin || 25} min
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={Boolean(pickup && destination && groupQuote && !groupQuote.eligible)}
+                      onClick={() => setDeliveryMode('GROUP')}
+                      className={`rounded-lg border p-3 text-left transition-colors disabled:opacity-55 ${
+                        deliveryMode === 'GROUP'
+                          ? 'border-[#176B52] bg-emerald-50/75 shadow-sm'
+                          : 'border-[#172B3A]/15 bg-white/70 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#176B52]">
+                          <Users className="h-3.5 w-3.5" />
+                          Smart Group Delivery
+                        </span>
+                        <span className="font-mono text-xs font-bold tabular-nums text-[#176B52]">
+                          {groupQuote?.eligible
+                            ? formatEtb(groupQuote.sharedDeliveryFee)
+                            : 'Pin route to quote'}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-[#172B3A]/75">
+                        {groupQuote?.eligible
+                          ? `Save ${formatEtb(groupQuote.savingsEtb)} (${groupQuote.savingsPercent}%) · ~${groupQuote.estimatedDeliveryMinutes || 35} min`
+                          : groupQuote?.reason || 'Batch with nearby same-road orders'}
+                      </p>
+                    </button>
+                  </div>
+
+                  {deliveryMode === 'GROUP' && groupQuote?.eligible && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#176B52]/25 bg-white px-3 py-2 text-[11px] text-[#172B3A]/80">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-[#176B52]" />
+                        {groupQuote.matchedExistingGroup
+                          ? `Matching open batch ${groupQuote.matchingGroupCode} on ${groupQuote.roadName}`
+                          : `Opens batch on ${groupQuote.roadName} · max ${groupQuote.maxWaitMinutes || 12} min wait`}
+                      </span>
+                      <span className="font-mono font-semibold text-[#176B52] tabular-nums">
+                        {groupQuote.feeSharingRule?.replace(/_/g, ' ') || 'EQUAL SPLIT'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={submitting}
@@ -811,9 +1039,9 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                     <span>Dispatching request...</span>
                   </>
                 ) : firebaseUser ? (
-                  `${requestType === 'RIDE' ? t.confirmRide : t.confirmDelivery} · ${formatEtb(estimate.total)}`
+                  `${requestType === 'RIDE' ? t.confirmRide : t.confirmDelivery} · ${formatEtb(effectivePayableTotal)}`
                 ) : (
-                  `${t.signInToConfirm} · ${formatEtb(estimate.total)}`
+                  `${t.signInToConfirm} · ${formatEtb(effectivePayableTotal)}`
                 )}
               </button>
             </form>
@@ -849,10 +1077,20 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                     <span className="min-w-0 text-[#172B3A]/70">{t.vatLabel}</span>
                     <span className="shrink-0 font-mono tabular-nums">{formatEtb(estimate.vatAmount)}</span>
                   </div>
+                  {effectiveSavingsEtb > 0 && (
+                    <div className="flex items-start justify-between gap-3 text-[#176B52]">
+                      <span className="min-w-0 font-medium">
+                        Group Road Share Discount ({groupQuote?.roadName})
+                      </span>
+                      <span className="shrink-0 font-mono font-semibold tabular-nums">
+                        -{formatEtb(effectiveSavingsEtb)}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex items-baseline justify-between gap-3 border-t border-[#172B3A]/10 pt-3 font-semibold text-[#172B3A]">
                     <span className="min-w-0">{t.guaranteedTotal}</span>
                     <span className="shrink-0 font-mono text-lg sm:text-xl tabular-nums text-[#176B52]">
-                      {formatEtb(estimate.total)}
+                      {formatEtb(effectivePayableTotal)}
                     </span>
                   </div>
                 </div>
@@ -1350,12 +1588,221 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
               <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
               <span>Scanning dispatch queue within {matchRadiusKm} km...</span>
             </div>
-          ) : queue.length === 0 ? (
-            <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-sm text-[#172B3A]/60">
-              No active delivery requests currently within {matchRadiusKm} km of your GPS position.
-            </div>
           ) : (
-            <>
+            <div className="space-y-6">
+              {groupQueue.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="flex items-center gap-2 font-display text-base font-bold text-[#172B3A]">
+                        <Route className="h-4 w-4 text-[#176B52]" />
+                        Grouped Same-Road Route Batches ({groupQueue.length})
+                      </h3>
+                      <p className="text-xs text-[#172B3A]/65">
+                        One optimized multi-stop trip along the same road corridor. Claim a ready
+                        batch and advance stops #1 → #N in order.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {groupQueue.map((grp) => {
+                      const canClaim = grp.status === 'READY_FOR_DISPATCH' && !grp.driverUid;
+                      const isMyGroup =
+                        Boolean(dbUser?.uid && grp.driverUid === dbUser.uid) || isAdmin;
+                      const mapOpen = expandedGroupMapId === grp.id;
+                      const sortedStops = [...(grp.stops || [])].sort(
+                        (a, b) => (a.stopSequence || 0) - (b.stopSequence || 0)
+                      );
+                      return (
+                        <div
+                          key={grp.id}
+                          className="min-w-0 space-y-3 rounded-2xl border border-[#176B52]/25 bg-white p-4 text-xs"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-sm font-bold text-[#172B3A]">
+                                  {grp.groupCode}
+                                </span>
+                                <span className="rounded bg-[#176B52]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#176B52]">
+                                  {grp.status.replace(/_/g, ' ')}
+                                </span>
+                              </div>
+                              <p className="mt-1 font-semibold text-[#172B3A]">
+                                {grp.roadName}
+                                {grp.zoneName ? ` · ${grp.zoneName}` : ''}
+                              </p>
+                              <p className="font-mono text-[11px] tabular-nums text-[#172B3A]/65">
+                                {grp.memberCount}/{grp.maxCapacity} orders ·{' '}
+                                {grp.totalRouteDistanceKm || '—'} km optimized route · ~
+                                {grp.estimatedRouteMinutes || 25} min
+                              </p>
+                            </div>
+                            <div className="text-right font-mono">
+                              <p className="text-sm font-bold tabular-nums text-[#176B52]">
+                                {formatEtb(grp.combinedRouteFee || 0)}
+                              </p>
+                              <p className="text-[11px] tabular-nums text-[#172B3A]/55">
+                                Saved riders {formatEtb(grp.totalSavingsEtb || 0)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedGroupMapId((prev) => (prev === grp.id ? null : grp.id))
+                              }
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-emerald-50"
+                            >
+                              <MapPin className="h-3.5 w-3.5 text-[#176B52]" />
+                              {mapOpen ? 'Hide Multi-Stop Route Map' : 'Show Multi-Stop Route Map'}
+                            </button>
+
+                            {canClaim && (
+                              <button
+                                type="button"
+                                disabled={claimingGroupId === grp.id}
+                                onClick={() => handleClaimGroup(grp.id)}
+                                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
+                              >
+                                {claimingGroupId === grp.id && (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                )}
+                                {claimingGroupId === grp.id
+                                  ? 'Claiming Route...'
+                                  : 'Claim Full Route Batch'}
+                              </button>
+                            )}
+                            {grp.status === 'FORMING' && (
+                              <span className="font-mono text-[11px] font-medium text-amber-800">
+                                Forming window open until{' '}
+                                {grp.waitExpiresAt
+                                  ? new Date(grp.waitExpiresAt).toLocaleTimeString([], {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })
+                                  : 'dispatch'}
+                              </span>
+                            )}
+                          </div>
+
+                          {mapOpen && <GroupedRouteMap group={grp} heightClass="h-[220px]" />}
+
+                          <div className="space-y-2 pt-1">
+                            {sortedStops.map((st) => {
+                              const needOtp =
+                                (st.stopStatus === 'PENDING' && st.requiresPickupOtp) ||
+                                (st.stopStatus === 'PICKED_UP' && st.requiresDeliveryOtp);
+                              return (
+                                <div
+                                  key={st.id}
+                                  className="rounded-lg border border-[#172B3A]/10 bg-[#F4F6F5]/60 p-2.5 space-y-2"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="font-semibold text-[#172B3A]">
+                                        <span className="mr-1.5 font-mono text-[#176B52]">
+                                          Stop #{st.stopSequence}
+                                        </span>
+                                        {st.orderNumberOrCode} · {st.customerName}
+                                      </p>
+                                      <p className="break-words text-[11px] text-[#172B3A]/70">
+                                        {st.pickupLabel} → {st.dropoffLabel}
+                                      </p>
+                                    </div>
+                                    <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#172B3A]">
+                                      {st.stopStatus}
+                                    </span>
+                                  </div>
+
+                                  {isMyGroup &&
+                                    grp.status !== 'FORMING' &&
+                                    grp.status !== 'COMPLETED' &&
+                                    st.stopStatus !== 'DELIVERED' &&
+                                    st.stopStatus !== 'CANCELLED' && (
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        {needOtp && (
+                                          <input
+                                            type="text"
+                                            maxLength={6}
+                                            value={stopOtpInputs[st.id] || ''}
+                                            onChange={(e) =>
+                                              setStopOtpInputs((prev) => ({
+                                                ...prev,
+                                                [st.id]: e.target.value,
+                                              }))
+                                            }
+                                            placeholder="6-digit OTP"
+                                            className="h-9 w-28 rounded-md border border-[#172B3A]/20 bg-white px-2.5 font-mono text-xs"
+                                          />
+                                        )}
+                                        {st.stopStatus === 'PENDING' && (
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              busyStopKey === `${grp.id}:${st.id}:PICKED_UP`
+                                            }
+                                            onClick={() =>
+                                              handleTransitionGroupStop(
+                                                grp.id,
+                                                st.id,
+                                                'PICKED_UP',
+                                                st.requiresPickupOtp
+                                              )
+                                            }
+                                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#172B3A] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                                          >
+                                            {busyStopKey === `${grp.id}:${st.id}:PICKED_UP` && (
+                                              <Loader2 className="h-3 w-3 animate-spin" />
+                                            )}
+                                            Mark Picked Up
+                                          </button>
+                                        )}
+                                        {st.stopStatus === 'PICKED_UP' && (
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              busyStopKey === `${grp.id}:${st.id}:DELIVERED`
+                                            }
+                                            onClick={() =>
+                                              handleTransitionGroupStop(
+                                                grp.id,
+                                                st.id,
+                                                'DELIVERED',
+                                                st.requiresDeliveryOtp
+                                              )
+                                            }
+                                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#F4A62A] px-3 py-1.5 text-xs font-bold text-[#172B3A] disabled:opacity-60"
+                                          >
+                                            {busyStopKey === `${grp.id}:${st.id}:DELIVERED` && (
+                                              <Loader2 className="h-3 w-3 animate-spin" />
+                                            )}
+                                            Mark Delivered
+                                          </button>
+                                        )}
+                                      </div>
+                                    )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {queue.length === 0 ? (
+                <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-sm text-[#172B3A]/60">
+                  No individual ungrouped delivery requests currently within {matchRadiusKm} km of
+                  your GPS position.
+                </div>
+              ) : (
+                <>
               {/* Mobile Card Dispatch View (< md) */}
               <div className="min-w-0 space-y-4 md:hidden">
                 {queue.map((d) => (
@@ -1748,6 +2195,8 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 </table>
               </div>
             </>
+              )}
+            </div>
           )}
         </div>
       )}

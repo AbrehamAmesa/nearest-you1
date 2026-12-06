@@ -1,6 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { Loader2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import type { CartItem, OrderRecord, PlatformPolicy } from '../types/nearestyou.ts';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Clock, Loader2, Minus, Plus, Route, ShoppingBag, Trash2, Users, X } from 'lucide-react';
+import type {
+  CartItem,
+  GroupDeliveryPolicy,
+  GroupDeliveryQuote,
+  OrderRecord,
+  PlatformPolicy,
+} from '../types/nearestyou.ts';
 import { calculateDistanceKm, formatEtb } from '../utils/geo.ts';
 import {
   calculateCatalogItemBuyerTaxEtb,
@@ -9,6 +15,7 @@ import {
   getListingPolicy,
 } from '../utils/listingPolicy.ts';
 import { getPublicProviderLabel } from '../utils/sellerDisplay.ts';
+import { groupDeliveryApi } from '../api/index.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 
 interface CartDrawerProps {
@@ -22,6 +29,7 @@ interface CartDrawerProps {
   userLng: number;
   subCityName: string;
   policy: PlatformPolicy;
+  groupDeliveryPolicy?: GroupDeliveryPolicy;
   onOrderSuccess: (orders: OrderRecord[]) => void;
 }
 
@@ -36,10 +44,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   userLng,
   subCityName,
   policy,
+  groupDeliveryPolicy,
   onOrderSuccess,
 }) => {
   const { firebaseUser, openAuthModal, authFetch } = useAuth();
   const [fulfillmentType, setFulfillmentType] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
+  const [deliveryMode, setDeliveryMode] = useState<'STANDARD' | 'GROUP'>('STANDARD');
   const [deliveryAddress, setDeliveryAddress] = useState(`${subCityName || 'Addis Ababa'}, Near Main Road`);
   const [addressTouched, setAddressTouched] = useState(false);
 
@@ -51,6 +61,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<
     'CHAPA' | 'PAYO' | 'TELEBIRR' | 'CBE_BIRR' | 'BANK_TRANSFER' | 'CASH'
   >('CHAPA');
+  const [groupQuotes, setGroupQuotes] = useState<Record<number, GroupDeliveryQuote>>({});
+  const [quotingGroup, setQuotingGroup] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -189,7 +201,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         g.freeDeliveryMaxKm,
         policy
       );
-      const deliveryFee = delivCalc.feeEtb;
+      const standardDeliveryFee = delivCalc.feeEtb;
+      const quote = groupQuotes[g.business.id];
+      const useGroupShare =
+        effectiveFulfillment === 'DELIVERY' &&
+        deliveryMode === 'GROUP' &&
+        !delivCalc.coveredByProvider &&
+        standardDeliveryFee > 0 &&
+        Boolean(quote?.eligible);
+      const deliveryFee = useGroupShare
+        ? Math.min(standardDeliveryFee, Number(quote?.sharedDeliveryFee ?? standardDeliveryFee))
+        : standardDeliveryFee;
+      const deliverySavingsEtb = useGroupShare
+        ? Math.max(0, Math.round((standardDeliveryFee - deliveryFee) * 100) / 100)
+        : 0;
       const taxAmount = Math.round(g.taxAmount * 100) / 100;
       const taxSummaryMode: 'SELLER' | 'BUYER' | 'MIXED' =
         g.sellerTaxCount > 0 && g.buyerTaxCount > 0
@@ -203,18 +228,118 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         ...g,
         effectiveFulfillment,
         deliveryCoveredByProvider: delivCalc.coveredByProvider,
+        standardDeliveryFee,
         deliveryFee,
+        deliverySavingsEtb,
+        groupQuote: quote || null,
+        usingGroupDelivery: useGroupShare,
         taxAmount,
         taxSummaryMode,
         total,
         returnLoss,
       };
     });
-  }, [items, userLat, userLng, fulfillmentType, policy]);
+  }, [items, userLat, userLng, fulfillmentType, deliveryMode, groupQuotes, policy]);
 
   const anyGroupNeedsDeliveryAddress = vendorGroups.some(
     (g) => g.effectiveFulfillment === 'DELIVERY'
   );
+  const eligibleDeliveryVendorsKey = useMemo(
+    () =>
+      vendorGroups
+        .filter((g) => g.effectiveFulfillment === 'DELIVERY' && !g.deliveryCoveredByProvider)
+        .map((g) => `${g.business.id}:${g.distanceKm}:${g.standardDeliveryFee}`)
+        .join('|'),
+    [vendorGroups]
+  );
+
+  useEffect(() => {
+    if (
+      !open ||
+      fulfillmentType !== 'DELIVERY' ||
+      groupDeliveryPolicy?.enabled === false ||
+      !eligibleDeliveryVendorsKey
+    ) {
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setQuotingGroup(true);
+      try {
+        const targets = vendorGroups.filter(
+          (g) =>
+            g.effectiveFulfillment === 'DELIVERY' &&
+            !g.deliveryCoveredByProvider &&
+            g.standardDeliveryFee > 0
+        );
+        const results = await Promise.allSettled(
+          targets.map((g) =>
+            groupDeliveryApi.quote({
+              sourceType: 'ORDER_BATCH',
+              businessId: g.business.id,
+              pickupLat: Number(g.business.latitude),
+              pickupLng: Number(g.business.longitude),
+              dropoffLat: userLat,
+              dropoffLng: userLng,
+              deliveryAddress,
+              subCity: subCityName,
+              distanceKm: g.distanceKm,
+              standardFeeOverride: g.standardDeliveryFee,
+            })
+          )
+        );
+        if (cancelled) return;
+        const next: Record<number, GroupDeliveryQuote> = {};
+        targets.forEach((g, idx) => {
+          const r = results[idx];
+          if (r && r.status === 'fulfilled' && r.value?.data) {
+            next[g.business.id] = r.value.data as GroupDeliveryQuote;
+          }
+        });
+        setGroupQuotes(next);
+      } finally {
+        if (!cancelled) setQuotingGroup(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    open,
+    fulfillmentType,
+    eligibleDeliveryVendorsKey,
+    deliveryAddress,
+    userLat,
+    userLng,
+    subCityName,
+    groupDeliveryPolicy?.enabled,
+  ]);
+
+  const totalGroupSavings = vendorGroups.reduce((s, g) => s + g.deliverySavingsEtb, 0);
+  const aggregatedQuoteSummary = useMemo(() => {
+    const paidGroups = vendorGroups.filter(
+      (g) => g.effectiveFulfillment === 'DELIVERY' && !g.deliveryCoveredByProvider && g.standardDeliveryFee > 0
+    );
+    if (paidGroups.length === 0) return null;
+    const standardSum = paidGroups.reduce((s, g) => s + g.standardDeliveryFee, 0);
+    const sharedSum = paidGroups.reduce((s, g) => {
+      const q = groupQuotes[g.business.id];
+      return s + (q?.eligible ? Number(q.sharedDeliveryFee) : g.standardDeliveryFee);
+    }, 0);
+    const savingsSum = Math.max(0, Math.round((standardSum - sharedSum) * 100) / 100);
+    const firstEligible = paidGroups
+      .map((g) => groupQuotes[g.business.id])
+      .find((q) => q?.eligible);
+    return {
+      standardSum,
+      sharedSum,
+      savingsSum,
+      firstEligible: firstEligible || null,
+    };
+  }, [vendorGroups, groupQuotes]);
+
   const grandTotal = vendorGroups.reduce((sum, g) => sum + g.total, 0);
 
   const handleCheckout = async () => {
@@ -242,6 +367,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               : deliveryAddress,
           deliveryFee: g.deliveryFee,
           distanceKm: g.distanceKm,
+          deliveryMode:
+            g.effectiveFulfillment === 'DELIVERY' &&
+            deliveryMode === 'GROUP' &&
+            g.groupQuote?.eligible
+              ? 'GROUP'
+              : 'STANDARD',
+          deliveryLat: userLat,
+          deliveryLng: userLng,
+          subCity: subCityName,
+          roadName: g.groupQuote?.roadName || undefined,
           items: g.items.map((i) => ({
             listingId: i.listing.id,
             quantity: i.quantity,
@@ -333,20 +468,103 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
 
               {anyGroupNeedsDeliveryAddress && (
-                <div>
-                  <label className="block text-xs font-medium text-[#172B3A]/75">
-                    Delivery Landmark / Address ({subCityName})
-                  </label>
-                  <input
-                    type="text"
-                    value={deliveryAddress}
-                    onChange={(e) => {
-                      setAddressTouched(true);
-                      setDeliveryAddress(e.target.value);
-                    }}
-                    placeholder="e.g., Bole Medhanialem, Building 4, Floor 2"
-                    className="mt-1.5 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3.5 py-2.5 text-sm text-[#172B3A] focus:border-[#176B52] focus:outline-none"
-                  />
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#172B3A]/75">
+                      Delivery Landmark / Address ({subCityName})
+                    </label>
+                    <input
+                      type="text"
+                      value={deliveryAddress}
+                      onChange={(e) => {
+                        setAddressTouched(true);
+                        setDeliveryAddress(e.target.value);
+                      }}
+                      placeholder="e.g., Bole Medhanialem, Building 4, Floor 2"
+                      className="mt-1.5 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3.5 py-2.5 text-sm text-[#172B3A] focus:border-[#176B52] focus:outline-none"
+                    />
+                  </div>
+
+                  {groupDeliveryPolicy?.enabled !== false && aggregatedQuoteSummary && (
+                    <div className="space-y-2 rounded-xl border border-[#172B3A]/12 bg-[#F4F6F5]/75 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B3A]">
+                          <Route className="h-3.5 w-3.5 text-[#176B52]" />
+                          Delivery Speed &amp; Cost Sharing
+                        </span>
+                        {quotingGroup && (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[#176B52]">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            Calculating road share...
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setDeliveryMode('STANDARD')}
+                          className={`rounded-lg border p-2.5 text-left transition-colors ${
+                            deliveryMode === 'STANDARD'
+                              ? 'border-[#172B3A] bg-white shadow-sm'
+                              : 'border-[#172B3A]/12 bg-white/60 hover:bg-white'
+                          }`}
+                        >
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#172B3A]">
+                              Standard Delivery
+                            </span>
+                            <span className="font-mono text-xs font-bold tabular-nums text-[#172B3A]">
+                              {formatEtb(aggregatedQuoteSummary.standardSum)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[#172B3A]/65">
+                            Direct single-order trip · ~
+                            {aggregatedQuoteSummary.firstEligible?.standardEstimatedMinutes || 25} min
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!aggregatedQuoteSummary.firstEligible}
+                          onClick={() => setDeliveryMode('GROUP')}
+                          className={`rounded-lg border p-2.5 text-left transition-colors disabled:opacity-55 ${
+                            deliveryMode === 'GROUP'
+                              ? 'border-[#176B52] bg-emerald-50/70 shadow-sm'
+                              : 'border-[#172B3A]/12 bg-white/60 hover:bg-white'
+                          }`}
+                        >
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#176B52]">
+                              <Users className="h-3.5 w-3.5" />
+                              Group Delivery
+                            </span>
+                            <span className="font-mono text-xs font-bold tabular-nums text-[#176B52]">
+                              {formatEtb(aggregatedQuoteSummary.sharedSum)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[#172B3A]/75">
+                            {aggregatedQuoteSummary.savingsSum > 0
+                              ? `Save ${formatEtb(aggregatedQuoteSummary.savingsSum)} · ~${aggregatedQuoteSummary.firstEligible?.estimatedDeliveryMinutes || 35} min`
+                              : 'Shared same-road route batching'}
+                          </p>
+                        </button>
+                      </div>
+
+                      {deliveryMode === 'GROUP' && aggregatedQuoteSummary.firstEligible && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#176B52]/25 bg-white px-3 py-2 text-[11px] text-[#172B3A]/80">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5 text-[#176B52]" />
+                            {aggregatedQuoteSummary.firstEligible.matchedExistingGroup
+                              ? `Joining batch ${aggregatedQuoteSummary.firstEligible.matchingGroupCode} on ${aggregatedQuoteSummary.firstEligible.roadName}`
+                              : `New batch on ${aggregatedQuoteSummary.firstEligible.roadName} · max ${aggregatedQuoteSummary.firstEligible.maxWaitMinutes || groupDeliveryPolicy?.maxWaitMinutes || 12}m wait`}
+                          </span>
+                          <span className="font-mono font-semibold text-[#176B52] tabular-nums">
+                            {aggregatedQuoteSummary.firstEligible.savingsPercent}% lower fee
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -438,16 +656,39 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           {group.effectiveFulfillment === 'DELIVERY'
                             ? group.deliveryCoveredByProvider
                               ? `${group.distanceKm} km · Provider covered (0–${group.freeDeliveryMaxKm} km)`
-                              : group.freeDeliveryMaxKm > 0
-                                ? `${group.distanceKm} km · Beyond ${group.freeDeliveryMaxKm} km (buyer pays)`
-                                : `${group.distanceKm} km`
+                              : group.usingGroupDelivery
+                                ? `${group.distanceKm} km · Group Road Share (${group.groupQuote?.roadName || 'Corridor'})`
+                                : group.freeDeliveryMaxKm > 0
+                                  ? `${group.distanceKm} km · Beyond ${group.freeDeliveryMaxKm} km (buyer pays)`
+                                  : `${group.distanceKm} km`
                             : 'Store Pickup'}
                           )
                         </span>
                         <span className="font-mono tabular-nums">
-                          {group.deliveryCoveredByProvider ? 'FREE (0 ETB)' : formatEtb(group.deliveryFee)}
+                          {group.deliveryCoveredByProvider ? (
+                            'FREE (0 ETB)'
+                          ) : group.usingGroupDelivery ? (
+                            <>
+                              <span className="mr-1.5 line-through text-[#172B3A]/40">
+                                {formatEtb(group.standardDeliveryFee)}
+                              </span>
+                              <span className="font-semibold text-[#176B52]">
+                                {formatEtb(group.deliveryFee)}
+                              </span>
+                            </>
+                          ) : (
+                            formatEtb(group.deliveryFee)
+                          )}
                         </span>
                       </div>
+                      {group.usingGroupDelivery && group.deliverySavingsEtb > 0 && (
+                        <div className="flex justify-between text-[#176B52]">
+                          <span>Group delivery savings</span>
+                          <span className="font-mono font-semibold tabular-nums">
+                            -{formatEtb(group.deliverySavingsEtb)}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex justify-between text-[#172B3A]/70">
                         <span>
                           {group.taxSummaryMode === 'SELLER'
@@ -560,6 +801,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
         {items.length > 0 && (
           <div className="border-t border-[#172B3A]/10 bg-white px-4 py-4 sm:px-6">
+            {totalGroupSavings > 0 && (
+              <div className="mb-2 flex items-center justify-between rounded-lg bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-[#176B52]">
+                <span>Same-Road Group Savings</span>
+                <span className="font-mono tabular-nums">-{formatEtb(totalGroupSavings)}</span>
+              </div>
+            )}
             <div className="mb-3 flex items-baseline justify-between gap-2">
               <span className="text-xs sm:text-sm font-medium text-[#172B3A]/75">
                 Combined Checkout Total ({vendorGroups.length}{' '}

@@ -32,6 +32,7 @@ public class DeliveryDispatchService {
     private final PaymentTransactionRepository paymentRepo;
     private final PaymentGatewayService paymentGatewayService;
     private final LiveChatBroker liveChatBroker;
+    private final GroupDeliveryService groupDeliveryService;
 
     public DeliveryDispatchService(
             DeliveryRequestRepository deliveryRepo,
@@ -42,7 +43,8 @@ public class DeliveryDispatchService {
             UserAccountRepository userRepo,
             PaymentTransactionRepository paymentRepo,
             PaymentGatewayService paymentGatewayService,
-            LiveChatBroker liveChatBroker
+            LiveChatBroker liveChatBroker,
+            GroupDeliveryService groupDeliveryService
     ) {
         this.deliveryRepo = deliveryRepo;
         this.commissionRepo = commissionRepo;
@@ -53,6 +55,7 @@ public class DeliveryDispatchService {
         this.paymentRepo = paymentRepo;
         this.paymentGatewayService = paymentGatewayService;
         this.liveChatBroker = liveChatBroker;
+        this.groupDeliveryService = groupDeliveryService;
     }
 
     private double getMatchRadiusKm() {
@@ -251,6 +254,20 @@ public class DeliveryDispatchService {
         d.setDeclaredValue(req.declaredValue() != null ? req.declaredValue().max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO);
         d.setVehicleType(req.vehicleType().toUpperCase(Locale.ROOT));
         d.setUrgency(req.urgency().toUpperCase(Locale.ROOT));
+        boolean isGroupMode = !isRide && "GROUP".equalsIgnoreCase(req.deliveryMode());
+        BigDecimal standardTotalFee = totalFee;
+        BigDecimal sharedTotalFee = isGroupMode
+                ? groupDeliveryService.resolveInitialSharedFeeForDelivery(req, standardTotalFee)
+                : standardTotalFee;
+        BigDecimal deliverySavings = standardTotalFee.subtract(sharedTotalFee).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+        if (isGroupMode && deliverySavings.compareTo(BigDecimal.ZERO) > 0) {
+            breakdown.add(Map.of("label", "Smart Group Route Savings", "amount", deliverySavings.negate()));
+            BigDecimal netRatio = sharedTotalFee.divide(standardTotalFee, 4, RoundingMode.HALF_UP);
+            taxableAmount = sharedTotalFee.divide(BigDecimal.ONE.add(BigDecimal.valueOf(taxRate / 100.0)), 2, RoundingMode.HALF_UP);
+            taxAmount = sharedTotalFee.subtract(taxableAmount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+            totalFee = sharedTotalFee;
+        }
+
         d.setDistanceKm(BigDecimal.valueOf(dist).setScale(2, RoundingMode.HALF_UP));
         d.setPriceBreakdown(breakdown);
         d.setTaxAmount(taxAmount);
@@ -261,6 +278,10 @@ public class DeliveryDispatchService {
         d.setDeliveryOtp(deliveryOtp);
         d.setEscrowStatus(escrowStatus);
         d.setEscrowAmount(totalFee);
+        d.setDeliveryMode(isGroupMode ? "GROUP" : "STANDARD");
+        d.setOriginalDeliveryFee(standardTotalFee);
+        d.setSharedDeliveryFee(sharedTotalFee);
+        d.setDeliverySavings(deliverySavings);
         d.setStatus("REQUESTED");
         d = deliveryRepo.save(d);
 
@@ -307,6 +328,11 @@ public class DeliveryDispatchService {
         log.setDetails(Map.of("totalFee", totalFee, "distanceKm", dist, "escrowStatus", escrowStatus));
         auditLogRepo.save(log);
 
+        if ("GROUP".equalsIgnoreCase(d.getDeliveryMode())) {
+            groupDeliveryService.attachDeliveryRequestToGroup(d, req, standardTotalFee, totalFee);
+            d = deliveryRepo.findById(d.getId()).orElse(d);
+        }
+
         return d;
     }
 
@@ -334,6 +360,10 @@ public class DeliveryDispatchService {
             if (!isVerifiedPartner) {
                 throw new ApiException(HttpStatus.FORBIDDEN,
                         "Registration Required: Only verified registered partners or drivers can accept jobs.");
+            }
+            if (existing.getDeliveryGroupId() != null) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "This dispatch is part of a Smart Group Route batch. Claim the full multi-stop batch from Grouped Routes.");
             }
             if ("AWAITING_PAYMENT".equalsIgnoreCase(existing.getEscrowStatus())) {
                 throw new ApiException(HttpStatus.BAD_REQUEST,
@@ -453,6 +483,10 @@ public class DeliveryDispatchService {
         existing.setStatus(status);
         DeliveryRequest saved = deliveryRepo.save(existing);
 
+        if ("CANCELLED".equalsIgnoreCase(status)) {
+            groupDeliveryService.cancelLinkedStopIfUnpicked(null, saved.getId(), principal.uid());
+        }
+
         AuditLog log = new AuditLog();
         log.setActorUid(principal.uid());
         log.setActorEmail(principal.email());
@@ -568,6 +602,15 @@ public class DeliveryDispatchService {
         boolean isAdminViewer = principal != null && principal.isAdmin();
         map.put("paymentDetails", buildDeliveryPaymentSummary(d, includeSplits, isAdminViewer));
         map.put("distanceToPickupKm", distanceToPickupKm);
+        map.put("deliveryMode", d.getDeliveryMode());
+        map.put("deliveryGroupId", d.getDeliveryGroupId());
+        map.put("originalDeliveryFee", d.getOriginalDeliveryFee());
+        map.put("sharedDeliveryFee", d.getSharedDeliveryFee());
+        map.put("deliverySavings", d.getDeliverySavings());
+        map.put("roadName", d.getRoadName());
+        map.put("normalizedRoadKey", d.getNormalizedRoadKey());
+        map.put("stopSequence", d.getStopSequence());
+        map.put("groupWaitExpiresAt", d.getGroupWaitExpiresAt());
         map.put("status", d.getStatus());
         map.put("createdAt", d.getCreatedAt());
         return map;

@@ -33,6 +33,7 @@ public class OrderAndBookingService {
     private final UserAccountRepository userRepo;
     private final PaymentGatewayService paymentGatewayService;
     private final LiveChatBroker liveChatBroker;
+    private final GroupDeliveryService groupDeliveryService;
 
     public OrderAndBookingService(
             CustomerOrderRepository orderRepo,
@@ -45,7 +46,8 @@ public class OrderAndBookingService {
             AuditLogRepository auditLogRepo,
             UserAccountRepository userRepo,
             PaymentGatewayService paymentGatewayService,
-            LiveChatBroker liveChatBroker
+            LiveChatBroker liveChatBroker,
+            GroupDeliveryService groupDeliveryService
     ) {
         this.orderRepo = orderRepo;
         this.bookingRepo = bookingRepo;
@@ -58,17 +60,24 @@ public class OrderAndBookingService {
         this.userRepo = userRepo;
         this.paymentGatewayService = paymentGatewayService;
         this.liveChatBroker = liveChatBroker;
+        this.groupDeliveryService = groupDeliveryService;
     }
 
     @Transactional
     public List<CustomerOrder> createGroupedOrders(UserPrincipal principal, CreateOrdersRequest req) {
         double taxRate = 15.0;
+        double deliveryBaseFee = 80.0;
+        double deliveryPerKmRate = 25.0;
         BigDecimal defaultPolicyCommission = new BigDecimal("10.00");
         Optional<PlatformSetting> policyOpt = settingRepo.findBySettingKey("pricing_policy");
         if (policyOpt.isPresent()) {
             Map<String, Object> pv = policyOpt.get().getSettingValue();
             if (pv != null && pv.get("taxRatePercent") instanceof Number n) {
                 taxRate = n.doubleValue();
+            }
+            if (pv != null) {
+                deliveryBaseFee = toDouble(pv.get("deliveryBaseFee"), 80.0);
+                deliveryPerKmRate = toDouble(pv.get("deliveryPerKmRate"), 25.0);
             }
             if (pv != null && pv.get("defaultCommissionPercent") instanceof Number cn) {
                 defaultPolicyCommission = BigDecimal.valueOf(Math.max(0.0, Math.min(50.0, cn.doubleValue())))
@@ -220,14 +229,29 @@ public class OrderAndBookingService {
             }
 
             double resolvedFreeKm = groupFreeDeliveryMaxKm != null ? groupFreeDeliveryMaxKm : 0.0;
+            boolean isGroupDeliveryRequested = "DELIVERY".equalsIgnoreCase(group.fulfillmentType())
+                    && "GROUP".equalsIgnoreCase(group.deliveryMode());
+            BigDecimal standardDeliveryFee = BigDecimal.ZERO;
             BigDecimal deliveryFee = BigDecimal.ZERO;
             if ("DELIVERY".equalsIgnoreCase(group.fulfillmentType())) {
-                if (group.distanceKm() != null && resolvedFreeKm > 0 && group.distanceKm().doubleValue() <= resolvedFreeKm) {
-                    deliveryFee = BigDecimal.ZERO;
-                } else if (group.deliveryFee() != null) {
-                    deliveryFee = group.deliveryFee().max(BigDecimal.ZERO);
+                double computedDistKm = group.distanceKm() != null && group.distanceKm().doubleValue() > 0
+                        ? group.distanceKm().doubleValue()
+                        : ((biz.getLatitude() != null && biz.getLongitude() != null && group.deliveryLat() != null && group.deliveryLng() != null)
+                            ? Math.max(0.5, calcHaversineKm(biz.getLatitude().doubleValue(), biz.getLongitude().doubleValue(), group.deliveryLat().doubleValue(), group.deliveryLng().doubleValue()))
+                            : 2.5);
+                if (resolvedFreeKm > 0 && computedDistKm <= resolvedFreeKm) {
+                    standardDeliveryFee = BigDecimal.ZERO;
+                } else {
+                    standardDeliveryFee = BigDecimal.valueOf(Math.round(deliveryBaseFee + (computedDistKm * deliveryPerKmRate)))
+                            .setScale(2, RoundingMode.HALF_UP);
+                }
+                if (isGroupDeliveryRequested && standardDeliveryFee.compareTo(BigDecimal.ZERO) > 0) {
+                    deliveryFee = groupDeliveryService.resolveInitialSharedFeeForOrder(biz, group, standardDeliveryFee);
+                } else {
+                    deliveryFee = standardDeliveryFee;
                 }
             }
+            BigDecimal deliverySavings = standardDeliveryFee.subtract(deliveryFee).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
             BigDecimal taxAmount = buyerTaxSubtotal.multiply(BigDecimal.valueOf(taxRate / 100.0)).setScale(2, RoundingMode.HALF_UP);
             BigDecimal totalAmount = subtotal.add(deliveryFee).add(taxAmount).setScale(2, RoundingMode.HALF_UP);
             String groupTaxResponsibility = (sellerTaxItems > 0 && buyerTaxItems > 0)
@@ -260,6 +284,10 @@ public class OrderAndBookingService {
             returnPolicySnap.put("estimatedItemLossOnReturnEtb", BigDecimal.valueOf(itemLossEtb).setScale(2, RoundingMode.HALF_UP));
             returnPolicySnap.put("estimatedDeliveryLossOnReturnEtb", BigDecimal.valueOf(deliveryLossEtb).setScale(2, RoundingMode.HALF_UP));
             returnPolicySnap.put("estimatedTotalLossOnReturnEtb", totalLossEtb);
+            returnPolicySnap.put("deliveryMode", isGroupDeliveryRequested && deliveryFee.compareTo(BigDecimal.ZERO) > 0 ? "GROUP" : "STANDARD");
+            returnPolicySnap.put("originalDeliveryFee", standardDeliveryFee);
+            returnPolicySnap.put("sharedDeliveryFee", deliveryFee);
+            returnPolicySnap.put("deliverySavings", deliverySavings);
             if (!policyNotes.isEmpty()) {
                 returnPolicySnap.put("returnPolicyNote", String.join(" · ", policyNotes));
             }
@@ -288,6 +316,12 @@ public class OrderAndBookingService {
             order.setEstimatedReadyMinutes(resolvedReadyMins);
             order.setEstimatedDeliveryMinutes(resolvedDeliveryMins);
             order.setReturnPolicySnapshot(returnPolicySnap);
+            order.setDeliveryMode(isGroupDeliveryRequested && standardDeliveryFee.compareTo(BigDecimal.ZERO) > 0 ? "GROUP" : "STANDARD");
+            order.setOriginalDeliveryFee(standardDeliveryFee);
+            order.setSharedDeliveryFee(deliveryFee);
+            order.setDeliverySavings(deliverySavings);
+            order.setDeliveryLat(group.deliveryLat());
+            order.setDeliveryLng(group.deliveryLng());
 
             if (isFoodOrder || !groupImmediateAcceptance) {
                 order.setImmediateAcceptance(false);
@@ -354,10 +388,24 @@ public class OrderAndBookingService {
             ));
             auditLogRepo.save(log);
 
+            if ("GROUP".equalsIgnoreCase(order.getDeliveryMode()) && standardDeliveryFee.compareTo(BigDecimal.ZERO) > 0) {
+                groupDeliveryService.attachOrderToGroup(order, biz, group, standardDeliveryFee, deliveryFee);
+                order = orderRepo.findById(order.getId()).orElse(order);
+            }
+
             liveChatBroker.broadcastOrderEvent(order, biz, principal.uid(), "CREATED");
             createdOrders.add(order);
         }
         return createdOrders;
+    }
+
+    private double calcHaversineKm(double lat1, double lng1, double lat2, double lng2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return 6371.0 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
     @Transactional
@@ -416,6 +464,10 @@ public class OrderAndBookingService {
 
         order.setOrderStatus(orderStatus);
         CustomerOrder saved = orderRepo.save(order);
+
+        if ("CANCELLED".equals(orderStatus) || "REJECTED".equals(orderStatus)) {
+            groupDeliveryService.cancelLinkedStopIfUnpicked(saved.getId(), null, principal.uid());
+        }
 
         AuditLog log = new AuditLog();
         log.setActorUid(principal.uid());

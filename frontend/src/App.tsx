@@ -62,6 +62,7 @@ import type {
   Category,
   CategoryDocumentRequirement,
   DetectedLocation,
+  GroupDeliveryPolicy,
   KnownLocationRecord,
   Listing,
   LiveProviderPublicMarker,
@@ -84,6 +85,19 @@ const DEFAULT_POLICY: PlatformPolicy = {
   rideBaseFare: 100,
   ridePerKmRate: 35,
   deliveryMatchRadiusKm: 5,
+};
+
+const DEFAULT_GROUP_POLICY: GroupDeliveryPolicy = {
+  enabled: true,
+  maxGroupingDistanceKm: 3.5,
+  maxDetourRatio: 1.35,
+  maxOrdersPerGroup: 5,
+  maxWaitMinutes: 12,
+  feeSharingRule: 'EQUAL_SPLIT',
+  routeDiscountFactor: 0.72,
+  minSavingsPercent: 10,
+  eligibleRoads: [],
+  eligibleZones: [],
 };
 
 const DEFAULT_GOVERNANCE: OnboardingGovernance = {
@@ -210,6 +224,8 @@ function NearestYouWorkspace() {
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [knownLocations, setKnownLocations] = useState<KnownLocationRecord[]>([]);
   const [policy, setPolicy] = useState<PlatformPolicy>(DEFAULT_POLICY);
+  const [groupDeliveryPolicy, setGroupDeliveryPolicy] =
+    useState<GroupDeliveryPolicy>(DEFAULT_GROUP_POLICY);
   const [governance, setGovernance] = useState<OnboardingGovernance>(DEFAULT_GOVERNANCE);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -586,6 +602,13 @@ function NearestYouWorkspace() {
       );
       if (policyRow?.settingValue) {
         setPolicy({ ...DEFAULT_POLICY, ...policyRow.settingValue });
+      }
+      const groupPolicyRow = (data.settings || []).find(
+        (s: { settingKey: string; settingValue: GroupDeliveryPolicy }) =>
+          s.settingKey === 'group_delivery_policy'
+      );
+      if (groupPolicyRow?.settingValue) {
+        setGroupDeliveryPolicy({ ...DEFAULT_GROUP_POLICY, ...groupPolicyRow.settingValue });
       }
       if (data.onboardingGovernance) {
         setGovernance({ ...DEFAULT_GOVERNANCE, ...data.onboardingGovernance });
@@ -1140,6 +1163,21 @@ function NearestYouWorkspace() {
         });
       }
     },
+    onDeliveryGroupUpdated: (event) => {
+      if (myUids.size === 0) return;
+      if (event.actorUid && myUids.has(event.actorUid)) return;
+      const code = event.groupCode || `NY-GRP-${event.groupId || ''}`;
+      const statusLabel = (event.status || event.action || 'UPDATED').replace(/_/g, ' ');
+      pushNotification({
+        eventId: `grp:${event.groupId || code}:${event.status || event.action || ''}:${event.memberCount || 0}`,
+        kind: 'offer',
+        title: `Group Route ${code} · ${statusLabel}`,
+        message: `${event.roadName || 'Shared Road Corridor'} (${event.memberCount || 1} stop${(event.memberCount || 1) === 1 ? '' : 's'})`,
+        actionLabel: 'View Activity',
+        actionTarget: 'activity',
+        targetTab: 'ORDERS',
+      });
+    },
     onPaymentSettled: (event) => {
       if (myUids.size === 0) return;
       const ptx = event.payment;
@@ -1289,6 +1327,7 @@ function NearestYouWorkspace() {
           {activeSection === 'delivery' && Boolean(firebaseUser) && (
             <DeliveryTransportView
               policy={policy}
+              groupDeliveryPolicy={groupDeliveryPolicy}
               knownLocations={knownLocations}
               language={language}
               requestedMode={deliveryNav.mode}
@@ -1345,6 +1384,7 @@ function NearestYouWorkspace() {
           {activeSection === 'admin' && firebaseUser && isAdmin && (
             <AdminPortalView
               policy={policy}
+              groupDeliveryPolicy={groupDeliveryPolicy}
               governance={governance}
               language={language}
               onRefreshCatalog={() => loadCatalog()}
@@ -1401,6 +1441,7 @@ function NearestYouWorkspace() {
             userLng={detectedLocation.lng}
             subCityName={activeLocationLabel}
             policy={policy}
+            groupDeliveryPolicy={groupDeliveryPolicy}
             onOrderSuccess={(createdOrders: OrderRecord[]) => {
               createdOrders.forEach((order) => {
                 pushNotification({

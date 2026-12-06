@@ -774,6 +774,15 @@ class OrderRecord {
   final String? estimatedDeliveryAt;
   final String? rejectionReason;
   final Map<String, dynamic>? returnPolicySnapshot;
+  final String? deliveryMode;
+  final int? deliveryGroupId;
+  final double? originalDeliveryFee;
+  final double? sharedDeliveryFee;
+  final double? deliverySavings;
+  final String? roadName;
+  final String? normalizedRoadKey;
+  final int? stopSequence;
+  final String? groupWaitExpiresAt;
   final String createdAt;
 
   const OrderRecord({
@@ -802,6 +811,15 @@ class OrderRecord {
     this.estimatedDeliveryAt,
     this.rejectionReason,
     this.returnPolicySnapshot,
+    this.deliveryMode,
+    this.deliveryGroupId,
+    this.originalDeliveryFee,
+    this.sharedDeliveryFee,
+    this.deliverySavings,
+    this.roadName,
+    this.normalizedRoadKey,
+    this.stopSequence,
+    this.groupWaitExpiresAt,
     required this.createdAt,
   });
 
@@ -837,6 +855,15 @@ class OrderRecord {
         returnPolicySnapshot: j['returnPolicySnapshot'] is Map
             ? Map<String, dynamic>.from(j['returnPolicySnapshot'] as Map)
             : null,
+        deliveryMode: parseNullableStr(j['deliveryMode']),
+        deliveryGroupId: parseNullableInt(j['deliveryGroupId']),
+        originalDeliveryFee: parseNullableDouble(j['originalDeliveryFee']),
+        sharedDeliveryFee: parseNullableDouble(j['sharedDeliveryFee']),
+        deliverySavings: parseNullableDouble(j['deliverySavings']),
+        roadName: parseNullableStr(j['roadName']),
+        normalizedRoadKey: parseNullableStr(j['normalizedRoadKey']),
+        stopSequence: parseNullableInt(j['stopSequence']),
+        groupWaitExpiresAt: parseNullableStr(j['groupWaitExpiresAt']),
         createdAt: parseStr(j['createdAt']),
       );
 }
@@ -964,6 +991,15 @@ class DeliveryRecord {
   final String? conflictCounterStatement;
   final String? conflictResolution;
   final Map<String, dynamic>? paymentDetails;
+  final String? deliveryMode;
+  final int? deliveryGroupId;
+  final double? originalDeliveryFee;
+  final double? sharedDeliveryFee;
+  final double? deliverySavings;
+  final String? roadName;
+  final String? normalizedRoadKey;
+  final int? stopSequence;
+  final String? groupWaitExpiresAt;
   final String status;
   final String createdAt;
 
@@ -1011,6 +1047,15 @@ class DeliveryRecord {
     this.conflictCounterStatement,
     this.conflictResolution,
     this.paymentDetails,
+    this.deliveryMode,
+    this.deliveryGroupId,
+    this.originalDeliveryFee,
+    this.sharedDeliveryFee,
+    this.deliverySavings,
+    this.roadName,
+    this.normalizedRoadKey,
+    this.stopSequence,
+    this.groupWaitExpiresAt,
     required this.status,
     required this.createdAt,
   });
@@ -1064,6 +1109,15 @@ class DeliveryRecord {
         paymentDetails: j['paymentDetails'] is Map
             ? Map<String, dynamic>.from(j['paymentDetails'] as Map)
             : null,
+        deliveryMode: parseNullableStr(j['deliveryMode']),
+        deliveryGroupId: parseNullableInt(j['deliveryGroupId']),
+        originalDeliveryFee: parseNullableDouble(j['originalDeliveryFee']),
+        sharedDeliveryFee: parseNullableDouble(j['sharedDeliveryFee']),
+        deliverySavings: parseNullableDouble(j['deliverySavings']),
+        roadName: parseNullableStr(j['roadName']),
+        normalizedRoadKey: parseNullableStr(j['normalizedRoadKey']),
+        stopSequence: parseNullableInt(j['stopSequence']),
+        groupWaitExpiresAt: parseNullableStr(j['groupWaitExpiresAt']),
         status: parseStr(j['status']),
         createdAt: parseStr(j['createdAt']),
       );
@@ -1630,4 +1684,336 @@ class OsrmRouteResult {
     required this.durationMin,
     required this.geometry,
   });
+}
+
+class GroupDeliveryPolicy {
+  final bool enabled;
+  final double maxGroupingDistanceKm;
+  final double maxDetourRatio;
+  final int maxOrdersPerGroup;
+  final int maxWaitMinutes;
+  final String feeSharingRule;
+  final double routeDiscountFactor;
+  final double minSavingsPercent;
+  final List<String> eligibleRoads;
+  final List<String> eligibleZones;
+
+  const GroupDeliveryPolicy({
+    this.enabled = true,
+    this.maxGroupingDistanceKm = 3.5,
+    this.maxDetourRatio = 1.35,
+    this.maxOrdersPerGroup = 5,
+    this.maxWaitMinutes = 20,
+    this.feeSharingRule = 'DISTANCE_WEIGHTED',
+    this.routeDiscountFactor = 0.72,
+    this.minSavingsPercent = 12,
+    this.eligibleRoads = const [],
+    this.eligibleZones = const [],
+  });
+
+  factory GroupDeliveryPolicy.fromJson(Map<String, dynamic> j) =>
+      GroupDeliveryPolicy(
+        enabled: parseBool(j['enabled'], true),
+        maxGroupingDistanceKm: parseDouble(j['maxGroupingDistanceKm'], 3.5),
+        maxDetourRatio: parseDouble(j['maxDetourRatio'], 1.35),
+        maxOrdersPerGroup: parseInt(j['maxOrdersPerGroup'], 5),
+        maxWaitMinutes: parseInt(j['maxWaitMinutes'], 20),
+        feeSharingRule: parseStr(j['feeSharingRule'], 'DISTANCE_WEIGHTED'),
+        routeDiscountFactor: parseDouble(j['routeDiscountFactor'], 0.72),
+        minSavingsPercent: parseDouble(j['minSavingsPercent'], 12),
+        eligibleRoads: parseStringList(j['eligibleRoads']),
+        eligibleZones: parseStringList(j['eligibleZones']),
+      );
+}
+
+class GroupDeliveryQuote {
+  final bool eligible;
+  final String? reason;
+  final String sourceType;
+  final double standardDeliveryFee;
+  final double sharedDeliveryFee;
+  final double? projectedMultiMemberFee;
+  final double savingsEtb;
+  final double savingsPercent;
+  final String roadName;
+  final String normalizedRoadKey;
+  final String? subCity;
+  final bool matchedExistingGroup;
+  final String? matchingGroupCode;
+  final int? matchingGroupId;
+  final int currentMemberCount;
+  final int maxCapacity;
+  final String waitExpiresAt;
+  final int maxWaitMinutes;
+  final String feeSharingRule;
+  final int standardEstimatedMinutes;
+  final int estimatedDeliveryMinutes;
+
+  const GroupDeliveryQuote({
+    required this.eligible,
+    this.reason,
+    required this.sourceType,
+    required this.standardDeliveryFee,
+    required this.sharedDeliveryFee,
+    this.projectedMultiMemberFee,
+    required this.savingsEtb,
+    required this.savingsPercent,
+    required this.roadName,
+    required this.normalizedRoadKey,
+    this.subCity,
+    required this.matchedExistingGroup,
+    this.matchingGroupCode,
+    this.matchingGroupId,
+    required this.currentMemberCount,
+    required this.maxCapacity,
+    required this.waitExpiresAt,
+    required this.maxWaitMinutes,
+    required this.feeSharingRule,
+    required this.standardEstimatedMinutes,
+    required this.estimatedDeliveryMinutes,
+  });
+
+  factory GroupDeliveryQuote.fromJson(Map<String, dynamic> j) =>
+      GroupDeliveryQuote(
+        eligible: parseBool(j['eligible']),
+        reason: parseNullableStr(j['reason']),
+        sourceType: parseStr(j['sourceType'], 'ORDER_BATCH'),
+        standardDeliveryFee: parseDouble(j['standardDeliveryFee']),
+        sharedDeliveryFee: parseDouble(j['sharedDeliveryFee']),
+        projectedMultiMemberFee:
+            parseNullableDouble(j['projectedMultiMemberFee']),
+        savingsEtb: parseDouble(j['savingsEtb']),
+        savingsPercent: parseDouble(j['savingsPercent']),
+        roadName: parseStr(j['roadName'], 'Shared Corridor'),
+        normalizedRoadKey: parseStr(j['normalizedRoadKey']),
+        subCity: parseNullableStr(j['subCity']),
+        matchedExistingGroup: parseBool(j['matchedExistingGroup']),
+        matchingGroupCode: parseNullableStr(j['matchingGroupCode']),
+        matchingGroupId: parseNullableInt(j['matchingGroupId']),
+        currentMemberCount: parseInt(j['currentMemberCount']),
+        maxCapacity: parseInt(j['maxCapacity'], 5),
+        waitExpiresAt: parseStr(j['waitExpiresAt']),
+        maxWaitMinutes: parseInt(j['maxWaitMinutes'], 20),
+        feeSharingRule: parseStr(j['feeSharingRule'], 'DISTANCE_WEIGHTED'),
+        standardEstimatedMinutes: parseInt(j['standardEstimatedMinutes'], 30),
+        estimatedDeliveryMinutes: parseInt(j['estimatedDeliveryMinutes'], 40),
+      );
+}
+
+class DeliveryGroupStopRecord {
+  final int id;
+  final int deliveryGroupId;
+  final int stopSequence;
+  final String stopType;
+  final int? orderId;
+  final int? deliveryRequestId;
+  final String orderNumberOrCode;
+  final String customerUid;
+  final String customerName;
+  final int? businessId;
+  final String pickupLabel;
+  final double? pickupLat;
+  final double? pickupLng;
+  final String dropoffLabel;
+  final double? dropoffLat;
+  final double? dropoffLng;
+  final String? roadName;
+  final String? subCity;
+  final double individualDistanceKm;
+  final double originalDeliveryFee;
+  final double sharedDeliveryFee;
+  final double savingsEtb;
+  final double refundCreditEtb;
+  final int? estimatedEtaMinutes;
+  final String stopStatus;
+  final bool requiresPickupOtp;
+  final bool requiresDeliveryOtp;
+  final String? pickupOtp;
+  final String? deliveryOtp;
+  final String? pickedUpAt;
+  final String? deliveredAt;
+  final bool canPartnerAdvance;
+
+  const DeliveryGroupStopRecord({
+    required this.id,
+    required this.deliveryGroupId,
+    required this.stopSequence,
+    required this.stopType,
+    this.orderId,
+    this.deliveryRequestId,
+    required this.orderNumberOrCode,
+    required this.customerUid,
+    required this.customerName,
+    this.businessId,
+    required this.pickupLabel,
+    this.pickupLat,
+    this.pickupLng,
+    required this.dropoffLabel,
+    this.dropoffLat,
+    this.dropoffLng,
+    this.roadName,
+    this.subCity,
+    required this.individualDistanceKm,
+    required this.originalDeliveryFee,
+    required this.sharedDeliveryFee,
+    required this.savingsEtb,
+    required this.refundCreditEtb,
+    this.estimatedEtaMinutes,
+    required this.stopStatus,
+    this.requiresPickupOtp = false,
+    this.requiresDeliveryOtp = false,
+    this.pickupOtp,
+    this.deliveryOtp,
+    this.pickedUpAt,
+    this.deliveredAt,
+    this.canPartnerAdvance = false,
+  });
+
+  factory DeliveryGroupStopRecord.fromJson(Map<String, dynamic> j) =>
+      DeliveryGroupStopRecord(
+        id: parseInt(j['id']),
+        deliveryGroupId: parseInt(j['deliveryGroupId']),
+        stopSequence: parseInt(j['stopSequence'], 1),
+        stopType: parseStr(j['stopType'], 'ORDER'),
+        orderId: parseNullableInt(j['orderId']),
+        deliveryRequestId: parseNullableInt(j['deliveryRequestId']),
+        orderNumberOrCode: parseStr(j['orderNumberOrCode']),
+        customerUid: parseStr(j['customerUid']),
+        customerName: parseStr(j['customerName'], 'Customer'),
+        businessId: parseNullableInt(j['businessId']),
+        pickupLabel: parseStr(j['pickupLabel']),
+        pickupLat: parseNullableDouble(j['pickupLat']),
+        pickupLng: parseNullableDouble(j['pickupLng']),
+        dropoffLabel: parseStr(j['dropoffLabel']),
+        dropoffLat: parseNullableDouble(j['dropoffLat']),
+        dropoffLng: parseNullableDouble(j['dropoffLng']),
+        roadName: parseNullableStr(j['roadName']),
+        subCity: parseNullableStr(j['subCity']),
+        individualDistanceKm: parseDouble(j['individualDistanceKm']),
+        originalDeliveryFee: parseDouble(j['originalDeliveryFee']),
+        sharedDeliveryFee: parseDouble(j['sharedDeliveryFee']),
+        savingsEtb: parseDouble(j['savingsEtb']),
+        refundCreditEtb: parseDouble(j['refundCreditEtb']),
+        estimatedEtaMinutes: parseNullableInt(j['estimatedEtaMinutes']),
+        stopStatus: parseStr(j['stopStatus'], 'PENDING'),
+        requiresPickupOtp: parseBool(j['requiresPickupOtp']),
+        requiresDeliveryOtp: parseBool(j['requiresDeliveryOtp']),
+        pickupOtp: parseNullableStr(j['pickupOtp']),
+        deliveryOtp: parseNullableStr(j['deliveryOtp']),
+        pickedUpAt: parseNullableStr(j['pickedUpAt']),
+        deliveredAt: parseNullableStr(j['deliveredAt']),
+        canPartnerAdvance: parseBool(j['canPartnerAdvance']),
+      );
+}
+
+class DeliveryGroupRecord {
+  final int id;
+  final String groupCode;
+  final String sourceType;
+  final String roadName;
+  final String roadKey;
+  final String? zoneName;
+  final double hubLat;
+  final double hubLng;
+  final double centroidLat;
+  final double centroidLng;
+  final double totalRouteDistanceKm;
+  final int estimatedRouteMinutes;
+  final List<List<double>> routePolyline;
+  final double originalCombinedFee;
+  final double combinedRouteFee;
+  final double totalSavingsEtb;
+  final String feeSharingRule;
+  final int memberCount;
+  final int maxCapacity;
+  final int maxWaitMinutes;
+  final String status;
+  final String? driverUid;
+  final String? driverName;
+  final double? driverLat;
+  final double? driverLng;
+  final String waitExpiresAt;
+  final String? dispatchedAt;
+  final String? completedAt;
+  final List<DeliveryGroupStopRecord> stops;
+  final String createdAt;
+
+  const DeliveryGroupRecord({
+    required this.id,
+    required this.groupCode,
+    required this.sourceType,
+    required this.roadName,
+    required this.roadKey,
+    this.zoneName,
+    required this.hubLat,
+    required this.hubLng,
+    required this.centroidLat,
+    required this.centroidLng,
+    required this.totalRouteDistanceKm,
+    required this.estimatedRouteMinutes,
+    required this.routePolyline,
+    required this.originalCombinedFee,
+    required this.combinedRouteFee,
+    required this.totalSavingsEtb,
+    required this.feeSharingRule,
+    required this.memberCount,
+    required this.maxCapacity,
+    required this.maxWaitMinutes,
+    required this.status,
+    this.driverUid,
+    this.driverName,
+    this.driverLat,
+    this.driverLng,
+    required this.waitExpiresAt,
+    this.dispatchedAt,
+    this.completedAt,
+    required this.stops,
+    required this.createdAt,
+  });
+
+  factory DeliveryGroupRecord.fromJson(Map<String, dynamic> j) {
+    final rawPoly = (j['routePolyline'] is List) ? j['routePolyline'] as List : const [];
+    final poly = <List<double>>[];
+    for (final pt in rawPoly) {
+      if (pt is List && pt.length >= 2) {
+        poly.add([parseDouble(pt[0]), parseDouble(pt[1])]);
+      }
+    }
+    final rawStops = (j['stops'] as List?) ?? const [];
+    final stops = rawStops
+        .map((e) => DeliveryGroupStopRecord.fromJson(parseMap(e)))
+        .toList();
+    return DeliveryGroupRecord(
+      id: parseInt(j['id']),
+      groupCode: parseStr(j['groupCode']),
+      sourceType: parseStr(j['sourceType'], 'ORDER_BATCH'),
+      roadName: parseStr(j['roadName'], 'Shared Corridor'),
+      roadKey: parseStr(j['roadKey']),
+      zoneName: parseNullableStr(j['zoneName']),
+      hubLat: parseDouble(j['hubLat'], 9.0192),
+      hubLng: parseDouble(j['hubLng'], 38.7525),
+      centroidLat: parseDouble(j['centroidLat'], 9.0192),
+      centroidLng: parseDouble(j['centroidLng'], 38.7525),
+      totalRouteDistanceKm: parseDouble(j['totalRouteDistanceKm']),
+      estimatedRouteMinutes: parseInt(j['estimatedRouteMinutes'], 35),
+      routePolyline: poly,
+      originalCombinedFee: parseDouble(j['originalCombinedFee']),
+      combinedRouteFee: parseDouble(j['combinedRouteFee']),
+      totalSavingsEtb: parseDouble(j['totalSavingsEtb']),
+      feeSharingRule: parseStr(j['feeSharingRule'], 'DISTANCE_WEIGHTED'),
+      memberCount: parseInt(j['memberCount'], stops.length),
+      maxCapacity: parseInt(j['maxCapacity'], 5),
+      maxWaitMinutes: parseInt(j['maxWaitMinutes'], 20),
+      status: parseStr(j['status'], 'FORMING'),
+      driverUid: parseNullableStr(j['driverUid']),
+      driverName: parseNullableStr(j['driverName']),
+      driverLat: parseNullableDouble(j['driverLat']),
+      driverLng: parseNullableDouble(j['driverLng']),
+      waitExpiresAt: parseStr(j['waitExpiresAt']),
+      dispatchedAt: parseNullableStr(j['dispatchedAt']),
+      completedAt: parseNullableStr(j['completedAt']),
+      stops: stops,
+      createdAt: parseStr(j['createdAt']),
+    );
+  }
 }

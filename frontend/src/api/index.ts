@@ -79,6 +79,35 @@ export const commerceApi = {
   submitConflictStatement: (id: number | string, payload: unknown) => api.post(`/api/v1/deliveries/${id}/conflict-statement`, payload),
 };
 
+export const groupDeliveryApi = {
+  getPolicy: () => api.get('/api/v1/delivery-groups/policy'),
+  quote: (payload: {
+    sourceType: 'ORDER_BATCH' | 'DISPATCH_BATCH';
+    businessId?: number;
+    pickupLat?: number;
+    pickupLng?: number;
+    dropoffLat?: number;
+    dropoffLng?: number;
+    deliveryAddress?: string;
+    roadName?: string;
+    subCity?: string;
+    distanceKm?: number;
+    vehicleType?: string;
+    urgency?: string;
+    standardFeeOverride?: number;
+  }) => api.post('/api/v1/delivery-groups/quote', payload),
+  getMine: () => api.get('/api/v1/delivery-groups/mine'),
+  getPartnerQueue: (params?: { lat?: number; lng?: number }) =>
+    api.get('/api/v1/delivery-groups/partner-queue', { params }),
+  claim: (id: number | string, payload?: { driverLat?: number; driverLng?: number }) =>
+    api.post(`/api/v1/delivery-groups/${id}/claim`, payload || {}),
+  transitionStop: (
+    groupId: number | string,
+    stopId: number | string,
+    payload: { status: 'PICKED_UP' | 'DELIVERED'; otp?: string; driverLat?: number; driverLng?: number }
+  ) => api.post(`/api/v1/delivery-groups/${groupId}/stops/${stopId}/transition`, payload),
+};
+
 // EngagementController
 export const engagementApi = {
   toggleFavorite: (listingId: number | string) => api.post('/api/v1/favorites/toggle', { listingId }),
@@ -122,6 +151,9 @@ export const adminApi = {
   updateAdminRole: (id: number | string, payload: unknown) => api.post(`/api/v1/admin/users/${id}/admin-role`, payload),
   vouchEarly: (id: number | string, payload: unknown) => api.post(`/api/v1/admin/users/${id}/vouch-early`, payload),
   updateUserRoles: (id: number | string, payload: unknown) => api.post(`/api/v1/admin/users/${id}/roles`, payload),
+  updateGroupDeliveryPolicy: (payload: unknown) => api.put('/api/v1/admin/group-delivery-policy', payload),
+  getDeliveryGroups: () => api.get('/api/v1/admin/delivery-groups'),
+  forceDispatchDeliveryGroup: (id: number | string) => api.post(`/api/v1/admin/delivery-groups/${id}/dispatch`),
 };
 
 // PaymentController (Chapa & Payo)

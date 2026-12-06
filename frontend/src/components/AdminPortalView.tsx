@@ -14,6 +14,7 @@ import {
   Power,
   Printer,
   RefreshCw,
+  Route,
   ShieldCheck,
   ShieldOff,
   Trash2,
@@ -28,9 +29,11 @@ import type {
   CategoryDocumentRequirement,
   CommissionRecord,
   DbUserRecord,
+  DeliveryGroupRecord,
   DeliveryRecord,
   DocumentType,
   GovernmentTaxReport,
+  GroupDeliveryPolicy,
   Listing,
   OnboardingGovernance,
   OrderRecord,
@@ -50,6 +53,7 @@ import { useAuth } from '../context/AuthContext.tsx';
 
 interface AdminPortalViewProps {
   policy: PlatformPolicy;
+  groupDeliveryPolicy?: GroupDeliveryPolicy;
   governance: OnboardingGovernance;
   language: AppLanguage;
   onRefreshCatalog: () => void;
@@ -68,6 +72,7 @@ const ALL_PLATFORM_ROLES = [
 
 export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   policy,
+  groupDeliveryPolicy,
   governance,
   language,
   onRefreshCatalog,
@@ -90,6 +95,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [deliveries, setDeliveries] = useState<DeliveryRecord[]>([]);
+  const [deliveryGroups, setDeliveryGroups] = useState<DeliveryGroupRecord[]>([]);
   const [commissions, setCommissions] = useState<CommissionRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
 
@@ -150,6 +156,22 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const [ridePerKm, setRidePerKm] = useState(policy.ridePerKmRate);
   const [matchRadiusKm, setMatchRadiusKm] = useState(policy.deliveryMatchRadiusKm ?? 5);
 
+  // Smart Group Delivery policy edit state
+  const [grpEnabled, setGrpEnabled] = useState(groupDeliveryPolicy?.enabled ?? true);
+  const [grpMaxDistKm, setGrpMaxDistKm] = useState(groupDeliveryPolicy?.maxGroupingDistanceKm ?? 3.5);
+  const [grpMaxDetourRatio, setGrpMaxDetourRatio] = useState(groupDeliveryPolicy?.maxDetourRatio ?? 1.35);
+  const [grpMaxOrders, setGrpMaxOrders] = useState(groupDeliveryPolicy?.maxOrdersPerGroup ?? 5);
+  const [grpMaxWaitMin, setGrpMaxWaitMin] = useState(groupDeliveryPolicy?.maxWaitMinutes ?? 12);
+  const [grpFeeRule, setGrpFeeRule] = useState(groupDeliveryPolicy?.feeSharingRule ?? 'EQUAL_SPLIT');
+  const [grpDiscountFactor, setGrpDiscountFactor] = useState(groupDeliveryPolicy?.routeDiscountFactor ?? 0.72);
+  const [grpMinSavingsPct, setGrpMinSavingsPct] = useState(groupDeliveryPolicy?.minSavingsPercent ?? 10);
+  const [grpEligibleRoadsText, setGrpEligibleRoadsText] = useState(
+    (groupDeliveryPolicy?.eligibleRoads || []).join(', ')
+  );
+  const [grpEligibleZonesText, setGrpEligibleZonesText] = useState(
+    (groupDeliveryPolicy?.eligibleZones || []).join(', ')
+  );
+
   // Onboarding & Peer QR Governance edit state
   const [minAccountAgeDays, setMinAccountAgeDays] = useState(governance.minAccountAgeDays);
   const [qrExpiryMinutes, setQrExpiryMinutes] = useState(governance.qrExpiryMinutes);
@@ -204,6 +226,20 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     setRequirePeerQrAfterFirstProvider(governance.requirePeerQrAfterFirstProvider);
   }, [governance]);
 
+  useEffect(() => {
+    if (!groupDeliveryPolicy) return;
+    setGrpEnabled(groupDeliveryPolicy.enabled);
+    setGrpMaxDistKm(groupDeliveryPolicy.maxGroupingDistanceKm);
+    setGrpMaxDetourRatio(groupDeliveryPolicy.maxDetourRatio);
+    setGrpMaxOrders(groupDeliveryPolicy.maxOrdersPerGroup);
+    setGrpMaxWaitMin(groupDeliveryPolicy.maxWaitMinutes);
+    setGrpFeeRule(groupDeliveryPolicy.feeSharingRule);
+    setGrpDiscountFactor(groupDeliveryPolicy.routeDiscountFactor);
+    setGrpMinSavingsPct(groupDeliveryPolicy.minSavingsPercent);
+    setGrpEligibleRoadsText((groupDeliveryPolicy.eligibleRoads || []).join(', '));
+    setGrpEligibleZonesText((groupDeliveryPolicy.eligibleZones || []).join(', '));
+  }, [groupDeliveryPolicy]);
+
   const loadAdminData = async () => {
     if (!firebaseUser) return;
     setAccessDeniedMsg(null);
@@ -228,6 +264,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         setOrders(data.orders || []);
         setBookings(data.bookings || []);
         setDeliveries(data.deliveries || []);
+        setDeliveryGroups(Array.isArray(data.deliveryGroups) ? data.deliveryGroups : []);
         setCommissions(data.commissions || []);
         setAuditLogs(data.auditLogs || []);
         const policySetting = Array.isArray(data.settings)
@@ -765,6 +802,50 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       onNotify(err?.response?.data?.error || 'Could not update platform commission account.');
     } finally {
       setSavingCommAcct(false);
+    }
+  };
+
+  const handleSaveGroupDeliveryPolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyKey('group-policy-save');
+    try {
+      const parseCommaList = (raw: string) =>
+        raw
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+      await adminApi.updateGroupDeliveryPolicy({
+        enabled: grpEnabled,
+        maxGroupingDistanceKm: Number(grpMaxDistKm),
+        maxDetourRatio: Number(grpMaxDetourRatio),
+        maxOrdersPerGroup: Number(grpMaxOrders),
+        maxWaitMinutes: Number(grpMaxWaitMin),
+        feeSharingRule: grpFeeRule,
+        routeDiscountFactor: Number(grpDiscountFactor),
+        minSavingsPercent: Number(grpMinSavingsPct),
+        eligibleRoads: parseCommaList(grpEligibleRoadsText),
+        eligibleZones: parseCommaList(grpEligibleZonesText),
+      });
+      onNotify('Smart Group Delivery routing and fee-sharing policy saved.');
+      onRefreshCatalog();
+      loadAdminData();
+    } catch (err: any) {
+      onNotify(err?.response?.data?.error || 'Could not update Smart Group Delivery policy.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleForceDispatchGroup = async (groupId: number, groupCode: string) => {
+    setBusyKey(`grp-dispatch-${groupId}`);
+    try {
+      await adminApi.forceDispatchDeliveryGroup(groupId);
+      onNotify(`Batch ${groupCode} force-dispatched to partner queue.`);
+      loadAdminData();
+    } catch (err: any) {
+      onNotify(err?.response?.data?.error || 'Could not force dispatch batch.');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -3044,6 +3125,260 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 : 'Save Single Platform Commission Account'}
             </button>
           </form>
+
+          {/* Smart Group Delivery Policy & Live Batch Monitor */}
+          <form
+            onSubmit={handleSaveGroupDeliveryPolicy}
+            className="space-y-4 rounded-2xl border border-[#176B52]/25 bg-white p-4 sm:p-6 lg:col-span-2"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#172B3A]/10 pb-3">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#172B3A]">
+                  <Route className="h-5 w-5 text-[#176B52]" />
+                  Smart Group Delivery Policy (Same Road / Corridor Batching)
+                </h2>
+                <p className="mt-1 text-xs text-[#172B3A]/65">
+                  Configure grouping radius, road-network detour ratio, waiting time before automatic
+                  dispatch, and fair fee distribution rule across Ethiopia corridors.
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#176B52]/25 bg-emerald-50/60 px-3 py-2 text-xs font-semibold text-[#176B52]">
+                <input
+                  type="checkbox"
+                  checked={grpEnabled}
+                  onChange={(e) => setGrpEnabled(e.target.checked)}
+                  className="h-4 w-4 accent-[#176B52]"
+                />
+                Group Delivery Enabled
+              </label>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              <div>
+                <label className="block text-xs font-medium text-[#172B3A]/75">
+                  Max Grouping Radius (km)
+                </label>
+                <input
+                  type="number"
+                  step={0.1}
+                  min={0.5}
+                  max={25}
+                  value={grpMaxDistKm}
+                  onChange={(e) => setGrpMaxDistKm(Number(e.target.value))}
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#172B3A]/75">
+                  Max Road Detour Ratio
+                </label>
+                <input
+                  type="number"
+                  step={0.05}
+                  min={1.05}
+                  max={2.5}
+                  value={grpMaxDetourRatio}
+                  onChange={(e) => setGrpMaxDetourRatio(Number(e.target.value))}
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#172B3A]/75">
+                  Max Orders / Batch
+                </label>
+                <input
+                  type="number"
+                  min={2}
+                  max={12}
+                  value={grpMaxOrders}
+                  onChange={(e) => setGrpMaxOrders(Number(e.target.value))}
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#172B3A]/75">
+                  Max Wait Window (min)
+                </label>
+                <input
+                  type="number"
+                  min={2}
+                  max={60}
+                  value={grpMaxWaitMin}
+                  onChange={(e) => setGrpMaxWaitMin(Number(e.target.value))}
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#172B3A]/75">
+                  Fee Sharing Rule
+                </label>
+                <select
+                  value={grpFeeRule}
+                  onChange={(e) => setGrpFeeRule(e.target.value)}
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-medium"
+                >
+                  <option value="EQUAL_SPLIT">Equal Split</option>
+                  <option value="DISTANCE_WEIGHTED">Distance Weighted</option>
+                  <option value="BASE_PLUS_MARGINAL">Base + Marginal</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#172B3A]/75">
+                  Route Discount Factor
+                </label>
+                <input
+                  type="number"
+                  step={0.02}
+                  min={0.35}
+                  max={0.95}
+                  value={grpDiscountFactor}
+                  onChange={(e) => setGrpDiscountFactor(Number(e.target.value))}
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#172B3A]/75">
+                  Min Customer Savings (%)
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  max={60}
+                  value={grpMinSavingsPct}
+                  onChange={(e) => setGrpMinSavingsPct(Number(e.target.value))}
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#172B3A]/75">
+                  Eligible Sub-Cities (Optional CSV)
+                </label>
+                <input
+                  type="text"
+                  value={grpEligibleZonesText}
+                  onChange={(e) => setGrpEligibleZonesText(e.target.value)}
+                  placeholder="All if empty (e.g. Bole, Yeka)"
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#172B3A]/75">
+                Eligible Roads / Corridors (Optional comma-separated; leave empty for all roads)
+              </label>
+              <input
+                type="text"
+                value={grpEligibleRoadsText}
+                onChange={(e) => setGrpEligibleRoadsText(e.target.value)}
+                placeholder="e.g. Bole Road, Churchill Avenue, Ring Road"
+                className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={busyKey === 'group-policy-save'}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
+            >
+              {busyKey === 'group-policy-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {busyKey === 'group-policy-save'
+                ? 'Saving Group Policy...'
+                : 'Save Smart Group Delivery Policy'}
+            </button>
+          </form>
+
+          <div className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[#172B3A]">
+                  Grouped Road Delivery Batches ({deliveryGroups.length})
+                </h2>
+                <p className="text-xs text-[#172B3A]/65">
+                  Monitor active road corridors, combined payouts, customer savings, and force
+                  dispatch forming batches early when needed.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadAdminData}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Refresh Batches
+              </button>
+            </div>
+
+            {deliveryGroups.length === 0 ? (
+              <p className="py-8 text-center text-xs text-[#172B3A]/60">
+                No grouped delivery batches created yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[780px] text-left text-xs">
+                  <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
+                    <tr>
+                      <th className="px-3 py-2.5 font-semibold">Batch &amp; Status</th>
+                      <th className="px-3 py-2.5 font-semibold">Road Corridor</th>
+                      <th className="px-3 py-2.5 font-semibold">Stops</th>
+                      <th className="px-3 py-2.5 font-semibold">Combined Fee / Saved</th>
+                      <th className="px-3 py-2.5 font-semibold">Partner</th>
+                      <th className="px-3 py-2.5 text-right font-semibold">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#172B3A]/10">
+                    {deliveryGroups.map((g) => (
+                      <tr key={g.id} className="hover:bg-[#F4F6F5]/50">
+                        <td className="px-3 py-2.5">
+                          <p className="font-mono font-bold text-[#172B3A]">{g.groupCode}</p>
+                          <p className="text-[11px] font-semibold text-[#176B52]">
+                            {g.status.replace(/_/g, ' ')}
+                          </p>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <p className="font-medium text-[#172B3A]">{g.roadName}</p>
+                          <p className="text-[11px] text-[#172B3A]/60">
+                            {g.zoneName || 'Addis Ababa'} · {g.totalRouteDistanceKm || '—'} km
+                          </p>
+                        </td>
+                        <td className="px-3 py-2.5 font-mono tabular-nums">
+                          {g.memberCount}/{g.maxCapacity}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono tabular-nums">
+                          <p className="font-semibold text-[#172B3A]">
+                            {formatEtb(g.combinedRouteFee || 0)}
+                          </p>
+                          <p className="text-[11px] text-[#176B52]">
+                            Saved {formatEtb(g.totalSavingsEtb || 0)}
+                          </p>
+                        </td>
+                        <td className="px-3 py-2.5 text-[11px]">
+                          {g.driverName || 'Unassigned'}
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          {g.status === 'FORMING' ? (
+                            <button
+                              type="button"
+                              disabled={busyKey === `grp-dispatch-${g.id}`}
+                              onClick={() => handleForceDispatchGroup(g.id, g.groupCode)}
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded-md bg-[#172B3A] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#176B52] disabled:opacity-60"
+                            >
+                              {busyKey === `grp-dispatch-${g.id}` && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                              Force Dispatch
+                            </button>
+                          ) : (
+                            <span className="font-mono text-[11px] text-[#172B3A]/55">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

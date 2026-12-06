@@ -306,6 +306,15 @@ export interface OrderRecord {
     estimatedTotalLossOnReturnEtb?: number;
     returnPolicyNote?: string;
   } | null;
+  deliveryMode?: 'STANDARD' | 'GROUP' | string | null;
+  deliveryGroupId?: number | null;
+  originalDeliveryFee?: string | number | null;
+  sharedDeliveryFee?: string | number | null;
+  deliverySavings?: string | number | null;
+  roadName?: string | null;
+  normalizedRoadKey?: string | null;
+  stopSequence?: number | null;
+  groupWaitExpiresAt?: string | null;
   createdAt: string;
 }
 
@@ -383,6 +392,15 @@ export interface DeliveryRecord {
   conflictResolution?: string | null;
   conflictResolvedAt?: string | null;
   paymentDetails?: DeliveryPaymentSummary | null;
+  deliveryMode?: 'STANDARD' | 'GROUP' | string | null;
+  deliveryGroupId?: number | null;
+  originalDeliveryFee?: string | number | null;
+  sharedDeliveryFee?: string | number | null;
+  deliverySavings?: string | number | null;
+  roadName?: string | null;
+  normalizedRoadKey?: string | null;
+  stopSequence?: number | null;
+  groupWaitExpiresAt?: string | null;
   status: string;
   createdAt: string;
 }
@@ -777,4 +795,118 @@ export interface PaymentInitTarget {
   referenceCode: string;
   title: string;
   amountEtb: number;
+}
+
+export interface GroupDeliveryPolicy {
+  enabled: boolean;
+  maxGroupingDistanceKm: number;
+  maxDetourRatio: number;
+  maxOrdersPerGroup: number;
+  maxWaitMinutes: number;
+  feeSharingRule: 'EQUAL_SPLIT' | 'DISTANCE_WEIGHTED' | 'BASE_PLUS_MARGINAL' | string;
+  routeDiscountFactor: number;
+  minSavingsPercent: number;
+  eligibleRoads: string[];
+  eligibleZones: string[];
+}
+
+export interface GroupDeliveryQuote {
+  eligible: boolean;
+  reason?: string | null;
+  sourceType?: string;
+  standardDeliveryFee: number | string;
+  sharedDeliveryFee: number | string;
+  projectedMultiMemberFee?: number | string | null;
+  savingsEtb: number | string;
+  savingsPercent: number;
+  roadName: string;
+  normalizedRoadKey?: string;
+  subCity?: string;
+  matchedExistingGroup?: boolean;
+  matchingGroupCode?: string | null;
+  matchingGroupId?: number | null;
+  currentMemberCount?: number;
+  maxCapacity?: number;
+  waitExpiresAt?: string | null;
+  maxWaitMinutes?: number;
+  feeSharingRule?: string;
+  standardEstimatedMinutes?: number;
+  estimatedDeliveryMinutes?: number;
+}
+
+export interface DeliveryGroupStopRecord {
+  id: number;
+  deliveryGroupId: number;
+  orderId?: number | null;
+  deliveryRequestId?: number | null;
+  orderNumberOrCode: string;
+  customerUid: string;
+  customerName: string;
+  businessId?: number | null;
+  pickupLabel: string;
+  pickupLat?: number | string | null;
+  pickupLng?: number | string | null;
+  dropoffLabel: string;
+  dropoffLat?: number | string | null;
+  dropoffLng?: number | string | null;
+  roadName?: string | null;
+  subCity?: string | null;
+  stopSequence: number;
+  stopType?: string;
+  individualDistanceKm?: number | string | null;
+  originalDeliveryFee: number | string;
+  sharedDeliveryFee: number | string;
+  savingsEtb: number | string;
+  refundCreditEtb?: number | string | null;
+  estimatedEtaMinutes?: number | null;
+  stopStatus: 'PENDING' | 'PICKED_UP' | 'DELIVERED' | 'CANCELLED' | string;
+  requiresPickupOtp?: boolean;
+  requiresDeliveryOtp?: boolean;
+  pickupOtp?: string | null;
+  deliveryOtp?: string | null;
+  pickedUpAt?: string | null;
+  deliveredAt?: string | null;
+  canPartnerAdvance?: boolean;
+}
+
+export interface DeliveryGroupRecord {
+  id: number;
+  groupCode: string;
+  status:
+    | 'FORMING'
+    | 'READY_FOR_DISPATCH'
+    | 'ASSIGNED'
+    | 'IN_TRANSIT'
+    | 'COMPLETED'
+    | 'CANCELLED'
+    | string;
+  sourceType: 'ORDER_BATCH' | 'DISPATCH_BATCH' | string;
+  roadKey?: string;
+  roadName: string;
+  zoneName?: string | null;
+  hubLat?: number | string | null;
+  hubLng?: number | string | null;
+  centroidLat?: number | string | null;
+  centroidLng?: number | string | null;
+  routePolyline?: number[][] | null;
+  totalRouteDistanceKm?: number | string | null;
+  estimatedRouteMinutes?: number | null;
+  combinedRouteFee?: number | string | null;
+  originalCombinedFee?: number | string | null;
+  totalSavingsEtb?: number | string | null;
+  feeSharingRule?: string | null;
+  currency?: string;
+  maxCapacity: number;
+  memberCount: number;
+  maxWaitMinutes?: number;
+  waitExpiresAt?: string | null;
+  dispatchedAt?: string | null;
+  driverUid?: string | null;
+  driverName?: string | null;
+  driverLat?: number | string | null;
+  driverLng?: number | string | null;
+  assignedAt?: string | null;
+  completedAt?: string | null;
+  createdAt?: string | null;
+  stops: DeliveryGroupStopRecord[];
 }

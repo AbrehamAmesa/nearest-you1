@@ -81,6 +81,24 @@ public class ReferenceDataInitializer implements ApplicationRunner {
             settingRepo.save(commAcc);
         }
 
+        if (settingRepo.findBySettingKey("group_delivery_policy").isEmpty()) {
+            PlatformSetting groupPolicy = new PlatformSetting();
+            groupPolicy.setSettingKey("group_delivery_policy");
+            Map<String, Object> gpVal = new LinkedHashMap<>();
+            gpVal.put("enabled", true);
+            gpVal.put("maxGroupingDistanceKm", 3.5);
+            gpVal.put("maxDetourRatio", 1.35);
+            gpVal.put("maxOrdersPerGroup", 5);
+            gpVal.put("maxWaitMinutes", 12);
+            gpVal.put("feeSharingRule", "EQUAL_SPLIT");
+            gpVal.put("routeDiscountFactor", 0.72);
+            gpVal.put("minSavingsPercent", 10);
+            gpVal.put("eligibleRoads", List.of());
+            gpVal.put("eligibleZones", List.of());
+            groupPolicy.setSettingValue(gpVal);
+            settingRepo.save(groupPolicy);
+        }
+
         Map<String, DocumentType> docTypeMap = ensureDocumentTypes();
 
         if (categoryRepo.count() == 0) {

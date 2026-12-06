@@ -6,6 +6,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.nearestyou.entity.Booking;
 import com.nearestyou.entity.Business;
 import com.nearestyou.entity.CustomerOrder;
+import com.nearestyou.entity.DeliveryGroup;
 import com.nearestyou.entity.DeliveryRequest;
 import com.nearestyou.entity.JobApplication;
 import com.nearestyou.entity.Message;
@@ -223,5 +224,40 @@ public class LiveChatBroker {
         envelope.put("providerUid", tx.getProviderUid());
         envelope.put("payment", tx);
         sendEnvelopeToTargets(null, envelope, tx.getCustomerUid(), tx.getProviderUid(), ownerUid);
+    }
+
+    public void broadcastDeliveryGroupEvent(DeliveryGroup group, Collection<String> targetUids, String actorUid, String action) {
+        if (group == null) return;
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("id", group.getId());
+        payload.put("groupCode", group.getGroupCode());
+        payload.put("status", group.getStatus());
+        payload.put("sourceType", group.getSourceType());
+        payload.put("roadName", group.getRoadName());
+        payload.put("zoneName", group.getZoneName());
+        payload.put("memberCount", group.getMemberCount());
+        payload.put("maxCapacity", group.getMaxCapacity());
+        payload.put("combinedRouteFee", group.getCombinedRouteFee());
+        payload.put("totalSavingsEtb", group.getTotalSavingsEtb());
+        payload.put("driverUid", group.getDriverUid());
+        payload.put("driverName", group.getDriverName());
+        payload.put("waitExpiresAt", group.getWaitExpiresAt());
+
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("type", "delivery_group:updated");
+        envelope.put("action", action);
+        envelope.put("actorUid", actorUid);
+        envelope.put("group", payload);
+
+        Set<String> allTargets = new LinkedHashSet<>();
+        if (targetUids != null) {
+            for (String u : targetUids) {
+                if (u != null && !u.isBlank()) allTargets.add(u);
+            }
+        }
+        if (group.getDriverUid() != null && !group.getDriverUid().isBlank()) {
+            allTargets.add(group.getDriverUid());
+        }
+        sendEnvelopeToTargets(null, envelope, allTargets.toArray(new String[0]));
     }
 }

@@ -211,6 +211,7 @@ class _ActivityScreenState extends State<ActivityScreen>
                             style: const TextStyle(
                                 fontSize: 11.5, color: AppTheme.primary),
                           ),
+                        _buildOrderGroupBanner(app, o),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
@@ -473,6 +474,7 @@ class _ActivityScreenState extends State<ActivityScreen>
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12,
                                   color: AppTheme.primary)),
+                        _buildDeliveryGroupBanner(app, d),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
@@ -758,6 +760,144 @@ class _ActivityScreenState extends State<ActivityScreen>
                 );
               },
             ),
+    );
+  }
+
+  Widget _buildOrderGroupBanner(AppState app, OrderRecord o) {
+    DeliveryGroupRecord? grp;
+    DeliveryGroupStopRecord? stop;
+    for (final g in app.myDeliveryGroups) {
+      if (g.id == o.deliveryGroupId || g.stops.any((s) => s.orderId == o.id)) {
+        grp = g;
+        for (final s in g.stops) {
+          if (s.orderId == o.id) {
+            stop = s;
+            break;
+          }
+        }
+        break;
+      }
+    }
+    if (o.deliveryMode != 'GROUP' && grp == null) {
+      return const SizedBox.shrink();
+    }
+    final orig = stop?.originalDeliveryFee ?? o.originalDeliveryFee ?? o.deliveryFee;
+    final shared = stop?.sharedDeliveryFee ?? o.sharedDeliveryFee ?? o.deliveryFee;
+    final saved = stop?.savingsEtb ??
+        o.deliverySavings ??
+        (orig > shared ? orig - shared : 0.0);
+    final refundCred = stop?.refundCreditEtb ?? 0.0;
+    return _groupBannerContainer(
+      groupCode: grp?.groupCode ?? '#${o.deliveryGroupId ?? ''}',
+      status: grp?.status,
+      roadName: grp?.roadName ?? o.roadName ?? 'Shared Corridor',
+      stopSequence: stop?.stopSequence ?? o.stopSequence,
+      memberCount: grp?.memberCount,
+      maxCapacity: grp?.maxCapacity,
+      origFee: orig,
+      sharedFee: shared,
+      savedFee: saved,
+      refundCreditEtb: refundCred,
+    );
+  }
+
+  Widget _buildDeliveryGroupBanner(AppState app, DeliveryRecord d) {
+    DeliveryGroupRecord? grp;
+    DeliveryGroupStopRecord? stop;
+    for (final g in app.myDeliveryGroups) {
+      if (g.id == d.deliveryGroupId ||
+          g.stops.any((s) => s.deliveryRequestId == d.id)) {
+        grp = g;
+        for (final s in g.stops) {
+          if (s.deliveryRequestId == d.id) {
+            stop = s;
+            break;
+          }
+        }
+        break;
+      }
+    }
+    if (d.deliveryMode != 'GROUP' && grp == null) {
+      return const SizedBox.shrink();
+    }
+    final orig = stop?.originalDeliveryFee ?? d.originalDeliveryFee ?? d.totalFee;
+    final shared = stop?.sharedDeliveryFee ?? d.sharedDeliveryFee ?? d.totalFee;
+    final saved = stop?.savingsEtb ??
+        d.deliverySavings ??
+        (orig > shared ? orig - shared : 0.0);
+    final refundCred = stop?.refundCreditEtb ?? 0.0;
+    return _groupBannerContainer(
+      groupCode: grp?.groupCode ?? '#${d.deliveryGroupId ?? ''}',
+      status: grp?.status,
+      roadName: grp?.roadName ?? d.roadName ?? 'Shared Corridor',
+      stopSequence: stop?.stopSequence ?? d.stopSequence,
+      memberCount: grp?.memberCount,
+      maxCapacity: grp?.maxCapacity,
+      origFee: orig,
+      sharedFee: shared,
+      savedFee: saved,
+      refundCreditEtb: refundCred,
+    );
+  }
+
+  Widget _groupBannerContainer({
+    required String groupCode,
+    String? status,
+    required String roadName,
+    int? stopSequence,
+    int? memberCount,
+    int? maxCapacity,
+    required double origFee,
+    required double sharedFee,
+    required double savedFee,
+    required double refundCreditEtb,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppTheme.primaryLight.withValues(alpha: 0.42),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.primary.withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.route_rounded,
+                  size: 15, color: AppTheme.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Grouped Route $groupCode${status != null ? ' · ${status.replaceAll('_', ' ')}' : ''}',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.primary),
+                ),
+              ),
+              Text(
+                'Saved ${AppConfig.formatEtb(savedFee)}',
+                style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.primary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'Road: $roadName${stopSequence != null ? ' · Stop #$stopSequence' : ''}${memberCount != null && maxCapacity != null ? ' · $memberCount/$maxCapacity stops' : ''}',
+            style: const TextStyle(fontSize: 11.5, color: AppTheme.ink),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Standard ${AppConfig.formatEtb(origFee)} → Shared ${AppConfig.formatEtb(sharedFee)}${refundCreditEtb > 0 ? ' · Extra join credit: ${AppConfig.formatEtb(refundCreditEtb)}' : ''}',
+            style: const TextStyle(fontSize: 11, color: AppTheme.mutedInk),
+          ),
+        ],
+      ),
     );
   }
 }

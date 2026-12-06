@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.tsx';
 import type {
   BookingRecord,
   ChatMessage,
+  DeliveryGroupRecord,
   DeliveryRecord,
   JobApplicationRecord,
   OrderRecord,
@@ -445,6 +446,18 @@ export interface PaymentSettledWsEvent {
   payment: PaymentTransactionRecord;
 }
 
+export interface DeliveryGroupUpdatedWsEvent {
+  type: 'delivery_group:updated';
+  action?: string;
+  actorUid?: string | null;
+  groupId?: number;
+  groupCode?: string;
+  status?: string;
+  roadName?: string;
+  memberCount?: number;
+  group?: Partial<DeliveryGroupRecord>;
+}
+
 export interface InboxListenerHandlers {
   onIncomingMessage?: (msg: ChatMessage, meta?: IncomingMessageMeta) => void;
   onContractUpdated?: (contract: ServiceContractRecord, event?: ContractUpdatedWsEvent) => void;
@@ -452,6 +465,7 @@ export interface InboxListenerHandlers {
   onBookingUpdated?: (event: BookingUpdatedWsEvent) => void;
   onApplicationUpdated?: (event: ApplicationUpdatedWsEvent) => void;
   onDeliveryUpdated?: (event: DeliveryUpdatedWsEvent) => void;
+  onDeliveryGroupUpdated?: (event: DeliveryGroupUpdatedWsEvent) => void;
   onPaymentSettled?: (event: PaymentSettledWsEvent) => void;
 }
 
@@ -517,6 +531,8 @@ export function useLiveChatInboxListener(
               handlersRef.current.onApplicationUpdated?.(payload as ApplicationUpdatedWsEvent);
             } else if (payload.type === 'delivery:updated' && payload.delivery) {
               handlersRef.current.onDeliveryUpdated?.(payload as DeliveryUpdatedWsEvent);
+            } else if (payload.type === 'delivery_group:updated') {
+              handlersRef.current.onDeliveryGroupUpdated?.(payload as DeliveryGroupUpdatedWsEvent);
             } else if (payload.type === 'payment:settled' && payload.payment) {
               handlersRef.current.onPaymentSettled?.(payload as PaymentSettledWsEvent);
             }

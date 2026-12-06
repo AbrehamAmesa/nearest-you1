@@ -10,6 +10,7 @@ import {
   Pencil,
   Radio,
   Receipt,
+  Route,
   ShieldCheck,
   Star,
   Trash2,
@@ -18,6 +19,7 @@ import type {
   BookingRecord,
   Business,
   ChatThreadSummary,
+  DeliveryGroupRecord,
   DeliveryRecord,
   JobApplicationRecord,
   Listing,
@@ -28,7 +30,7 @@ import type {
 import { formatEtb } from '../utils/geo.ts';
 import { TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 import { formatEtaClock, formatLastSeenStatus } from '../utils/presence.ts';
-import { businessApi, engagementApi, jobSeekerApi, paymentApi } from '../api/index.ts';
+import { businessApi, engagementApi, groupDeliveryApi, jobSeekerApi, paymentApi } from '../api/index.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useLiveChatInboxListener } from '../hooks/useLiveChat.ts';
 import { ContractOfferSection } from './ContractOfferSection.tsx';
@@ -84,6 +86,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
   const [applications, setApplications] = useState<JobApplicationRecord[]>([]);
   const [myJobSeekerAds, setMyJobSeekerAds] = useState<Listing[]>([]);
   const [myPayments, setMyPayments] = useState<PaymentTransactionRecord[]>([]);
+  const [myDeliveryGroups, setMyDeliveryGroups] = useState<DeliveryGroupRecord[]>([]);
   const [favIds, setFavIds] = useState<number[]>([]);
   const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
   const [selectedThreadKey, setSelectedThreadKey] = useState<string | null>(
@@ -165,18 +168,23 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
     onDeliveryUpdated: () => {
       loadWorkspaceRef.current();
     },
+    onDeliveryGroupUpdated: () => {
+      loadWorkspaceRef.current();
+    },
   });
 
   const loadWorkspace = async () => {
     if (!firebaseUser) return;
     setLoading(true);
     try {
-      const [workspaceResult, seekerResult, threadsResult, paymentsResult] = await Promise.allSettled([
-        authFetch('/api/v1/me/workspace'),
-        jobSeekerApi.getMine(),
-        engagementApi.getChatThreads(),
-        paymentApi.getMine(),
-      ]);
+      const [workspaceResult, seekerResult, threadsResult, paymentsResult, groupsResult] =
+        await Promise.allSettled([
+          authFetch('/api/v1/me/workspace'),
+          jobSeekerApi.getMine(),
+          engagementApi.getChatThreads(),
+          paymentApi.getMine(),
+          groupDeliveryApi.getMine(),
+        ]);
       if (workspaceResult.status === 'fulfilled' && workspaceResult.value.ok) {
         const data = await workspaceResult.value.json();
         setOrders(data.orders || []);
@@ -197,6 +205,12 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
       }
       if (paymentsResult.status === 'fulfilled') {
         setMyPayments(Array.isArray(paymentsResult.value.data) ? paymentsResult.value.data : []);
+      }
+      if (groupsResult.status === 'fulfilled') {
+        const grpList = Array.isArray(groupsResult.value.data?.groups)
+          ? groupsResult.value.data.groups
+          : [];
+        setMyDeliveryGroups(grpList);
       }
     } catch (err) {
       console.error(err);
@@ -597,6 +611,53 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         )}
                       </div>
 
+                      {(() => {
+                        const grp = myDeliveryGroups.find(
+                          (g) =>
+                            g.id === ord.deliveryGroupId ||
+                            g.stops?.some((s) => s.orderId === ord.id)
+                        );
+                        const stop = grp?.stops?.find((s) => s.orderId === ord.id);
+                        if (ord.deliveryMode !== 'GROUP' && !grp) return null;
+                        const origFee = Number(
+                          stop?.originalDeliveryFee ?? ord.originalDeliveryFee ?? ord.deliveryFee ?? 0
+                        );
+                        const sharedFee = Number(
+                          stop?.sharedDeliveryFee ?? ord.sharedDeliveryFee ?? ord.deliveryFee ?? 0
+                        );
+                        const savedFee = Number(
+                          stop?.savingsEtb ?? ord.deliverySavings ?? Math.max(0, origFee - sharedFee)
+                        );
+                        const refundCred = Number(stop?.refundCreditEtb ?? 0);
+                        return (
+                          <div className="mt-3 rounded-lg border border-[#176B52]/25 bg-emerald-50/45 p-3 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
+                                <Route className="h-3.5 w-3.5" />
+                                Grouped Route {grp?.groupCode || `#${ord.deliveryGroupId || ''}`}
+                                {grp?.status ? ` · ${grp.status.replace(/_/g, ' ')}` : ''}
+                              </span>
+                              <span className="font-mono text-[11px] font-bold tabular-nums text-[#176B52]">
+                                Saved {formatEtb(savedFee)}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[11px] text-[#172B3A]/75">
+                              Road: <strong>{grp?.roadName || ord.roadName || 'Shared Corridor'}</strong>
+                              {stop?.stopSequence || ord.stopSequence
+                                ? ` · Stop #${stop?.stopSequence ?? ord.stopSequence}`
+                                : ''}
+                              {grp ? ` · ${grp.memberCount}/${grp.maxCapacity} stops` : ''}
+                            </p>
+                            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#172B3A]/70">
+                              Standard {formatEtb(origFee)} → Shared {formatEtb(sharedFee)}
+                              {refundCred > 0
+                                ? ` · Extra group-join credit: ${formatEtb(refundCred)}`
+                                : ''}
+                            </p>
+                          </div>
+                        );
+                      })()}
+
                       <div className="mt-4 flex flex-wrap justify-end gap-2">
                         {(ord.paymentMethod === 'CHAPA' || ord.paymentMethod === 'PAYO') &&
                           ord.paymentStatus === 'PENDING_PAYMENT' &&
@@ -642,6 +703,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                                         grossAmount: ord.totalAmount,
                                         taxAmount: ord.taxAmount,
                                         createdAt: ord.createdAt,
+                                        deliveryMode: ord.deliveryMode,
+                                        originalDeliveryFee: ord.originalDeliveryFee,
+                                        sharedDeliveryFee: ord.sharedDeliveryFee,
+                                        deliverySavings: ord.deliverySavings,
+                                        roadName: ord.roadName,
                                       },
                                 })
                               }
@@ -925,6 +991,53 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                       </span>
                     </div>
 
+                    {(() => {
+                      const grp = myDeliveryGroups.find(
+                        (g) =>
+                          g.id === d.deliveryGroupId ||
+                          g.stops?.some((s) => s.deliveryRequestId === d.id)
+                      );
+                      const stop = grp?.stops?.find((s) => s.deliveryRequestId === d.id);
+                      if (d.deliveryMode !== 'GROUP' && !grp) return null;
+                      const origFee = Number(
+                        stop?.originalDeliveryFee ?? d.originalDeliveryFee ?? d.totalFee ?? 0
+                      );
+                      const sharedFee = Number(
+                        stop?.sharedDeliveryFee ?? d.sharedDeliveryFee ?? d.totalFee ?? 0
+                      );
+                      const savedFee = Number(
+                        stop?.savingsEtb ?? d.deliverySavings ?? Math.max(0, origFee - sharedFee)
+                      );
+                      const refundCred = Number(stop?.refundCreditEtb ?? 0);
+                      return (
+                        <div className="rounded-lg border border-[#176B52]/25 bg-emerald-50/45 p-3 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
+                              <Route className="h-3.5 w-3.5" />
+                              Grouped Route {grp?.groupCode || `#${d.deliveryGroupId || ''}`}
+                              {grp?.status ? ` · ${grp.status.replace(/_/g, ' ')}` : ''}
+                            </span>
+                            <span className="font-mono text-[11px] font-bold tabular-nums text-[#176B52]">
+                              Saved {formatEtb(savedFee)}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-[#172B3A]/75">
+                            Road: <strong>{grp?.roadName || d.roadName || 'Shared Corridor'}</strong>
+                            {stop?.stopSequence || d.stopSequence
+                              ? ` · Stop #${stop?.stopSequence ?? d.stopSequence}`
+                              : ''}
+                            {grp ? ` · ${grp.memberCount}/${grp.maxCapacity} stops` : ''}
+                          </p>
+                          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#172B3A]/70">
+                            Standard {formatEtb(origFee)} → Shared {formatEtb(sharedFee)}
+                            {refundCred > 0
+                              ? ` · Extra group-join credit: ${formatEtb(refundCred)}`
+                              : ''}
+                          </p>
+                        </div>
+                      );
+                    })()}
+
                     {d.status === 'DISPUTED' || d.escrowStatus === 'FROZEN_DISPUTE' ? (
                       <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900">
                         <div className="flex items-start gap-2 font-semibold">
@@ -1045,6 +1158,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                                       taxAmount: d.taxAmount,
                                       escrowStatus: d.escrowStatus,
                                       createdAt: d.createdAt,
+                                      deliveryMode: d.deliveryMode,
+                                      originalDeliveryFee: d.originalDeliveryFee,
+                                      sharedDeliveryFee: d.sharedDeliveryFee,
+                                      deliverySavings: d.deliverySavings,
+                                      roadName: d.roadName,
                                     },
                               })
                             }

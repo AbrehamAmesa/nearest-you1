@@ -4,6 +4,7 @@ import com.nearestyou.dto.NearestYouDtos.*;
 import com.nearestyou.entity.*;
 import com.nearestyou.security.UserPrincipal;
 import com.nearestyou.service.AdminGovernanceService;
+import com.nearestyou.service.GroupDeliveryService;
 import com.nearestyou.service.PaymentGatewayService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -11,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -20,13 +22,16 @@ public class AdminPortalController {
 
     private final AdminGovernanceService adminGovernanceService;
     private final PaymentGatewayService paymentGatewayService;
+    private final GroupDeliveryService groupDeliveryService;
 
     public AdminPortalController(
             AdminGovernanceService adminGovernanceService,
-            PaymentGatewayService paymentGatewayService
+            PaymentGatewayService paymentGatewayService,
+            GroupDeliveryService groupDeliveryService
     ) {
         this.adminGovernanceService = adminGovernanceService;
         this.paymentGatewayService = paymentGatewayService;
+        this.groupDeliveryService = groupDeliveryService;
     }
 
     @GetMapping("/portal")
@@ -215,5 +220,26 @@ public class AdminPortalController {
             @Valid @RequestBody UpdateUserRolesRequest req
     ) {
         return adminGovernanceService.updateUserRoles(principal, id, req.roles());
+    }
+
+    @PutMapping("/group-delivery-policy")
+    public PlatformSetting updateGroupDeliveryPolicy(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody GroupDeliveryPolicyRequest req
+    ) {
+        return groupDeliveryService.updateGroupDeliveryPolicy(principal, req);
+    }
+
+    @GetMapping("/delivery-groups")
+    public List<Map<String, Object>> getAllDeliveryGroups() {
+        return groupDeliveryService.getAllGroupsForAdmin();
+    }
+
+    @PostMapping("/delivery-groups/{id}/dispatch")
+    public Map<String, Object> forceDispatchDeliveryGroup(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id
+    ) {
+        return groupDeliveryService.forceDispatchGroup(principal, id);
     }
 }
