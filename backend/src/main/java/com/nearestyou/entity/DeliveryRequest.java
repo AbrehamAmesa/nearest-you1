@@ -153,7 +153,7 @@ public class DeliveryRequest {
     @Column(nullable = false)
     private String status = "REQUESTED";
 
-    @Column(name = "delivery_mode", nullable = false)
+    @Column(name = "delivery_mode")
     private String deliveryMode = "STANDARD";
 
     @Column(name = "delivery_group_id")
@@ -182,6 +182,17 @@ public class DeliveryRequest {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    @PrePersist
+    @PreUpdate
+    public void ensureDefaults() {
+        if (this.deliveryMode == null || this.deliveryMode.isBlank()) {
+            this.deliveryMode = "STANDARD";
+        }
+        if (this.deliverySavings == null) {
+            this.deliverySavings = BigDecimal.ZERO;
+        }
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -318,8 +329,12 @@ public class DeliveryRequest {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
-    public String getDeliveryMode() { return deliveryMode; }
-    public void setDeliveryMode(String deliveryMode) { this.deliveryMode = deliveryMode; }
+    public String getDeliveryMode() {
+        return (deliveryMode != null && !deliveryMode.isBlank()) ? deliveryMode : "STANDARD";
+    }
+    public void setDeliveryMode(String deliveryMode) {
+        this.deliveryMode = (deliveryMode != null && !deliveryMode.isBlank()) ? deliveryMode : "STANDARD";
+    }
 
     public Long getDeliveryGroupId() { return deliveryGroupId; }
     public void setDeliveryGroupId(Long deliveryGroupId) { this.deliveryGroupId = deliveryGroupId; }
@@ -330,8 +345,12 @@ public class DeliveryRequest {
     public BigDecimal getSharedDeliveryFee() { return sharedDeliveryFee; }
     public void setSharedDeliveryFee(BigDecimal sharedDeliveryFee) { this.sharedDeliveryFee = sharedDeliveryFee; }
 
-    public BigDecimal getDeliverySavings() { return deliverySavings; }
-    public void setDeliverySavings(BigDecimal deliverySavings) { this.deliverySavings = deliverySavings; }
+    public BigDecimal getDeliverySavings() {
+        return deliverySavings != null ? deliverySavings : BigDecimal.ZERO;
+    }
+    public void setDeliverySavings(BigDecimal deliverySavings) {
+        this.deliverySavings = deliverySavings != null ? deliverySavings : BigDecimal.ZERO;
+    }
 
     public String getRoadName() { return roadName; }
     public void setRoadName(String roadName) { this.roadName = roadName; }

@@ -551,7 +551,10 @@ public class GroupDeliveryService {
         List<DeliveryGroupStop> myStops = stopRepo.findByCustomerUidOrderByCreatedAtDesc(principal.uid());
         Set<Long> groupIds = new LinkedHashSet<>();
         for (DeliveryGroupStop s : myStops) groupIds.add(s.getDeliveryGroupId());
-        List<DeliveryGroup> groups = groupIds.isEmpty() ? List.of() : groupRepo.findAllById(groupIds);
+        if (groupIds.isEmpty()) {
+            return Map.of("groups", List.of());
+        }
+        List<DeliveryGroup> groups = new ArrayList<>(groupRepo.findAllById(groupIds));
         groups.sort(Comparator.comparing(DeliveryGroup::getCreatedAt).reversed());
         return Map.of("groups", serializeGroupsWithStops(groups, principal, false));
     }
@@ -1549,7 +1552,7 @@ public class GroupDeliveryService {
         m.put("hubLng", g.getHubLng());
         m.put("centroidLat", g.getCentroidLat());
         m.put("centroidLng", g.getCentroidLng());
-        m.put("routePolyline", g.getRoutePolylineJson());
+        m.put("routePolyline", g.getRoutePolylineJson() != null ? g.getRoutePolylineJson() : List.of());
         m.put("totalRouteDistanceKm", g.getTotalRouteDistanceKm());
         m.put("estimatedRouteMinutes", g.getEstimatedRouteMinutes());
         m.put("combinedRouteFee", g.getCombinedRouteFee());
