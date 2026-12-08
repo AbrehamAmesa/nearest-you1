@@ -5,6 +5,7 @@ import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/listing_policy.dart';
+import '../widgets/design_system.dart';
 import '../widgets/smart_image.dart';
 
 class CompareSheet extends StatelessWidget {
@@ -14,9 +15,9 @@ class CompareSheet extends StatelessWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => const CompareSheet(),
     );
@@ -46,30 +47,19 @@ class CompareSheet extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.border,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
+            const NySheetHandle(),
             const SizedBox(height: 12),
             Text(
-              'Compare Listings (${items.length}/3)',
+              'Compare (${items.length}/3)',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const Divider(),
             Expanded(
               child: items.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Tap "+ Compare" on up to 3 listings to compare price, distance, tax & delivery.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppTheme.mutedInk),
-                      ),
+                  ? const NyEmptyState(
+                      icon: Icons.compare_arrows_rounded,
+                      title: 'Nothing to compare yet',
+                      subtitle: 'Select up to 3 listings to compare.',
                     )
                   : ListView(
                       controller: scrollCtrl,

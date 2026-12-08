@@ -42,9 +42,9 @@ class PaymentGatewaySheet extends StatefulWidget {
     return showModalBottomSheet<PaymentTransactionRecord?>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => PaymentGatewaySheet(
         gateway: gateway,

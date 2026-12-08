@@ -3,17 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import '../core/config/app_config.dart';
 import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/listing_policy.dart';
-import '../widgets/loading_helpers.dart';
-import '../widgets/smart_image.dart';
+import '../widgets/design_system.dart';
 import 'auth_sheet.dart';
 import 'compare_sheet.dart';
 import 'image_search_sheet.dart';
-import 'job_seeker_advertise_sheet.dart';
 import 'listing_detail_sheet.dart';
 
 class DiscoverScreen extends StatefulWidget {
@@ -29,13 +26,23 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   String _debouncedQuery = '';
   int? _selectedCategoryId;
   bool _showMap = false;
-  String _sortBy = 'distance'; // distance | price_asc | price_desc | rating | newest
-  double? _radiusKm; // null = All Addis
+  String _sortBy = 'NEAREST'; // NEAREST | PRICE_ASC | PRICE_DESC | RATING
+  double? _radiusKm;
   String _listingTypeFilter = 'ALL';
   bool _faydaOnly = false;
-  bool _liveGpsOnly = false;
   bool _deliveryOnly = false;
-  bool _discountedOnly = false;
+  bool _searchingServer = false;
+  List<RecommendedItem>? _serverResults;
+  int _lastExploreSignal = -1;
+
+  static const _suggestions = [
+    'Coffee',
+    'Plumber',
+    'Electrician',
+    'Restaurant',
+    'Car Rental',
+    'Cleaning',
+  ];
 
   @override
   void dispose() {
@@ -44,18 +51,95 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     super.dispose();
   }
 
+  void _syncPendingExplore(AppState app) {
+    if (app.exploreNavSignal == _lastExploreSignal) return;
+    _lastExploreSignal = app.exploreNavSignal;
+
+    final pendingQ = app.explorePendingQuery;
+    final pendingType = app.explorePendingListingType;
+    final pendingCat = app.explorePendingCategoryId;
+    app.consumeExploreFilters();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        if (pendingQ != null) {
+          _searchCtrl.text = pendingQ;
+          _debouncedQuery = pendingQ.trim().toLowerCase();
+        }
+        _listingTypeFilter = pendingType ?? 'ALL';
+        _selectedCategoryId = pendingCat;
+      });
+      _runServerSearch();
+    });
+  }
+
   void _onSearchChanged(String val) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 220), () {
-      if (mounted) {
-        setState(() => _debouncedQuery = val.trim().toLowerCase());
-      }
+    _searchDebounce = Timer(const Duration(milliseconds: 280), () {
+      if (!mounted) return;
+      setState(() => _debouncedQuery = val.trim().toLowerCase());
+      _runServerSearch();
     });
     setState(() {});
   }
 
-  List<({Listing listing, Business business, double distanceKm})> _filteredListings(
+  Future<void> _runServerSearch() async {
+    final app = context.read<AppState>();
+    final hasCriteria = _debouncedQuery.isNotEmpty ||
+        _selectedCategoryId != null ||
+        _listingTypeFilter != 'ALL' ||
+        _radiusKm != null ||
+        _faydaOnly ||
+        _sortBy != 'NEAREST';
+
+    if (!hasCriteria) {
+      if (_serverResults != null && mounted) {
+        setState(() => _serverResults = null);
+      }
+      return;
+    }
+
+    setState(() => _searchingServer = true);
+    try {
+      final results = await app.api.searchListings(
+        q: _debouncedQuery.isEmpty ? null : _debouncedQuery,
+        categoryId: _selectedCategoryId,
+        listingType: _listingTypeFilter == 'ALL' ? null : _listingTypeFilter,
+        lat: app.userLat,
+        lng: app.userLng,
+        radiusKm: _radiusKm,
+        verifiedOnly: _faydaOnly ? true : null,
+        sortBy: _sortBy,
+      );
+      if (mounted) {
+        setState(() {
+          _serverResults = results;
+          _searchingServer = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _serverResults = null;
+          _searchingServer = false;
+        });
+      }
+    }
+  }
+
+  List<({Listing listing, Business business, double distanceKm})> _results(
       AppState app) {
+    if (_serverResults != null && !_deliveryOnly) {
+      return _serverResults!
+          .map((r) => (
+                listing: r.listing,
+                business: r.business,
+                distanceKm: r.distanceKm ?? app.distanceToBusinessKm(r.business),
+              ))
+          .toList();
+    }
+
     final q = _debouncedQuery;
     final out = <({Listing listing, Business business, double distanceKm})>[];
 
@@ -71,17 +155,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         continue;
       }
       if (_faydaOnly && !b.faydaVerified) continue;
-      if (_liveGpsOnly && !b.liveLocationActive) continue;
-      final pol = ListingCommercialPolicy.fromListing(
-        listingType: l.listingType,
-        metadata: l.metadata,
-      );
-      if (_deliveryOnly && !pol.deliveryAvailable) continue;
-      if (_discountedOnly &&
-          !(l.discountPrice != null &&
-              l.discountPrice! > 0 &&
-              l.discountPrice! < l.basePrice)) {
-        continue;
+      if (_deliveryOnly) {
+        final pol = ListingCommercialPolicy.fromListing(
+          listingType: l.listingType,
+          metadata: l.metadata,
+        );
+        if (!pol.deliveryAvailable) continue;
       }
 
       final distKm = app.distanceToBusinessKm(b);
@@ -98,21 +177,18 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
 
     switch (_sortBy) {
-      case 'price_asc':
+      case 'PRICE_ASC':
         out.sort((a, b) =>
             a.listing.effectivePrice.compareTo(b.listing.effectivePrice));
         break;
-      case 'price_desc':
+      case 'PRICE_DESC':
         out.sort((a, b) =>
             b.listing.effectivePrice.compareTo(a.listing.effectivePrice));
         break;
-      case 'rating':
+      case 'RATING':
         out.sort((a, b) => b.listing.ratingAvg.compareTo(a.listing.ratingAvg));
         break;
-      case 'newest':
-        out.sort((a, b) => b.listing.id.compareTo(a.listing.id));
-        break;
-      case 'distance':
+      case 'NEAREST':
       default:
         out.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
         break;
@@ -120,51 +196,77 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return out;
   }
 
+  bool get _hasActiveFilters =>
+      _selectedCategoryId != null ||
+      _listingTypeFilter != 'ALL' ||
+      _radiusKm != null ||
+      _faydaOnly ||
+      _deliveryOnly ||
+      _sortBy != 'NEAREST';
+
+  void _resetAll() {
+    _searchDebounce?.cancel();
+    _searchCtrl.clear();
+    setState(() {
+      _debouncedQuery = '';
+      _selectedCategoryId = null;
+      _listingTypeFilter = 'ALL';
+      _radiusKm = null;
+      _faydaOnly = false;
+      _deliveryOnly = false;
+      _sortBy = 'NEAREST';
+      _serverResults = null;
+    });
+  }
+
   void _openFilterSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => StatefulBuilder(
         builder: (ctx, setSheet) => Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Filters & Sort',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
+                const NySheetHandle(),
+                const SizedBox(height: 14),
+                const Text(
+                  'Filter & Sort',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   value: _sortBy,
-                  decoration: const InputDecoration(labelText: 'Sort Order'),
+                  decoration: const InputDecoration(labelText: 'Sort by'),
                   items: const [
+                    DropdownMenuItem(value: 'NEAREST', child: Text('Nearest')),
                     DropdownMenuItem(
-                        value: 'distance', child: Text('Nearest Distance First')),
+                        value: 'PRICE_ASC', child: Text('Price: Low to High')),
                     DropdownMenuItem(
-                        value: 'price_asc', child: Text('Lowest Price (ETB)')),
-                    DropdownMenuItem(
-                        value: 'price_desc', child: Text('Highest Price (ETB)')),
-                    DropdownMenuItem(
-                        value: 'rating', child: Text('Highest Rating')),
-                    DropdownMenuItem(
-                        value: 'newest', child: Text('Newly Published')),
+                        value: 'PRICE_DESC', child: Text('Price: High to Low')),
+                    DropdownMenuItem(value: 'RATING', child: Text('Top Rated')),
                   ],
                   onChanged: (v) {
-                    setState(() => _sortBy = v ?? 'distance');
+                    setState(() => _sortBy = v ?? 'NEAREST');
                     setSheet(() {});
                   },
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<double?>(
                   value: _radiusKm,
-                  decoration: const InputDecoration(labelText: 'Max Distance'),
+                  decoration: const InputDecoration(labelText: 'Distance'),
                   items: const [
-                    DropdownMenuItem(value: null, child: Text('All Addis Ababa')),
+                    DropdownMenuItem(value: null, child: Text('Any distance')),
                     DropdownMenuItem(value: 3.0, child: Text('Within 3 km')),
                     DropdownMenuItem(value: 5.0, child: Text('Within 5 km')),
                     DropdownMenuItem(value: 10.0, child: Text('Within 10 km')),
@@ -175,20 +277,21 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     setSheet(() {});
                   },
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: _listingTypeFilter,
-                  decoration: const InputDecoration(labelText: 'Listing Type'),
+                  decoration: const InputDecoration(labelText: 'Category type'),
                   items: const [
-                    DropdownMenuItem(value: 'ALL', child: Text('All Types')),
-                    DropdownMenuItem(value: 'PRODUCT', child: Text('Products & Retail')),
-                    DropdownMenuItem(value: 'FOOD', child: Text('Food & Dining')),
+                    DropdownMenuItem(value: 'ALL', child: Text('All')),
+                    DropdownMenuItem(value: 'PRODUCT', child: Text('Shops')),
+                    DropdownMenuItem(value: 'FOOD', child: Text('Restaurants')),
                     DropdownMenuItem(value: 'SERVICE', child: Text('Services')),
                     DropdownMenuItem(value: 'RENTAL', child: Text('Rentals')),
+                    DropdownMenuItem(
+                        value: 'JOB_SEEKER', child: Text('Humanpower')),
                     DropdownMenuItem(value: 'JOB', child: Text('Jobs')),
                     DropdownMenuItem(
-                        value: 'JOB_SEEKER', child: Text('Job Seekers')),
-                    DropdownMenuItem(value: 'HEALTHCARE', child: Text('Healthcare')),
+                        value: 'HEALTHCARE', child: Text('Healthcare')),
                     DropdownMenuItem(value: 'EVENT', child: Text('Events')),
                   ],
                   onChanged: (v) {
@@ -196,67 +299,49 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     setSheet(() {});
                   },
                 ),
+                const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
+                  activeThumbColor: AppTheme.primary,
                   value: _faydaOnly,
                   onChanged: (v) {
                     setState(() => _faydaOnly = v);
                     setSheet(() {});
                   },
-                  title: const Text('Fayda & Liveness Verified Only'),
+                  title: const Text('Verified providers only',
+                      style: TextStyle(fontSize: 14, color: AppTheme.ink)),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  value: _liveGpsOnly,
-                  onChanged: (v) {
-                    setState(() => _liveGpsOnly = v);
-                    setSheet(() {});
-                  },
-                  title: const Text('Live GPS Active Only'),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: AppTheme.primary,
                   value: _deliveryOnly,
                   onChanged: (v) {
                     setState(() => _deliveryOnly = v);
                     setSheet(() {});
                   },
-                  title: const Text('Delivery Supported Only'),
+                  title: const Text('Delivery available',
+                      style: TextStyle(fontSize: 14, color: AppTheme.ink)),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _discountedOnly,
-                  onChanged: (v) {
-                    setState(() => _discountedOnly = v);
-                    setSheet(() {});
-                  },
-                  title: const Text('Discounted Offers Only'),
-                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: NySecondaryButton(
+                        label: 'Reset',
                         onPressed: () {
-                          setState(() {
-                            _selectedCategoryId = null;
-                            _radiusKm = null;
-                            _listingTypeFilter = 'ALL';
-                            _faydaOnly = false;
-                            _liveGpsOnly = false;
-                            _deliveryOnly = false;
-                            _discountedOnly = false;
-                            _sortBy = 'distance';
-                          });
+                          _resetAll();
                           Navigator.pop(ctx);
                         },
-                        child: const Text('Reset All'),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Apply'),
+                      child: NyPrimaryButton(
+                        label: 'Apply',
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _runServerSearch();
+                        },
                       ),
                     ),
                   ],
@@ -272,362 +357,316 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final items = _filteredListings(app);
-    final bottomPad = app.cartCount > 0 ? 84.0 : 18.0;
+    _syncPendingExplore(app);
+    final items = _results(app);
+    final bottomPad = app.cartCount > 0 ? 88.0 : 24.0;
 
-    return RefreshIndicator(
-      onRefresh: () => app.loadCatalog(silent: false),
-      child: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                // Location Banner (displays listings immediately before GPS lock, updates when GPS arrives)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppTheme.border),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        app.hasExactGps
-                            ? Icons.gps_fixed_rounded
-                            : Icons.location_searching_rounded,
-                        color: AppTheme.primary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              app.hasExactGps
-                                  ? '${app.t('nearest_first')} · ${app.detectedLocation?.label ?? 'Exact GPS'}'
-                                  : app.t('showing_before_gps'),
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.ink),
-                            ),
-                            if (app.gpsError != null)
-                              Text(app.gpsError!,
-                                  style: const TextStyle(
-                                      fontSize: 11, color: AppTheme.warning)),
-                          ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: app.detectingGps
-                            ? null
-                            : () => app.refreshExactGps(silent: false),
-                        child: app.detectingGps
-                            ? const SizedBox(
-                                width: 15,
-                                height: 15,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2),
-                              )
-                            : Text(
-                                app.t('update_gps'),
-                                style: const TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.w800),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Search + Camera/Image Search + Filters
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _searchCtrl,
-                        onChanged: _onSearchChanged,
-                        decoration: InputDecoration(
-                          hintText: app.t('search_hint'),
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          suffixIcon: _searchCtrl.text.isNotEmpty
-                              ? IconButton(
-                                  onPressed: () {
-                                    _searchDebounce?.cancel();
-                                    _searchCtrl.clear();
-                                    setState(() => _debouncedQuery = '');
-                                  },
-                                  icon: const Icon(Icons.close_rounded,
-                                      size: 18),
-                                )
-                              : null,
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: app.t('scan_image'),
-                onPressed: () => ImageSearchSheet.show(context),
-                icon: const Icon(Icons.camera_alt_outlined),
-              ),
-              const SizedBox(width: 4),
-              IconButton.filledTonal(
-                tooltip: 'Filters',
-                onPressed: _openFilterSheet,
-                icon: const Icon(Icons.tune_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Quick Actions Row (Live Map, Compare, Job Seeker Advertise)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                FilterChip(
-                  selected: _showMap,
-                  onSelected: (v) => setState(() => _showMap = v),
-                  avatar: const Icon(Icons.map_outlined, size: 17),
-                  label: Text(_showMap ? 'Hide Map' : 'Live Map'),
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  avatar: const Icon(Icons.compare_arrows_rounded, size: 17),
-                  label: Text('Compare (${app.compareListingIds.length})'),
-                  onPressed: () => CompareSheet.show(context),
-                ),
-                const SizedBox(width: 8),
-                ActionChip(
-                  avatar: const Icon(Icons.badge_outlined, size: 17),
-                  label: Text(app.t('advertise_self')),
-                  onPressed: () => JobSeekerAdvertiseSheet.show(context),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Category Chips
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: app.categories.length + 1,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
-              itemBuilder: (_, i) {
-                if (i == 0) {
-                  return ChoiceChip(
-                    selected: _selectedCategoryId == null,
-                    onSelected: (_) =>
-                        setState(() => _selectedCategoryId = null),
-                    label: Text(app.t('all_services')),
-                  );
-                }
-                final cat = app.categories[i - 1];
-                return ChoiceChip(
-                  selected: _selectedCategoryId == cat.id,
-                  onSelected: (_) => setState(() {
-                    _selectedCategoryId =
-                        _selectedCategoryId == cat.id ? null : cat.id;
-                  }),
-                  label: Text(cat.labelFor(app.language.name)),
-                );
-              },
-            ),
-          ),
-
-          if (_showMap) ...[
-            const SizedBox(height: 10),
-            _buildMapCard(app, items),
-          ],
-
-          if (app.catalogError != null) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFEBEE),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                app.catalogError!,
-                style: const TextStyle(color: AppTheme.danger, fontSize: 12.5),
-              ),
-            ),
-          ],
-
-          // Recommendations section (renders immediately!)
-          if (app.recommendations.isNotEmpty &&
-              _searchCtrl.text.trim().isEmpty &&
-              _selectedCategoryId == null) ...[
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  app.t('recommended_title'),
-                  style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink),
-                ),
-                Text(
-                  app.hasExactGps ? app.t('nearest_first') : 'Featured',
-                  style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.primary),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 196,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: app.recommendations.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (_, i) {
-                  final rec = app.recommendations[i];
-                  return SizedBox(
-                    width: 210,
-                    child: Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => ListingDetailSheet.show(
-                          context,
-                          listing: rec.listing,
-                          business: rec.business,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SmartImage(
-                              source: rec.listing.primaryImage,
-                              width: double.infinity,
-                              height: 100,
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(9),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    rec.listing.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13),
-                                  ),
-                                  Text(
-                                    '${rec.business.businessName} · ${app.distanceToBusinessKm(rec.business).toStringAsFixed(1)} km',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppTheme.mutedInk),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    AppConfig.formatEtb(rec.effectivePrice),
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13,
-                                        color: AppTheme.primary),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Listings (${items.length})',
-                style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.ink),
-              ),
-              if (app.catalogLoading)
-                const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2)),
-            ],
-          ),
-          if (app.catalogLoading && app.listings.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            const ClipRRect(
-              borderRadius: BorderRadius.all(Radius.circular(4)),
-              child: LinearProgressIndicator(minHeight: 3),
-            ),
-          ],
-          const SizedBox(height: 8),
-
-          if (app.catalogLoading && app.listings.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: CenteredLoadingView(
-                message: 'Loading nearby services & waking server...',
-                subtitle: 'Please wait a moment while live listings sync.',
-              ),
-            )
-          else if (!app.catalogLoading && items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 36),
-              child: Center(
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        color: AppTheme.primary,
+        onRefresh: () async {
+          await app.loadCatalog(silent: false);
+          await _runServerSearch();
+        },
+        child: CustomScrollView(
+          slivers: [
+            // Search & Header
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      app.t('no_results'),
-                      style: const TextStyle(color: AppTheme.mutedInk),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Explore',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                        ),
+                        const NyLocationSelector(),
+                      ],
                     ),
-                    if (app.catalogError != null) ...[
+                    const SizedBox(height: 10),
+                    NySearchBar(
+                      controller: _searchCtrl,
+                      hintText: app.t('search_hint'),
+                      onChanged: _onSearchChanged,
+                      onSubmitted: (_) => _runServerSearch(),
+                      onClear: _resetAll,
+                      onImageSearch: () => ImageSearchSheet.show(context),
+                      onFilter: _openFilterSheet,
+                      hasActiveFilter: _hasActiveFilters,
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Quick Filter Chips & Controls
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _choiceChip(
+                            label: app.t('all_services'),
+                            selected: _listingTypeFilter == 'ALL' &&
+                                _selectedCategoryId == null,
+                            onTap: () {
+                              setState(() {
+                                _listingTypeFilter = 'ALL';
+                                _selectedCategoryId = null;
+                              });
+                              _runServerSearch();
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _choiceChip(
+                            label: app.t('cat_shops'),
+                            selected: _listingTypeFilter == 'PRODUCT',
+                            onTap: () {
+                              setState(() => _listingTypeFilter = 'PRODUCT');
+                              _runServerSearch();
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _choiceChip(
+                            label: app.t('cat_restaurants'),
+                            selected: _listingTypeFilter == 'FOOD',
+                            onTap: () {
+                              setState(() => _listingTypeFilter = 'FOOD');
+                              _runServerSearch();
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _choiceChip(
+                            label: app.t('cat_services'),
+                            selected: _listingTypeFilter == 'SERVICE',
+                            onTap: () {
+                              setState(() => _listingTypeFilter = 'SERVICE');
+                              _runServerSearch();
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _choiceChip(
+                            label: app.t('cat_rentals'),
+                            selected: _listingTypeFilter == 'RENTAL',
+                            onTap: () {
+                              setState(() => _listingTypeFilter = 'RENTAL');
+                              _runServerSearch();
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _choiceChip(
+                            label: app.t('cat_humanpower'),
+                            selected: _listingTypeFilter == 'JOB_SEEKER',
+                            onTap: () {
+                              setState(() => _listingTypeFilter = 'JOB_SEEKER');
+                              _runServerSearch();
+                            },
+                          ),
+                          ...app.categories.take(6).map((c) => Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: _choiceChip(
+                                  label: c.labelFor(app.language.name),
+                                  selected: _selectedCategoryId == c.id,
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedCategoryId =
+                                          _selectedCategoryId == c.id
+                                              ? null
+                                              : c.id;
+                                    });
+                                    _runServerSearch();
+                                  },
+                                ),
+                              )),
+                        ],
+                      ),
+                    ),
+
+                    if (_debouncedQuery.isEmpty && !_hasActiveFilters) ...[
                       const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: () => app.loadCatalog(silent: false),
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: const Text('Retry'),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: _suggestions
+                              .map((term) => Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(20),
+                                      onTap: () {
+                                        _searchCtrl.text = term;
+                                        setState(() =>
+                                            _debouncedQuery = term.toLowerCase());
+                                        _runServerSearch();
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.champagneLight,
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
+                                        child: Text(
+                                          term,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppTheme.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ))
+                              .toList(),
+                        ),
                       ),
                     ],
+
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Text(
+                          '${items.length} results',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.mutedInk,
+                          ),
+                        ),
+                        if (_searchingServer) ...[
+                          const SizedBox(width: 8),
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ],
+                        const Spacer(),
+                        if (app.compareListingIds.isNotEmpty)
+                          TextButton.icon(
+                            onPressed: () => CompareSheet.show(context),
+                            icon: const Icon(Icons.compare_arrows_rounded,
+                                size: 17),
+                            label: Text('Compare (${app.compareListingIds.length})'),
+                          ),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 34),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                          ),
+                          onPressed: () => setState(() => _showMap = !_showMap),
+                          icon: Icon(
+                            _showMap
+                                ? Icons.view_list_rounded
+                                : Icons.map_outlined,
+                            size: 16,
+                          ),
+                          label: Text(_showMap ? 'List' : 'Map',
+                              style: const TextStyle(fontSize: 12.5)),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
             ),
-              ]),
-            ),
-          ),
-          if (items.isNotEmpty)
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(14, 0, 14, bottomPad),
-              sliver: SliverList.builder(
-                itemCount: items.length,
-                itemBuilder: (ctx, index) =>
-                    _buildListingCard(ctx, app, items[index]),
+
+            if (_showMap)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: _buildMapCard(app, items),
+                ),
               ),
-            )
-          else
-            SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
-        ],
+
+            if (app.catalogLoading && app.listings.isEmpty)
+              const SliverFillRemaining(
+                child: NyCatalogSkeleton(),
+              )
+            else if (items.isEmpty)
+              SliverFillRemaining(
+                child: NyEmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: app.t('no_results'),
+                  subtitle: _hasActiveFilters || _debouncedQuery.isNotEmpty
+                      ? 'Try clearing your search or filters.'
+                      : null,
+                  actionLabel: _hasActiveFilters || _debouncedQuery.isNotEmpty
+                      ? 'Clear filters'
+                      : 'Retry',
+                  onAction: _hasActiveFilters || _debouncedQuery.isNotEmpty
+                      ? _resetAll
+                      : () => app.loadCatalog(silent: false),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPad),
+                sliver: SliverList.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (ctx, i) {
+                    final pair = items[i];
+                    return NyListingCard(
+                      listing: pair.listing,
+                      business: pair.business,
+                      distanceKm: pair.distanceKm,
+                      isFavorite: app.favoriteIds.contains(pair.listing.id),
+                      onToggleFavorite: () {
+                        if (app.currentUser == null) {
+                          AuthSheet.show(context);
+                        } else {
+                          app.toggleFavorite(pair.listing.id);
+                        }
+                      },
+                      onTap: () => ListingDetailSheet.show(
+                        context,
+                        listing: pair.listing,
+                        business: pair.business,
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _choiceChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppTheme.primary : AppTheme.cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? AppTheme.primary : AppTheme.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? Colors.white : AppTheme.ink,
+          ),
+        ),
       ),
     );
   }
@@ -642,7 +681,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         width: 34,
         height: 34,
         child: const Icon(Icons.my_location_rounded,
-            color: Colors.blueAccent, size: 28),
+            color: AppTheme.primary, size: 26),
       ),
       ...items.take(25).map(
             (p) => Marker(
@@ -660,19 +699,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ),
             ),
           ),
-      ...app.liveProviders.take(20).map(
-            (lp) => Marker(
-              point: LatLng(lp.latitude, lp.longitude),
-              width: 28,
-              height: 28,
-              child: const Icon(Icons.verified_user_rounded,
-                  color: AppTheme.accent, size: 22),
-            ),
-          ),
     ];
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       child: SizedBox(
         height: 240,
         child: FlutterMap(
@@ -688,196 +718,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             MarkerLayer(markers: markers),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildListingCard(
-    BuildContext context,
-    AppState app,
-    ({Listing listing, Business business, double distanceKm}) pair,
-  ) {
-    final l = pair.listing;
-    final b = pair.business;
-    final pol = ListingCommercialPolicy.fromListing(
-      listingType: l.listingType,
-      metadata: l.metadata,
-    );
-    final isFav = app.favoriteIds.contains(l.id);
-    final isComparing = app.compareListingIds.contains(l.id);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () =>
-            ListingDetailSheet.show(context, listing: l, business: b),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SmartImage(
-                    source: l.primaryImage,
-                    width: 90,
-                    height: 90,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () {
-                                if (app.currentUser == null) {
-                                  AuthSheet.show(context);
-                                } else {
-                                  app.toggleFavorite(l.id);
-                                }
-                              },
-                              child: Icon(
-                                isFav
-                                    ? Icons.favorite_rounded
-                                    : Icons.favorite_border_rounded,
-                                size: 20,
-                                color: isFav
-                                    ? AppTheme.danger
-                                    : AppTheme.mutedInk,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${b.businessName} · ${b.subCity} (${pair.distanceKm.toStringAsFixed(1)} km)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12, color: AppTheme.mutedInk),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          l.description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12, color: AppTheme.ink),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            if (b.faydaVerified)
-                              _badge('Fayda', AppTheme.primaryLight,
-                                  AppTheme.primary),
-                            if (pol.freeDeliveryMaxKm > 0)
-                              _badge(
-                                  'Free 0-${pol.freeDeliveryMaxKm.toStringAsFixed(0)}km',
-                                  AppTheme.primaryLight,
-                                  AppTheme.primary),
-                            if (l.isCartPurchaseType)
-                              _badge(
-                                pol.isSellerTax
-                                    ? 'Tax by Seller'
-                                    : '+VAT by Buyer',
-                                const Color(0xFFF1F5F9),
-                                AppTheme.ink,
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l.isUnpaid
-                          ? 'Unpaid'
-                          : l.isQuoteBased
-                              ? 'Quote / Negotiable'
-                              : '${AppConfig.formatEtb(l.effectivePrice)} / ${l.pricingUnit}',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.primary,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => app.toggleCompare(l.id),
-                    child: Text(
-                      isComparing ? 'Comparing' : '+ Compare',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                    ),
-                    onPressed: () {
-                      if (l.isCartPurchaseType) {
-                        app.addToCart(l, b);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('${l.title} added to Cart')),
-                        );
-                      } else {
-                        ListingDetailSheet.show(context,
-                            listing: l, business: b);
-                      }
-                    },
-                    child: Text(
-                      l.isCartPurchaseType
-                          ? app.t('add_to_cart')
-                          : l.isJobListing
-                              ? app.t('view_apply')
-                              : l.isJobSeekerAd
-                                  ? app.t('hire_contact')
-                                  : app.t('book_now'),
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _badge(String text, Color bg, Color fg) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: fg),
       ),
     );
   }

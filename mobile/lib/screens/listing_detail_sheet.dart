@@ -7,6 +7,7 @@ import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/listing_policy.dart';
+import '../widgets/design_system.dart';
 import '../widgets/live_chat_sheet.dart';
 import '../widgets/loading_helpers.dart';
 import '../widgets/payment_gateway_sheet.dart';
@@ -31,9 +32,9 @@ class ListingDetailSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => ListingDetailSheet(listing: listing, business: business),
     );
@@ -44,7 +45,6 @@ class ListingDetailSheet extends StatefulWidget {
 }
 
 class _ListingDetailSheetState extends State<ListingDetailSheet> {
-  // Booking / Rental / Calculated fields
   final _dateCtrl = TextEditingController(
       text: DateTime.now()
           .add(const Duration(days: 1))
@@ -65,7 +65,6 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
   final _paramHoursCtrl = TextEditingController(text: '2');
   String _paymentMethod = 'CHAPA';
 
-  // Job Application fields
   final _appNameCtrl = TextEditingController();
   final _appPhoneCtrl = TextEditingController();
   final _appSkillsCtrl = TextEditingController();
@@ -73,11 +72,11 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
   final _appPayCtrl = TextEditingController();
   final _appCoverCtrl = TextEditingController();
 
-  // Review fields
   int _reviewRating = 5;
   final _reviewTxCtrl = TextEditingController();
   final _reviewCommentCtrl = TextEditingController();
 
+  int _imagePage = 0;
   String? _busyAction;
   String? _statusMsg;
 
@@ -94,6 +93,11 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
     if (widget.listing.basePrice > 0) {
       _appPayCtrl.text = widget.listing.basePrice.round().toString();
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AppState>().recordRecentlyViewed(widget.listing.id);
+      }
+    });
   }
 
   @override
@@ -177,8 +181,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
               : _estimatedServiceTotal(),
         );
       }
-      setState(() => _statusMsg =
-          'Booking ${booking.bookingReference} created! Track it in My Activity.');
+      setState(() => _statusMsg = 'Booked (${booking.bookingReference})');
     } catch (e) {
       setState(() => _statusMsg = e.toString());
     } finally {
@@ -196,7 +199,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
         _appPhoneCtrl.text.trim().isEmpty ||
         _appSkillsCtrl.text.trim().isEmpty ||
         _appCoverCtrl.text.trim().isEmpty) {
-      setState(() => _statusMsg = 'Please fill all required job application fields.');
+      setState(() => _statusMsg = 'Please complete all required fields.');
       return;
     }
     setState(() {
@@ -213,7 +216,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
         'coverLetter': _appCoverCtrl.text.trim(),
       });
       await app.refreshWorkspace();
-      setState(() => _statusMsg = 'Application submitted successfully!');
+      setState(() => _statusMsg = 'Application submitted.');
     } catch (e) {
       setState(() => _statusMsg = e.toString());
     } finally {
@@ -229,8 +232,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
     }
     if (_reviewTxCtrl.text.trim().isEmpty ||
         _reviewCommentCtrl.text.trim().isEmpty) {
-      setState(() =>
-          _statusMsg = 'Enter your Order/Booking Ref and review comment.');
+      setState(() => _statusMsg = 'Enter your reference code and comment.');
       return;
     }
     setState(() {
@@ -247,7 +249,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
       });
       _reviewCommentCtrl.clear();
       await app.loadCatalog(silent: true);
-      setState(() => _statusMsg = 'Verified review published!');
+      setState(() => _statusMsg = 'Review published.');
     } catch (e) {
       setState(() => _statusMsg = e.toString());
     } finally {
@@ -303,31 +305,49 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
         child: ListView(
           controller: scrollCtrl,
           children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.border,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (images.isNotEmpty)
-              SizedBox(
-                height: 200,
-                child: PageView.builder(
-                  itemCount: images.length,
-                  itemBuilder: (_, i) => SmartImage(
-                    source: images[i],
-                    width: double.infinity,
-                    height: 200,
-                    borderRadius: BorderRadius.circular(14),
+            const NySheetHandle(),
+            const SizedBox(height: 14),
+            if (images.isNotEmpty) ...[
+              Stack(
+                children: [
+                  SizedBox(
+                    height: 220,
+                    child: PageView.builder(
+                      itemCount: images.length,
+                      onPageChanged: (i) => setState(() => _imagePage = i),
+                      itemBuilder: (_, i) => SmartImage(
+                        source: images[i],
+                        width: double.infinity,
+                        height: 220,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
                   ),
-                ),
+                  if (images.length > 1)
+                    Positioned(
+                      bottom: 10,
+                      right: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary.withValues(alpha: 0.8),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${_imagePage + 1} / ${images.length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 14),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -338,11 +358,15 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                       Text(
                         l.title,
                         style: const TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.w800),
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                          color: AppTheme.ink,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${b.businessName} · ${b.subCity} (${distKm.toStringAsFixed(1)} km away)',
+                        '${b.businessName} · ${b.subCity} · ${distKm.toStringAsFixed(1)} km',
                         style: const TextStyle(
                             fontSize: 13, color: AppTheme.mutedInk),
                       ),
@@ -358,60 +382,74 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                     }
                   },
                   icon: Icon(
-                    isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    isFav
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
                     color: isFav ? AppTheme.danger : AppTheme.mutedInk,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+            const SizedBox(height: 10),
+            Row(
               children: [
-                Chip(
-                  label: Text(
-                    l.isUnpaid
-                        ? 'Unpaid / Volunteer'
-                        : l.isQuoteBased
-                            ? 'Quote / Negotiable'
-                            : '${AppConfig.formatEtb(l.effectivePrice)} / ${l.pricingUnit}',
+                Text(
+                  l.isUnpaid
+                      ? 'Volunteer'
+                      : l.isQuoteBased
+                          ? 'Quote'
+                          : '${AppConfig.formatEtb(l.effectivePrice)} / ${l.pricingUnit}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  AppTranslations.formatPricingModel(l.pricingModel),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.mutedInk,
+                  ),
+                ),
+                const Spacer(),
+                if (l.ratingAvg > 0) ...[
+                  const Icon(Icons.star_rounded,
+                      size: 16, color: AppTheme.starGold),
+                  const SizedBox(width: 3),
+                  Text(
+                    l.ratingAvg.toStringAsFixed(1),
                     style: const TextStyle(
-                        fontWeight: FontWeight.w800, color: AppTheme.primary),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink,
+                    ),
                   ),
-                  backgroundColor: AppTheme.primaryLight,
-                  side: BorderSide.none,
-                ),
-                Chip(
-                  label: Text(
-                    AppTranslations.formatPricingModel(l.pricingModel),
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-                if (b.faydaVerified)
-                  const Chip(
-                    avatar: Icon(Icons.verified_user_rounded,
-                        size: 16, color: AppTheme.primary),
-                    label: Text('Fayda Verified', style: TextStyle(fontSize: 12)),
-                  ),
-                if (b.liveLocationActive)
-                  const Chip(
-                    avatar: Icon(Icons.gps_fixed_rounded,
-                        size: 16, color: AppTheme.primary),
-                    label: Text('Live GPS', style: TextStyle(fontSize: 12)),
-                  ),
+                ],
+                if (b.faydaVerified) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.verified_rounded,
+                      size: 17, color: AppTheme.primary),
+                ],
               ],
             ),
-            const SizedBox(height: 10),
-            Text(l.description, style: const TextStyle(fontSize: 13.5)),
             const SizedBox(height: 12),
-            // Commercial disclosures: Seller vs Buyer tax, 0-X km delivery, Ready/Delivery ETA, Return policy
-            if (l.isCartPurchaseType || pol.deliveryAvailable)
+            Text(
+              l.description,
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                color: AppTheme.ink,
+              ),
+            ),
+            if (l.isCartPurchaseType || pol.deliveryAvailable) ...[
+              const SizedBox(height: 14),
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppTheme.surfaceBg,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppTheme.border),
                 ),
                 child: Column(
@@ -419,118 +457,119 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                   children: [
                     Text(
                       pol.isSellerTax
-                          ? 'Tax from Seller: Visible price is final (0 ETB extra tax added)'
-                          : 'Tax from Buyer: +${app.policy.taxRatePercent.round()}% VAT applies at checkout',
-                      style: TextStyle(
+                          ? 'Tax covered by seller'
+                          : '+${app.policy.taxRatePercent.round()}% VAT at checkout',
+                      style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: pol.isSellerTax ? AppTheme.primary : AppTheme.ink,
+                        color: AppTheme.primary,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       pol.deliveryAvailable
                           ? (pol.freeDeliveryMaxKm > 0
-                              ? 'Provider covers delivery for 0 – ${pol.freeDeliveryMaxKm.toStringAsFixed(1)} km (beyond that buyer pays distance rate)'
-                              : 'Delivery available at standard distance rate')
-                          : 'Self-pickup only (no delivery)',
+                              ? 'Free delivery up to ${pol.freeDeliveryMaxKm.toStringAsFixed(1)} km · Ready ~${pol.estimatedReadyMinutes}m'
+                              : 'Standard delivery · Ready ~${pol.estimatedReadyMinutes}m')
+                          : 'Self-pickup only',
                       style: const TextStyle(
-                          fontSize: 12, color: AppTheme.mutedInk),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Ready in ~${pol.estimatedReadyMinutes} min · Delivery ~${pol.estimatedDeliveryMinutes} min',
-                      style: const TextStyle(
-                          fontSize: 12, color: AppTheme.mutedInk),
+                          fontSize: 12.5, color: AppTheme.mutedInk),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       pol.returnable
-                          ? 'Returns within ${pol.returnWindowDays} day(s) (${pol.returnLossPercent.round()}% return fee)'
-                          : 'Non-returnable item',
+                          ? 'Returns accepted within ${pol.returnWindowDays} day(s) (${pol.returnLossPercent.round()}% fee)'
+                          : 'Final sale (non-returnable)',
                       style: const TextStyle(
-                          fontSize: 12, color: AppTheme.mutedInk),
+                          fontSize: 12.5, color: AppTheme.mutedInk),
                     ),
                   ],
                 ),
               ),
+            ],
             if (introVideoUrl != null && introVideoUrl.isNotEmpty) ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () => launchUrl(Uri.parse(introVideoUrl),
                     mode: LaunchMode.externalApplication),
                 icon: const Icon(Icons.play_circle_outline_rounded),
-                label: const Text('Watch Intro Video (YouTube)'),
+                label: const Text('Watch Intro Video'),
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _openChat,
-                    icon: const Icon(Icons.forum_outlined, size: 18),
-                    label: const Text('Live Chat & Contract'),
+                    icon: const Icon(Icons.chat_bubble_outline_rounded,
+                        size: 17),
+                    label: Text(app.t('live_chat')),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 OutlinedButton(
                   onPressed: () => app.toggleCompare(l.id),
-                  child: Text(isComparing ? 'Comparing ✓' : '+ Compare'),
+                  child: Text(isComparing ? 'Comparing' : '+ Compare'),
                 ),
               ],
             ),
             if (_statusMsg != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppTheme.primaryLight,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(_statusMsg!,
-                    style: const TextStyle(
-                        color: AppTheme.primaryDark,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5)),
+                child: Text(
+                  _statusMsg!,
+                  style: const TextStyle(
+                    color: AppTheme.primary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
               ),
             ],
-            const Divider(height: 24),
+            const Divider(height: 28),
             if (l.isCartPurchaseType) ...[
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    app.addToCart(l, b);
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('${l.title} added to Cart')),
-                    );
-                  },
-                  icon: const Icon(Icons.add_shopping_cart_rounded),
-                  label: Text('Add to Cart · ${AppConfig.formatEtb(l.effectivePrice)}'),
-                ),
+              NyPrimaryButton(
+                icon: Icons.add_shopping_cart_rounded,
+                label:
+                    '${app.t('add_to_cart')} · ${AppConfig.formatEtb(l.effectivePrice)}',
+                onPressed: () {
+                  app.addToCart(l, b);
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('${l.title} added to Cart')),
+                  );
+                },
               ),
             ] else if (l.isJobListing) ...[
-              const Text('Apply for this Position',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const Text(
+                'Apply',
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink),
+              ),
               const SizedBox(height: 10),
               TextField(
                 controller: _appNameCtrl,
                 decoration: const InputDecoration(labelText: 'Full Name *'),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               TextField(
                 controller: _appPhoneCtrl,
                 decoration: const InputDecoration(labelText: 'Phone Number *'),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               TextField(
                 controller: _appSkillsCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'Key Skills * (e.g. Plumbing, React, Driver)'),
+                decoration: const InputDecoration(labelText: 'Key Skills *'),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
@@ -538,43 +577,40 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                       controller: _appExpCtrl,
                       keyboardType: TextInputType.number,
                       decoration:
-                          const InputDecoration(labelText: 'Experience (Years)'),
+                          const InputDecoration(labelText: 'Experience (Yrs)'),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: _appPayCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                          labelText: 'Expected Pay (ETB)'),
+                      decoration:
+                          const InputDecoration(labelText: 'Expected Pay (ETB)'),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               TextField(
                 controller: _appCoverCtrl,
                 maxLines: 3,
                 decoration: const InputDecoration(labelText: 'Cover Letter *'),
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _busy ? null : _submitJobApplication,
-                  child: LoadingLabelRow(
-                    loading: _busyAction == 'job',
-                    label: 'Submit Application',
-                    loadingLabel: 'Submitting...',
-                  ),
-                ),
+              const SizedBox(height: 14),
+              NyPrimaryButton(
+                loading: _busyAction == 'job',
+                label: 'Submit Application',
+                loadingLabel: 'Submitting...',
+                onPressed: _busy ? null : _submitJobApplication,
               ),
             ] else if (!l.isJobSeekerAd) ...[
               Text(
-                l.isRentalOrEvent ? 'Reserve Dates' : 'Book Service',
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                l.isRentalOrEvent ? 'Reserve Dates' : 'Book Now',
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink),
               ),
               const SizedBox(height: 10),
               Row(
@@ -582,11 +618,11 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                   Expanded(
                     child: TextField(
                       controller: _dateCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Start Date (YYYY-MM-DD)'),
+                      decoration: const InputDecoration(
+                          labelText: 'Start Date (YYYY-MM-DD)'),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: l.isRentalOrEvent
                         ? TextField(
@@ -596,7 +632,8 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                           )
                         : TextField(
                             controller: _timeCtrl,
-                            decoration: const InputDecoration(labelText: 'Time'),
+                            decoration:
+                                const InputDecoration(labelText: 'Time'),
                           ),
                   ),
                 ],
@@ -614,7 +651,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                             const InputDecoration(labelText: 'Distance (km)'),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
                         controller: _paramWorkersCtrl,
@@ -628,9 +665,9 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Estimated Price: ${AppConfig.formatEtb(_estimatedServiceTotal())}',
+                  'Estimate: ${AppConfig.formatEtb(_estimatedServiceTotal())}',
                   style: const TextStyle(
-                      fontWeight: FontWeight.w800, color: AppTheme.primary),
+                      fontWeight: FontWeight.w700, color: AppTheme.primary),
                 ),
               ],
               const SizedBox(height: 10),
@@ -639,7 +676,8 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                 decoration: const InputDecoration(labelText: 'Payment Method'),
                 items: const [
                   DropdownMenuItem(value: 'CHAPA', child: Text('Chapa')),
-                  DropdownMenuItem(value: 'PAYO', child: Text('Payo / Transfer')),
+                  DropdownMenuItem(
+                      value: 'PAYO', child: Text('Payo / Bank Transfer')),
                   DropdownMenuItem(value: 'CASH', child: Text('Cash')),
                 ],
                 onChanged: (v) => setState(() => _paymentMethod = v ?? 'CHAPA'),
@@ -647,61 +685,62 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
               const SizedBox(height: 10),
               TextField(
                 controller: _notesCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Notes / Requirements'),
+                decoration: const InputDecoration(labelText: 'Notes'),
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _busy ? null : _submitBooking,
-                  child: LoadingLabelRow(
-                    loading: _busyAction == 'booking',
-                    label:
-                        'Confirm Booking (${AppConfig.formatEtb(_estimatedServiceTotal())})',
-                    loadingLabel: 'Booking...',
-                  ),
-                ),
+              const SizedBox(height: 14),
+              NyPrimaryButton(
+                loading: _busyAction == 'booking',
+                label:
+                    'Confirm (${AppConfig.formatEtb(_estimatedServiceTotal())})',
+                loadingLabel: 'Booking...',
+                onPressed: _busy ? null : _submitBooking,
               ),
             ],
             const Divider(height: 28),
-            Text('Verified Reviews (${reviews.length})',
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            Text(
+              'Reviews (${reviews.length})',
+              style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.ink),
+            ),
             const SizedBox(height: 8),
             if (reviews.isEmpty)
               const Text('No reviews yet.',
-                  style: TextStyle(fontSize: 12.5, color: AppTheme.mutedInk))
+                  style: TextStyle(fontSize: 13, color: AppTheme.mutedInk))
             else
               ...reviews.map((r) => ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(
                       backgroundColor: AppTheme.primaryLight,
-                      child: Text('${r.rating}★',
-                          style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.primary)),
+                      child: Text(
+                        '${r.rating}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primary,
+                        ),
+                      ),
                     ),
                     title: Text(r.customerName,
                         style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 13)),
-                    subtitle: Text(r.comment, style: const TextStyle(fontSize: 12)),
+                            fontWeight: FontWeight.w600, fontSize: 13.5)),
+                    subtitle: Text(r.comment,
+                        style: const TextStyle(
+                            fontSize: 12.5, color: AppTheme.mutedInk)),
                   )),
-            const SizedBox(height: 8),
-            const Text('Leave a Verified Review',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Row(
               children: List.generate(
                 5,
                 (i) => IconButton(
+                  visualDensity: VisualDensity.compact,
                   onPressed: () => setState(() => _reviewRating = i + 1),
                   icon: Icon(
                     i < _reviewRating
                         ? Icons.star_rounded
                         : Icons.star_border_rounded,
-                    color: AppTheme.accent,
+                    color: AppTheme.starGold,
                   ),
                 ),
               ),
@@ -717,17 +756,17 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
             TextField(
               controller: _reviewCommentCtrl,
               decoration: const InputDecoration(
-                labelText: 'Your Review Comment',
+                labelText: 'Write a review',
                 isDense: true,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             OutlinedButton(
               onPressed: _busy ? null : _submitReview,
               child: LoadingLabelRow(
                 loading: _busyAction == 'review',
                 label: 'Submit Review',
-                loadingLabel: 'Submitting Review...',
+                loadingLabel: 'Submitting...',
                 indicatorColor: AppTheme.primary,
               ),
             ),

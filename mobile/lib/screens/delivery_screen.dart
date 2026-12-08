@@ -14,7 +14,32 @@ import '../widgets/payment_gateway_sheet.dart';
 import 'auth_sheet.dart';
 
 class DeliveryScreen extends StatefulWidget {
-  const DeliveryScreen({super.key});
+  final int initialTab;
+  final String? initialTrackingCode;
+
+  const DeliveryScreen({
+    super.key,
+    this.initialTab = 0,
+    this.initialTrackingCode,
+  });
+
+  static Future<void> show(
+    BuildContext context, {
+    int initialTab = 0,
+    String? trackingCode,
+  }) {
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(title: Text(ctx.read<AppState>().t('delivery_title'))),
+          body: DeliveryScreen(
+            initialTab: initialTab,
+            initialTrackingCode: trackingCode,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   State<DeliveryScreen> createState() => _DeliveryScreenState();
@@ -78,9 +103,29 @@ class _DeliveryScreenState extends State<DeliveryScreen>
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 3, vsync: this);
+    _tabCtrl = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: widget.initialTab.clamp(0, 2),
+    );
+    _tabCtrl.addListener(() {
+      if (!_tabCtrl.indexIsChanging && _tabCtrl.index == 2) {
+        _loadPartnerQueue();
+      }
+    });
     _recalculateRoute();
     _loadKnownLocations();
+    if (widget.initialTrackingCode != null &&
+        widget.initialTrackingCode!.trim().isNotEmpty) {
+      _trackCodeCtrl.text = widget.initialTrackingCode!.trim();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _trackNow(widget.initialTrackingCode!.trim());
+      });
+    } else if (widget.initialTab == 2) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadPartnerQueue();
+      });
+    }
   }
 
   Future<void> _loadKnownLocations() async {
@@ -232,8 +277,13 @@ class _DeliveryScreenState extends State<DeliveryScreen>
         : (_vehicleType == 'VAN'
             ? 1.6
             : (_vehicleType == 'CAR' ? 1.25 : 1.0));
-    final urgMult = _urgency == 'EXPRESS' ? p.expressMultiplier : 1.0;
-    final sub = base + (_distanceKm * perKm * vehicleMult * urgMult);
+    final baseFeeRounded = base.roundToDouble();
+    final distanceFee = (_distanceKm * perKm * vehicleMult).roundToDouble();
+    final urgencySurcharge = _urgency == 'EXPRESS'
+        ? ((baseFeeRounded + distanceFee) * (p.expressMultiplier - 1.0))
+            .roundToDouble()
+        : 0.0;
+    final sub = baseFeeRounded + distanceFee + urgencySurcharge;
     final vat = sub * (p.taxRatePercent / 100.0);
     return (sub + vat).roundToDouble();
   }
@@ -580,20 +630,11 @@ class _DeliveryScreenState extends State<DeliveryScreen>
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    if (app.pendingTrackCode != null) {
-      final code = app.pendingTrackCode!;
-      app.consumeNotificationNavigation();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _trackCodeCtrl.text = code;
-        _tabCtrl.animateTo(1);
-        _trackNow(code);
-      });
-    }
 
     return Column(
       children: [
         Container(
-          color: Colors.white,
+          color: AppTheme.cardBg,
           child: TabBar(
             controller: _tabCtrl,
             labelColor: AppTheme.primary,

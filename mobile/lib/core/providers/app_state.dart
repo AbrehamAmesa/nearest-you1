@@ -11,6 +11,7 @@ import '../services/ws_service.dart';
 class AppState extends ChangeNotifier {
   static const _prefTokenKey = 'ny_auth_token';
   static const _prefLangKey = 'ny_language';
+  static const _prefRecentlyViewedKey = 'ny_recently_viewed';
 
   final ApiClient api = ApiClient();
   final LiveWsService ws = LiveWsService();
@@ -19,19 +20,20 @@ class AppState extends ChangeNotifier {
 
   bool initialized = false;
   AppLanguage language = AppLanguage.en;
-  int activeTabIndex = 0; // 0=Discover, 1=Deliveries, 2=Activity, 3=Business
+  int activeTabIndex = 0; // 0=Home, 1=Explore, 2=Bookings, 3=Favorites, 4=Profile
 
   // Auth & User
   DbUserRecord? currentUser;
   String? authToken;
   bool authLoading = false;
 
-  // Location & GPS (Instant catalog first, then auto-reorder on GPS lock)
+  // Location & GPS
   DetectedLocation? detectedLocation;
   double? gpsLat;
   double? gpsLng;
   bool detectingGps = false;
   String? gpsError;
+  List<KnownLocationRecord> knownLocations = [];
 
   // Public Catalog
   bool catalogLoading = false;
@@ -46,18 +48,25 @@ class AppState extends ChangeNotifier {
   PlatformPolicy policy = const PlatformPolicy(
     currency: 'ETB',
     taxRatePercent: 15,
-    deliveryBaseFee: 70,
-    deliveryPerKmRate: 18,
+    deliveryBaseFee: 80,
+    deliveryPerKmRate: 25,
     expressMultiplier: 1.4,
-    rideBaseFare: 90,
-    ridePerKmRate: 26,
-    deliveryMatchRadiusKm: 15,
+    rideBaseFare: 100,
+    ridePerKmRate: 35,
+    deliveryMatchRadiusKm: 5,
   );
   GroupDeliveryPolicy groupDeliveryPolicy = const GroupDeliveryPolicy();
 
-  // Cart & Compare
+  // Cart, Compare & Recently Viewed
   final List<CartItem> cart = [];
   final List<int> compareListingIds = [];
+  List<int> recentlyViewedIds = [];
+
+  // Explore coordination (from Home search or category strip)
+  String? explorePendingQuery;
+  String? explorePendingListingType;
+  int? explorePendingCategoryId;
+  int exploreNavSignal = 0;
 
   // User Workspace
   bool workspaceLoading = false;
@@ -84,9 +93,25 @@ class AppState extends ChangeNotifier {
 
   int get cartCount => cart.fold<int>(0, (sum, item) => sum + item.quantity);
 
-  double get userLat => gpsLat ?? detectedLocation?.lat ?? AppConfig.addisCenterLat;
-  double get userLng => gpsLng ?? detectedLocation?.lng ?? AppConfig.addisCenterLng;
+  double get userLat =>
+      gpsLat ?? detectedLocation?.lat ?? AppConfig.addisCenterLat;
+  double get userLng =>
+      gpsLng ?? detectedLocation?.lng ?? AppConfig.addisCenterLng;
   bool get hasExactGps => gpsLat != null && gpsLng != null;
+
+  List<Listing> get recentlyViewedListings {
+    final result = <Listing>[];
+    for (final id in recentlyViewedIds) {
+      final item = listingById(id);
+      if (item != null) result.add(item);
+    }
+    return result;
+  }
+
+  List<Listing> get favoriteListings {
+    final favSet = favoriteIds.toSet();
+    return listings.where((l) => favSet.contains(l.id)).toList();
+  }
 
   Business? businessById(int id) {
     for (final b in businesses) {
@@ -121,18 +146,22 @@ class AppState extends ChangeNotifier {
       authToken = savedToken;
       api.authToken = savedToken;
     }
+    final rawRecent = prefs.getStringList(_prefRecentlyViewedKey) ?? const [];
+    recentlyViewedIds = rawRecent
+        .map((s) => int.tryParse(s) ?? 0)
+        .where((id) => id > 0)
+        .take(10)
+        .toList();
+
     initialized = true;
     notifyListeners();
 
-    // 1. Load catalog & recommendations IMMEDIATELY without blocking on GPS
     await loadCatalog(silent: false);
 
-    // 2. Restore session if token exists
     if (authToken != null) {
       await refreshUserSession();
     }
 
-    // 3. Detect exact GPS in background and re-order nearest once resolved
     unawaited(refreshExactGps(silent: true));
   }
 
@@ -149,8 +178,66 @@ class AppState extends ChangeNotifier {
   }
 
   void setTabIndex(int idx) {
-    activeTabIndex = idx.clamp(0, 3);
+    activeTabIndex = idx.clamp(0, 4);
     notifyListeners();
+  }
+
+  void openExplore({
+    String? query,
+    String? listingType,
+    int? categoryId,
+  }) {
+    explorePendingQuery = query;
+    explorePendingListingType = listingType;
+    explorePendingCategoryId = categoryId;
+    exploreNavSignal++;
+    activeTabIndex = 1;
+    notifyListeners();
+  }
+
+  void consumeExploreFilters() {
+    explorePendingQuery = null;
+    explorePendingListingType = null;
+    explorePendingCategoryId = null;
+  }
+
+  Future<void> recordRecentlyViewed(int listingId) async {
+    if (listingId <= 0) return;
+    recentlyViewedIds.remove(listingId);
+    recentlyViewedIds.insert(0, listingId);
+    if (recentlyViewedIds.length > 10) {
+      recentlyViewedIds = recentlyViewedIds.sublist(0, 10);
+    }
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _prefRecentlyViewedKey,
+        recentlyViewedIds.map((e) => e.toString()).toList(),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> setManualLocation({
+    required double lat,
+    required double lng,
+    required String label,
+    String subCity = '',
+  }) async {
+    gpsLat = lat;
+    gpsLng = lng;
+    gpsError = null;
+    detectedLocation = DetectedLocation(
+      lat: lat,
+      lng: lng,
+      label: label,
+      subCity: subCity,
+      city: 'Addis Ababa',
+      source: 'MANUAL',
+      accuracyMode: 'PINNED',
+    );
+    notifyListeners();
+    await loadCatalog(silent: true);
   }
 
   Future<void> loadCatalog({bool silent = true}) async {
@@ -162,12 +249,16 @@ class AppState extends ChangeNotifier {
     try {
       final data = await api.getCatalog(lat: gpsLat, lng: gpsLng);
       final rawCats = (data['categories'] as List?) ?? const [];
-      final rawReqs = (data['requirements'] as List?) ?? const [];
+      final rawReqs =
+          ((data['documentRequirements'] ?? data['requirements']) as List?) ??
+              const [];
       final rawBiz = (data['businesses'] as List?) ?? const [];
       final rawListings = (data['listings'] as List?) ?? const [];
-      final rawReviews = (data['recentReviews'] as List?) ?? const [];
+      final rawReviews =
+          ((data['reviews'] ?? data['recentReviews']) as List?) ?? const [];
       final rawProviders = (data['liveProviders'] as List?) ?? const [];
       final rawRecs = (data['recommendations'] as List?) ?? const [];
+      final rawKnown = (data['knownLocations'] as List?) ?? const [];
 
       categories = rawCats
           .map((e) => Category.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -194,17 +285,43 @@ class AppState extends ChangeNotifier {
           .map((e) =>
               RecommendedItem.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
+      knownLocations = rawKnown
+          .map((e) =>
+              KnownLocationRecord.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+
       if (data['policy'] is Map) {
         policy = PlatformPolicy.fromJson(
             Map<String, dynamic>.from(data['policy'] as Map));
       }
-      if (data['settings'] is Map &&
-          (data['settings'] as Map)['group_delivery_policy'] is Map) {
-        groupDeliveryPolicy = GroupDeliveryPolicy.fromJson(
-          Map<String, dynamic>.from(
-              (data['settings'] as Map)['group_delivery_policy'] as Map),
-        );
+
+      final settingsRaw = data['settings'];
+      if (settingsRaw is List) {
+        for (final entry in settingsRaw) {
+          if (entry is! Map) continue;
+          final key = (entry['settingKey'] ?? '').toString();
+          final val = entry['settingValue'];
+          if (val is! Map) continue;
+          final mapVal = Map<String, dynamic>.from(val);
+          if (key == 'pricing_policy') {
+            policy = PlatformPolicy.fromJson(mapVal);
+          } else if (key == 'group_delivery_policy') {
+            groupDeliveryPolicy = GroupDeliveryPolicy.fromJson(mapVal);
+          }
+        }
+      } else if (settingsRaw is Map) {
+        if (settingsRaw['pricing_policy'] is Map) {
+          policy = PlatformPolicy.fromJson(
+              Map<String, dynamic>.from(settingsRaw['pricing_policy'] as Map));
+        }
+        if (settingsRaw['group_delivery_policy'] is Map) {
+          groupDeliveryPolicy = GroupDeliveryPolicy.fromJson(
+            Map<String, dynamic>.from(
+                settingsRaw['group_delivery_policy'] as Map),
+          );
+        }
       }
+
       if (data['detectedLocation'] is Map) {
         detectedLocation = DetectedLocation.fromJson(
             Map<String, dynamic>.from(data['detectedLocation'] as Map));
@@ -254,13 +371,11 @@ class AppState extends ChangeNotifier {
       gpsError = null;
       notifyListeners();
 
-      // Re-fetch catalog & recommendations sorted nearest to exact GPS
       await loadCatalog(silent: true);
       try {
         detectedLocation =
             await api.detectLocation(lat: gpsLat, lng: gpsLng);
       } catch (_) {}
-      // If user is a verified provider with live location active, ping location
       if (currentUser?.isVerifiedProvider == true) {
         try {
           await api.updateProviderLiveLocation(
@@ -367,7 +482,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> refreshWorkspace({bool showSpinner = false}) async {
     if (currentUser == null) return;
-    if (showSpinner || (myOrders.isEmpty && myBookings.isEmpty && myDeliveries.isEmpty)) {
+    if (showSpinner ||
+        (myOrders.isEmpty && myBookings.isEmpty && myDeliveries.isEmpty)) {
       workspaceLoading = true;
       workspaceError = null;
       notifyListeners();
@@ -378,10 +494,12 @@ class AppState extends ChangeNotifier {
           .map((e) => OrderRecord.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
       myBookings = ((wsData['bookings'] as List?) ?? const [])
-          .map((e) => BookingRecord.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map((e) =>
+              BookingRecord.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
       myDeliveries = ((wsData['deliveries'] as List?) ?? const [])
-          .map((e) => DeliveryRecord.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map((e) =>
+              DeliveryRecord.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
       final rawApps =
           (wsData['applications'] ?? wsData['jobApplications']) as List? ??
@@ -551,10 +669,14 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void navigateFromNotification({String? threadKey, String? trackingCode, int tab = 2}) {
+  void navigateFromNotification({
+    String? threadKey,
+    String? trackingCode,
+    int tab = 2,
+  }) {
     pendingOpenThreadKey = threadKey;
     pendingTrackCode = trackingCode;
-    activeTabIndex = tab;
+    activeTabIndex = tab.clamp(0, 4);
     notifyListeners();
   }
 

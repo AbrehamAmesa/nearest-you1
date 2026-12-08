@@ -17,6 +17,17 @@ import 'auth_sheet.dart';
 class BusinessScreen extends StatefulWidget {
   const BusinessScreen({super.key});
 
+  static Future<void> show(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(title: Text(ctx.read<AppState>().t('business_title'))),
+          body: const BusinessScreen(),
+        ),
+      ),
+    );
+  }
+
   @override
   State<BusinessScreen> createState() => _BusinessScreenState();
 }
@@ -90,18 +101,31 @@ class _BusinessScreenState extends State<BusinessScreen>
       _error = null;
     });
     try {
-      await app.loadCatalog(silent: true);
-      final portal = await app.api.getBusinessPortal();
-      final provMe = await app.api.getProviderMe();
-      final banks = await app.api.getBanks();
-      List<ProviderRegistration> approvals = [];
-      try {
-        approvals = await app.api.getProviderApprovals();
-      } catch (_) {}
-      List<PaymentTransactionRecord> settlements = [];
-      try {
-        settlements = await app.api.getProviderSettlements();
-      } catch (_) {}
+      final catalogFuture = app.loadCatalog(silent: true);
+      final portalFuture = app.api.getBusinessPortal();
+      final provMeFuture = app.api.getProviderMe();
+      final banksFuture = app.api.getBanks();
+      final approvalsFuture = app.api
+          .getProviderApprovals()
+          .catchError((_) => <ProviderRegistration>[]);
+      final settlementsFuture = app.api
+          .getProviderSettlements()
+          .catchError((_) => <PaymentTransactionRecord>[]);
+
+      await Future.wait([
+        catalogFuture,
+        portalFuture,
+        provMeFuture,
+        banksFuture,
+        approvalsFuture,
+        settlementsFuture,
+      ]);
+
+      final portal = await portalFuture;
+      final provMe = await provMeFuture;
+      final banks = await banksFuture;
+      final approvals = await approvalsFuture;
+      final settlements = await settlementsFuture;
 
       if (!mounted) return;
       ProviderRegistration? parsedReg;
@@ -189,9 +213,9 @@ class _BusinessScreenState extends State<BusinessScreen>
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
@@ -797,9 +821,9 @@ class _BusinessScreenState extends State<BusinessScreen>
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => DraggableScrollableSheet(

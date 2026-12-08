@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../core/config/app_config.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/design_system.dart';
 import '../widgets/loading_helpers.dart';
 import '../widgets/smart_image.dart';
 import 'auth_sheet.dart';
@@ -17,9 +18,9 @@ class JobSeekerAdvertiseSheet extends StatefulWidget {
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => const JobSeekerAdvertiseSheet(),
     );
@@ -176,24 +177,11 @@ class _JobSeekerAdvertiseSheetState extends State<JobSeekerAdvertiseSheet> {
         child: ListView(
           controller: scrollCtrl,
           children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.border,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
+            const NySheetHandle(),
             const SizedBox(height: 12),
             const Text(
-              'Advertise Yourself (Job Seeker)',
+              'Job Seeker Profile',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const Text(
-              'Publish your profile so nearby employers can hire & chat with you.',
-              style: TextStyle(fontSize: 12.5, color: AppTheme.mutedInk),
             ),
             if (_error != null) ...[
               const SizedBox(height: 10),

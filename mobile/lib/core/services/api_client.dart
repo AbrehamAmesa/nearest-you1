@@ -250,6 +250,48 @@ class ApiClient {
         .toList();
   }
 
+  Future<List<RecommendedItem>> searchListings({
+    String? q,
+    int? categoryId,
+    String? listingType,
+    String? subCity,
+    double? lat,
+    double? lng,
+    double? radiusKm,
+    double? minPrice,
+    double? maxPrice,
+    double? minRating,
+    bool? verifiedOnly,
+    bool? availableOnly,
+    String sortBy = 'NEAREST',
+  }) async {
+    final res = await _request('GET', '/api/v1/catalog/search', query: {
+      if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+      if (categoryId != null) 'categoryId': categoryId,
+      if (listingType != null &&
+          listingType.isNotEmpty &&
+          listingType != 'ALL')
+        'listingType': listingType,
+      if (subCity != null && subCity.isNotEmpty && subCity != 'ALL')
+        'subCity': subCity,
+      if (lat != null) 'lat': lat,
+      if (lng != null) 'lng': lng,
+      if (radiusKm != null && radiusKm > 0) 'radiusKm': radiusKm,
+      if (minPrice != null) 'minPrice': minPrice,
+      if (maxPrice != null) 'maxPrice': maxPrice,
+      if (minRating != null && minRating > 0) 'minRating': minRating,
+      if (verifiedOnly == true) 'verifiedOnly': true,
+      if (availableOnly == true) 'availableOnly': true,
+      'sortBy': sortBy,
+    });
+    final rawList = res is Map && res['results'] is List
+        ? res['results'] as List
+        : (res is List ? res : const []);
+    return rawList
+        .map((e) => RecommendedItem.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
   Future<Map<String, dynamic>> searchByImage({
     required String imageBase64,
     String mimeType = 'image/jpeg',

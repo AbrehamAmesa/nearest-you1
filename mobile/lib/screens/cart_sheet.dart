@@ -19,9 +19,9 @@ class CartSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => const CartSheet(),
     );
@@ -246,26 +246,30 @@ class _CartSheetState extends State<CartSheet> {
       await app.refreshWorkspace();
 
       if (!mounted) return;
+      final navContext = Navigator.of(context).context;
       Navigator.pop(context);
 
       if ((_paymentMethod == 'CHAPA' || _paymentMethod == 'PAYO') &&
           orders.isNotEmpty) {
-        final first = orders.first;
-        await PaymentGatewaySheet.show(
-          context,
-          gateway: _paymentMethod,
-          transactionType: 'ORDER',
-          referenceId: first.id,
-          referenceCode: first.orderNumber,
-          title: 'Pay Order ${first.orderNumber}',
-          amountEtb: first.totalAmount,
-        );
+        for (var i = 0; i < orders.length; i++) {
+          if (!navContext.mounted) break;
+          final o = orders[i];
+          await PaymentGatewaySheet.show(
+            navContext,
+            gateway: _paymentMethod,
+            transactionType: 'ORDER',
+            referenceId: o.id,
+            referenceCode: o.orderNumber,
+            title: orders.length > 1
+                ? 'Pay Order ${i + 1}/${orders.length}: ${o.orderNumber}'
+                : 'Pay Order ${o.orderNumber}',
+            amountEtb: o.totalAmount,
+          );
+        }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Order placed! View status & payment details in My Activity.',
-            ),
+        ScaffoldMessenger.of(navContext).showSnackBar(
+          const SnackBar(
+            content: Text('Order placed! Track it under Bookings.'),
           ),
         );
         app.setTabIndex(2);

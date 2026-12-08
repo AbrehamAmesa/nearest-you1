@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import 'design_system.dart';
 import 'live_chat_sheet.dart';
 import 'payment_details_sheet.dart';
 
@@ -13,9 +14,9 @@ class NotificationsSheet extends StatelessWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => const NotificationsSheet(),
     );
@@ -69,7 +70,7 @@ class NotificationsSheet extends StatelessWidget {
     }
 
     if (n.trackingCode != null && n.trackingCode!.isNotEmpty) {
-      app.navigateFromNotification(trackingCode: n.trackingCode, tab: 1);
+      app.navigateFromNotification(trackingCode: n.trackingCode, tab: 2);
       return;
     }
 
@@ -87,48 +88,43 @@ class NotificationsSheet extends StatelessWidget {
       maxChildSize: 0.9,
       expand: false,
       builder: (_, scrollCtrl) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
         child: Column(
           children: [
-            Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.border,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
+            const NySheetHandle(),
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.notifications_active_outlined,
+                const Icon(Icons.notifications_none_rounded,
                     color: AppTheme.primary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Notifications (${items.length})',
                     style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w800),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink,
+                    ),
                   ),
                 ),
                 IconButton(
                   onPressed: () => app.refreshNotifications(),
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(Icons.refresh_rounded, color: AppTheme.ink),
                 ),
               ],
             ),
             const Divider(),
             Expanded(
               child: items.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'All caught up! Incoming messages, orders, deliveries & payments appear here.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppTheme.mutedInk),
-                      ),
+                  ? const NyEmptyState(
+                      icon: Icons.notifications_none_rounded,
+                      title: 'All caught up',
+                      subtitle: 'No new notifications right now.',
                     )
                   : ListView.separated(
                       controller: scrollCtrl,
+                      padding: const EdgeInsets.only(top: 6),
                       itemCount: items.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (_, i) {
@@ -139,20 +135,27 @@ class NotificationsSheet extends StatelessWidget {
                             leading: CircleAvatar(
                               backgroundColor: AppTheme.primaryLight,
                               child: Icon(_iconFor(n.kind),
-                                  color: AppTheme.primary),
+                                  color: AppTheme.primary, size: 20),
                             ),
                             title: Text(
                               n.title,
                               style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 13.5),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5,
+                                color: AppTheme.ink,
+                              ),
                             ),
-                            subtitle: Text(
-                              n.subtitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
+                            subtitle: n.subtitle.isEmpty
+                                ? null
+                                : Text(
+                                    n.subtitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 12, color: AppTheme.mutedInk),
+                                  ),
+                            trailing: const Icon(Icons.chevron_right_rounded,
+                                color: AppTheme.mutedInk),
                           ),
                         );
                       },

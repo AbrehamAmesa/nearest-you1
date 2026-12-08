@@ -6,6 +6,7 @@ import '../core/config/app_config.dart';
 import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/design_system.dart';
 import '../widgets/smart_image.dart';
 import 'listing_detail_sheet.dart';
 
@@ -16,9 +17,9 @@ class ImageSearchSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => const ImageSearchSheet(),
     );
@@ -98,24 +99,11 @@ class _ImageSearchSheetState extends State<ImageSearchSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.border,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
+            const NySheetHandle(),
             const SizedBox(height: 12),
             const Text(
-              'Search by Camera or Image',
+              'Visual Search',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const Text(
-              'Take a photo or choose an image to find the nearest matching products & services.',
-              style: TextStyle(fontSize: 12.5, color: AppTheme.mutedInk),
             ),
             const SizedBox(height: 12),
             Row(
@@ -166,11 +154,10 @@ class _ImageSearchSheetState extends State<ImageSearchSheet> {
               child: _searching
                   ? const Center(child: CircularProgressIndicator())
                   : _results.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'Capture or pick an image to find nearest matches.',
-                            style: TextStyle(color: AppTheme.mutedInk),
-                          ),
+                      ? const NyEmptyState(
+                          icon: Icons.center_focus_weak_rounded,
+                          title: 'Search with a photo',
+                          subtitle: 'Take or upload an image to find nearby matches.',
                         )
                       : ListView.separated(
                           controller: scrollCtrl,

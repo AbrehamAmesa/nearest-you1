@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/config/app_config.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/design_system.dart';
 import '../widgets/loading_helpers.dart';
 
 class AuthSheet extends StatefulWidget {
@@ -14,9 +15,9 @@ class AuthSheet extends StatefulWidget {
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => AuthSheet(initialSignUp: signUp),
     );
@@ -99,19 +100,10 @@ class _AuthSheetState extends State<AuthSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.border,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
+            const NySheetHandle(),
             const SizedBox(height: 14),
             Text(
-              _isSignUp ? 'Create Account' : 'Sign In to Nearest You',
+              _isSignUp ? 'Create Account' : 'Sign In',
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,

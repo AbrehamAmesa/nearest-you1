@@ -36,9 +36,9 @@ class PaymentDetailsSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => PaymentDetailsSheet(
         txRef: txRef,
@@ -154,7 +154,7 @@ class _PaymentDetailsSheetState extends State<PaymentDetailsSheet> {
           children: [
             Center(
               child: Container(
-                width: 42,
+                width: 40,
                 height: 4,
                 decoration: BoxDecoration(
                   color: AppTheme.border,
@@ -172,15 +172,15 @@ class _PaymentDetailsSheetState extends State<PaymentDetailsSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.title ?? 'Payment Details',
+                        widget.title ?? 'Payment Receipt',
                         style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                           color: AppTheme.ink,
                         ),
                       ),
                       const Text(
-                        'Verified payment & settlement receipt for payer, provider & receiver',
+                        'Verified payment breakdown',
                         style: TextStyle(fontSize: 12, color: AppTheme.mutedInk),
                       ),
                     ],

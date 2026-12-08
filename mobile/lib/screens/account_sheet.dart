@@ -4,6 +4,7 @@ import '../core/config/app_config.dart';
 import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/design_system.dart';
 import '../widgets/loading_helpers.dart';
 
 class AccountSheet extends StatefulWidget {
@@ -13,9 +14,9 @@ class AccountSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => const AccountSheet(),
     );
@@ -186,21 +187,12 @@ class _AccountSheetState extends State<AccountSheet> {
         child: ListView(
           controller: scrollCtrl,
           children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.border,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
+            const NySheetHandle(),
             const SizedBox(height: 12),
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: AppTheme.primaryLight,
+                  backgroundColor: AppTheme.sage,
                   child: Text(
                     (u?.fullName.isNotEmpty == true ? u!.fullName[0] : 'U')
                         .toUpperCase(),
