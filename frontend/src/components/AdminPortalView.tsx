@@ -79,6 +79,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   onNotify,
 }) => {
   const t = TRANSLATIONS[language].admin;
+  const tc = TRANSLATIONS[language].common;
   const { firebaseUser, dbUser, refreshProfile, openAuthModal, authFetch } = useAuth();
   const [tab, setTab] = useState<
     'REQUIREMENTS' | 'PROVIDER_KYC' | 'VERIFICATION' | 'CATEGORIES' | 'POLICY' | 'TAX_REPORT' | 'AUDIT'
@@ -353,6 +354,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             if (groupVal.minSavingsPercent !== undefined) setGrpMinSavingsPct(Number(groupVal.minSavingsPercent));
             if (Array.isArray(groupVal.eligibleRoads)) setGrpEligibleRoadsText(groupVal.eligibleRoads.join(', '));
             if (Array.isArray(groupVal.eligibleZones)) setGrpEligibleZonesText(groupVal.eligibleZones.join(', '));
+          }
+
+          const commVal = findSetting('platform_commission_account');
+          if (commVal) {
+            setCommAcct((prev) => ({ ...prev, ...commVal }));
           }
         }
 
@@ -1249,17 +1255,21 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     return (
       <div className="mx-auto max-w-2xl px-4 sm:px-6 py-20 text-center space-y-4">
         <h1 className="font-display text-2xl font-bold text-[#172B3A]">
-          Authentication Required
+          {language === 'am' ? 'መግባት ያስፈልጋል' : language === 'om' ? 'Seenuun Barbaachisa' : 'Authentication Required'}
         </h1>
         <p className="text-sm text-[#172B3A]/70">
-          Sign in with an authorized platform account to access this console.
+          {language === 'am'
+            ? 'ይህን ኮንሶል ለመጠቀም በተፈቀደ የፕላትፎርም መለያ ይግቡ።'
+            : language === 'om'
+              ? 'Konsoolii kana fayyadamuuf herrega hayyamameen seenaa.'
+              : 'Sign in with an authorized platform account to access this console.'}
         </p>
         <button
           type="button"
           onClick={() => openAuthModal('signin')}
           className="mt-4 min-h-[44px] rounded-lg bg-[#176B52] px-6 py-3 text-sm font-semibold text-white hover:bg-[#125641]"
         >
-          Sign In
+          {TRANSLATIONS[language].nav.signIn}
         </button>
       </div>
     );
@@ -1269,10 +1279,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     return (
       <div className="mx-auto max-w-xl px-4 sm:px-6 py-20 text-center space-y-4">
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-950">
-          <p className="font-display text-lg font-bold">Restricted Access</p>
+          <p className="font-display text-lg font-bold">
+            {language === 'am' ? 'የተገደበ መዳረሻ' : language === 'om' ? 'Hayyama Daangeffame' : 'Restricted Access'}
+          </p>
           <p className="mt-2 text-xs">{accessDeniedMsg}</p>
           <p className="mt-2 text-xs">
-            Signed in as: <strong>{firebaseUser.email}</strong>.
+            {language === 'am' ? 'የገቡበት መለያ:' : language === 'om' ? 'Herrega seentan:' : 'Signed in as:'}{' '}
+            <strong>{firebaseUser.email}</strong>.
           </p>
         </div>
       </div>
@@ -1295,7 +1308,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loadingPortal ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">{loadingPortal ? 'Syncing...' : 'Refresh'}</span>
+            <span className="hidden sm:inline">{loadingPortal ? tc.loading : tc.refresh}</span>
           </button>
         </div>
 
@@ -1328,7 +1341,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       {loadingPortal && usersList.length === 0 && (
         <div className="flex items-center gap-2.5 rounded-xl border border-[#172B3A]/10 bg-white px-4 py-3 text-xs text-[#172B3A]/75">
           <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
-          <span>Loading platform governance, verification queues, and fiscal data...</span>
+          <span>{tc.loadingWorkspace}</span>
         </div>
       )}
 
@@ -1408,35 +1421,45 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       {/* KPI Strip */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-xl border border-[#172B3A]/10 bg-white p-5">
-          <p className="text-xs text-[#172B3A]/60">Registered Users</p>
+          <p className="text-xs text-[#172B3A]/60">
+            {language === 'am' ? 'የተመዘገቡ ተጠቃሚዎች' : language === 'om' ? 'Fayyadamtoota Galmaaʼan' : 'Registered Users'}
+          </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums">{usersList.length}</p>
         </div>
         <div className="rounded-xl border border-[#172B3A]/10 bg-white p-5">
-          <p className="text-xs text-[#172B3A]/60">Provider KYC Verified</p>
+          <p className="text-xs text-[#172B3A]/60">
+            {language === 'am' ? 'የተረጋገጡ አቅራቢዎች (KYC)' : language === 'om' ? 'Dhiyeessitoota Mirkanaaʼan (KYC)' : 'Provider KYC Verified'}
+          </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
             {providerRegs.filter((p) => p.status === 'VERIFIED').length} / {providerRegs.length}
           </p>
         </div>
         <div className="rounded-xl border border-[#172B3A]/10 bg-white p-5">
-          <p className="text-xs text-[#172B3A]/60">Approved Businesses</p>
+          <p className="text-xs text-[#172B3A]/60">
+            {language === 'am' ? 'የተፈቀዱ ንግዶች' : language === 'om' ? 'Daldalawwan Hayyamaman' : 'Approved Businesses'}
+          </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
             {businesses.filter((b) => b.verificationStatus === 'APPROVED').length} /{' '}
             {businesses.length}
           </p>
         </div>
         <div className="rounded-xl border border-[#172B3A]/10 bg-white p-5">
-          <p className="text-xs text-[#172B3A]/60">Orders · Bookings · Rides</p>
+          <p className="text-xs text-[#172B3A]/60">
+            {language === 'am' ? 'ትዕዛዞች · ቦታ ማስያዝ · ጉዞዎች' : language === 'om' ? 'Ajaja · Beellama · Geejjiba' : 'Orders · Bookings · Rides'}
+          </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
             {orders.length} · {bookings.length} · {deliveries.length}
           </p>
         </div>
         <div className="rounded-xl border border-[#172B3A]/10 bg-white p-5">
-          <p className="text-xs text-[#172B3A]/60">Platform Commission / GMV</p>
+          <p className="text-xs text-[#172B3A]/60">
+            {language === 'am' ? 'የመድረክ ኮሚሽን / GMV' : language === 'om' ? 'Koomishinii / GMV' : 'Platform Commission / GMV'}
+          </p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[#176B52]">
             {formatEtb(totalPlatformCommission)}
           </p>
           <p className="font-mono text-[11px] tabular-nums text-[#172B3A]/55">
-            GMV: {formatEtb(totalGrossVolume)} · Listings: {listings.length}
+            GMV: {formatEtb(totalGrossVolume)} · {listings.length}
           </p>
         </div>
       </div>
@@ -1450,14 +1473,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#176B52] text-[11px] text-white">
                 1
               </span>
-              Register Document Types ({documentTypes.length})
+              {t.step1Title} ({documentTypes.length})
             </span>
             <ArrowRight className="h-3.5 w-3.5 text-[#172B3A]/40" />
             <span className="inline-flex items-center gap-1.5 font-bold text-[#172B3A]">
               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#172B3A] text-[11px] text-white">
                 2
               </span>
-              Map Registered Document Types to Dynamic Services ({requirements.length} mapped)
+              {t.step2Title} ({requirements.length})
             </span>
           </div>
 
@@ -1476,13 +1499,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 <div>
                   <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#172B3A]">
                     <Plus className="h-4 w-4 text-[#176B52]" />
-                    {editingDocTypeId
-                      ? 'Edit Registered Document Type'
-                      : '1. Register New Document Type'}
+                    {editingDocTypeId ? t.updateDocBtn : t.step1Title}
                   </h2>
                   <p className="mt-1 text-xs text-[#172B3A]/65">
-                    Define reusable KYC/license document types first (EN, አማርኛ, Afaan Oromoo)
-                    before mapping them to services.
+                    {language === 'am'
+                      ? 'ከአገልግሎቶች ጋር ከማገናኘትዎ በፊት እንደገና ጥቅም ላይ የሚውሉ የKYC/ፈቃድ ሰነድ አይነቶችን (EN፣ አማርኛ፣ Afaan Oromoo) ይመዝግቡ።'
+                      : language === 'om'
+                        ? 'Tajaajilootaan walqabsiisuu keessan dura gosoota sanada KYC/hayyamaa (EN, አማርኛ, Afaan Oromoo) galmeessaa.'
+                        : 'Define reusable KYC/license document types first (EN, አማርኛ, Afaan Oromoo) before mapping them to services.'}
                   </p>
                 </div>
                 {editingDocTypeId && (
@@ -1491,7 +1515,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     onClick={resetDocTypeForm}
                     className="rounded-md border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
                   >
-                    Cancel
+                    {t.cancelEditBtn}
                   </button>
                 )}
               </div>
@@ -1606,10 +1630,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               >
                 {busyKey === 'doc-type-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {busyKey === 'doc-type-save'
-                  ? 'Saving Document Type...'
+                  ? tc.saving
                   : editingDocTypeId
-                    ? 'Update Document Type'
-                    : 'Register Document Type'}
+                    ? t.updateDocBtn
+                    : t.registerDocBtn}
               </button>
             </form>
 
@@ -1699,14 +1723,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                                   {busyKey === `doc-del-${dt.id}` && (
                                     <Loader2 className="h-3 w-3 animate-spin" />
                                   )}
-                                  Delete
+                                  {t.confirmDeleteBtn}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteDocTypeId(null)}
                                   className="rounded border border-[#172B3A]/15 bg-white px-2 py-1 text-[10px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
                                 >
-                                  Cancel
+                                  {tc.cancel}
                                 </button>
                               </>
                             ) : (
@@ -1776,14 +1800,20 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     ) : (
                       <Plus className="h-4 w-4 text-[#176B52]" />
                     )}
-                    {editingRequirementId !== null
-                      ? '2. Edit Mapped Service Document'
-                      : '2. Map Document Type to Dynamic Service'}
+                    {editingRequirementId !== null ? t.updateReqBtn : t.step2Title}
                   </h2>
                   <p className="mt-1 text-xs text-[#172B3A]/65">
                     {editingRequirementId !== null
-                      ? 'Update service-specific guidance, mandatory status, or document number requirement.'
-                      : 'Choose a registered Service Name and pick a registered Document Type above.'}
+                      ? language === 'am'
+                        ? 'የአገልግሎት መመሪያን፣ ግዴታዊ ሁኔታን ወይም የሰነድ ቁጥር መስፈርትን ያዘምኑ።'
+                        : language === 'om'
+                          ? 'Qajeelfama tajaajilaa, dirqama taʼuu fi lakkoofsa sanadaa haaromsaa.'
+                          : 'Update service-specific guidance, mandatory status, or document number requirement.'
+                      : language === 'am'
+                        ? 'የተመዘገበ አገልግሎት ይምረጡ እና ከላይ የተመዘገበ የሰነድ አይነት ያገናኙ።'
+                        : language === 'om'
+                          ? 'Maqaa tajaajilaa filadhaatii gosa sanadaa olii wajjin walqabsiisaa.'
+                          : 'Choose a registered Service Name and pick a registered Document Type above.'}
                   </p>
                 </div>
                 {editingRequirementId !== null && (
@@ -1792,7 +1822,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     onClick={resetRequirementForm}
                     className="rounded-md border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
                   >
-                    Cancel
+                    {t.cancelEditBtn}
                   </button>
                 )}
               </div>
@@ -1901,12 +1931,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               >
                 {busyKey === 'req-add' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {busyKey === 'req-add'
-                  ? editingRequirementId !== null
-                    ? 'Saving Changes...'
-                    : 'Mapping Document...'
+                  ? tc.saving
                   : editingRequirementId !== null
-                    ? 'Save Requirement Changes'
-                    : 'Map Registered Document to Service'}
+                    ? t.updateReqBtn
+                    : t.mapDocBtn}
               </button>
             </form>
 
@@ -1968,18 +1996,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               onClick={() => handleDeleteRequirement(req.id)}
                               className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                             >
-                              {busyKey === `req-del-${req.id}` && (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              )}
-                              Remove
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteReqId(null)}
-                              className="rounded border border-[#172B3A]/15 bg-white px-2 py-1 text-[11px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
-                            >
-                              Cancel
-                            </button>
+                                {busyKey === `req-del-${req.id}` && (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                )}
+                                {tc.remove}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteReqId(null)}
+                                className="rounded border border-[#172B3A]/15 bg-white px-2 py-1 text-[11px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
+                              >
+                                {tc.cancel}
+                              </button>
                           </>
                         ) : (
                           <>
@@ -2704,13 +2732,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <div className="flex items-start justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
               <div>
                 <h2 className="font-display text-lg font-semibold text-[#172B3A]">
-                  {editingCategoryId
-                    ? 'Edit / Rename Dynamic Service'
-                    : 'Register Dynamic Service Name'}
+                  {editingCategoryId ? t.updateCategoryBtn : t.addCategoryBtn}
                 </h2>
                 <p className="mt-1 text-xs text-[#172B3A]/65">
-                  All service names (such as Shops & Retail, Water Delivery, Healthcare, or custom
-                  services) are managed dynamically here in EN, አማርኛ, and Afaan Oromoo.
+                  {language === 'am'
+                    ? 'ሁሉም የአገልግሎት ስሞች በEN፣ አማርኛ እና Afaan Oromoo እዚህ በተለዋዋጭ ይተዳደራሉ።'
+                    : language === 'om'
+                      ? 'Maqaaleen tajaajilaa hundi afaan EN, አማርኛ fi Afaan Oromootiin asitti bulfamu.'
+                      : 'All service names (such as Shops & Retail, Water Delivery, Healthcare, or custom services) are managed dynamically here in EN, አማርኛ, and Afaan Oromoo.'}
                 </p>
               </div>
               {editingCategoryId && (
@@ -2719,7 +2748,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                   onClick={resetCategoryForm}
                   className="rounded-md border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
                 >
-                  Cancel
+                  {t.cancelEditBtn}
                 </button>
               )}
             </div>
@@ -2896,10 +2925,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             >
               {busyKey === 'cat-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {busyKey === 'cat-save'
-                ? 'Saving Service...'
+                ? tc.saving
                 : editingCategoryId
-                  ? 'Save Service Changes'
-                  : 'Register Dynamic Service'}
+                  ? t.updateCategoryBtn
+                  : t.addCategoryBtn}
             </button>
           </form>
 
@@ -2988,14 +3017,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             {busyKey === `cat-del-${c.id}` && (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             )}
-                            Delete
+                            {t.confirmDeleteBtn}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteCategoryId(null)}
                             className="rounded border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-semibold text-[#172B3A]/75"
                           >
-                            Cancel
+                            {tc.cancel}
                           </button>
                         </>
                       ) : (
@@ -3008,7 +3037,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           {busyKey === `cat-del-${c.id}` && (
                             <Loader2 className="h-3 w-3 animate-spin" />
                           )}
-                          Delete
+                          {tc.delete}
                         </button>
                       )}
                     </div>
@@ -3093,14 +3122,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                                   {busyKey === `cat-del-${c.id}` && (
                                     <Loader2 className="h-3 w-3 animate-spin" />
                                   )}
-                                  Delete
+                                  {t.confirmDeleteBtn}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteCategoryId(null)}
                                   className="rounded border border-[#172B3A]/15 px-2 py-1 text-[11px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
                                 >
-                                  Cancel
+                                  {tc.cancel}
                                 </button>
                               </>
                             ) : (
@@ -3273,9 +3302,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
               {busyKey === 'policy-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {busyKey === 'policy-save'
-                ? 'Saving Policy...'
-                : 'Save Platform Commission, Pricing & Radius Policy'}
+              {busyKey === 'policy-save' ? tc.saving : t.savePolicyBtn}
             </button>
           </form>
 
@@ -3410,9 +3437,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#172B3A] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#176B52] disabled:opacity-60"
             >
               {busyKey === 'gov-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {busyKey === 'gov-save'
-                ? 'Saving Governance...'
-                : 'Save Peer QR & Approver Governance'}
+              {busyKey === 'gov-save' ? tc.saving : t.saveGovernanceBtn}
             </button>
           </form>
 
@@ -3566,9 +3591,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
               {savingCommAcct && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {savingCommAcct
-                ? 'Saving Commission Account...'
-                : 'Save Single Platform Commission Account'}
+              {savingCommAcct ? tc.saving : t.saveCommissionAccountBtn}
             </button>
           </form>
 
@@ -3728,9 +3751,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
               {busyKey === 'group-policy-save' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {busyKey === 'group-policy-save'
-                ? 'Saving Group Policy...'
-                : 'Save Smart Group Delivery Policy'}
+              {busyKey === 'group-policy-save' ? tc.saving : t.saveGroupPolicyBtn}
             </button>
           </form>
 
@@ -3738,11 +3759,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
               <div>
                 <h2 className="font-display text-lg font-semibold text-[#172B3A]">
-                  Grouped Road Delivery Batches ({deliveryGroups.length})
+                  {language === 'am'
+                    ? `የተሰባሰቡ የመንገድ ማድረሻ ቡድኖች (${deliveryGroups.length})`
+                    : language === 'om'
+                      ? `Gareewwan Ergaa Daandii Waloo (${deliveryGroups.length})`
+                      : `Grouped Road Delivery Batches (${deliveryGroups.length})`}
                 </h2>
                 <p className="text-xs text-[#172B3A]/65">
-                  Monitor active road corridors, combined payouts, customer savings, and force
-                  dispatch forming batches early when needed.
+                  {language === 'am'
+                    ? 'ንቁ የመንገድ መስመሮችን፣ የተቀናጀ ክፍያን እና የደንበኛ ቁጠባን ይቆጣጠሩ ወይም አስቀድመው ይላኩ።'
+                    : language === 'om'
+                      ? 'Daandiiwwan ergaa, kaffaltii waloo fi qusannoo maamilaa hordofaa ykn dursaa ergaa.'
+                      : 'Monitor active road corridors, combined payouts, customer savings, and force dispatch forming batches early when needed.'}
                 </p>
               </div>
               <button
@@ -3751,7 +3779,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                Refresh Batches
+                {tc.refresh}
               </button>
             </div>
 
@@ -3812,7 +3840,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               {busyKey === `grp-dispatch-${g.id}` && (
                                 <Loader2 className="h-3 w-3 animate-spin" />
                               )}
-                              Force Dispatch
+                              {t.forceDispatchBtn}
                             </button>
                           ) : (
                             <span className="font-mono text-[11px] text-[#172B3A]/55">—</span>
@@ -4321,10 +4349,19 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
       {tab === 'AUDIT' && (
         <div className="rounded-2xl border border-[#172B3A]/10 bg-white overflow-hidden">
+          <div className="border-b border-[#172B3A]/10 px-5 py-4">
+            <h2 className="font-display text-base font-semibold text-[#172B3A]">
+              {t.auditLogsTitle} ({auditLogs.length})
+            </h2>
+          </div>
           <div className="divide-y divide-[#172B3A]/10 md:hidden">
             {auditLogs.length === 0 ? (
               <p className="px-4 py-10 text-center text-xs text-[#172B3A]/60">
-                No audit actions logged yet.
+                {language === 'am'
+                  ? 'እስካሁን ምንም የኦዲት መዝገብ የለም።'
+                  : language === 'om'
+                    ? 'Hanga ammaatti galmeen ooditii hin jiru.'
+                    : 'No audit actions logged yet.'}
               </p>
             ) : (
               auditLogs.map((log) => (

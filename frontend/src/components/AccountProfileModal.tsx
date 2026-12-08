@@ -17,7 +17,7 @@ import { paymentApi, userApi } from '../api/index.ts';
 import type { BankDirectoryItem } from '../types/nearestyou.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { ADDIS_SUB_CITIES } from '../utils/geo.ts';
-import type { AppLanguage } from '../utils/i18n.ts';
+import { TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 
 interface AccountProfileModalProps {
   open: boolean;
@@ -91,9 +91,11 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
   const [preferredLanguage, setPreferredLanguage] = useState<AppLanguage>(language);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
 
+  const t = TRANSLATIONS[language].profileModal;
+  const tc = TRANSLATIONS[language].common;
   // Personal payout account state (drivers & independent service givers)
   const [banks, setBanks] = useState<BankDirectoryItem[]>([]);
-  const [payoutBankCode, setPayoutBankCode] = useState('130');
+  const [payoutBankCode, setPayoutBankCode] = useState('128');
   const [payoutBankName, setPayoutBankName] = useState('Commercial Bank of Ethiopia (CBE)');
   const [payoutAccountNumber, setPayoutAccountNumber] = useState('');
   const [payoutAccountName, setPayoutAccountName] = useState('');
@@ -121,7 +123,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
       dbLang === 'am' || dbLang === 'om' || dbLang === 'en' ? dbLang : language
     );
     setProfilePhotoUrl(dbUser?.profilePhotoUrl || firebaseUser.photoURL || '');
-    setPayoutBankCode(dbUser?.payoutBankCode || '130');
+    setPayoutBankCode(dbUser?.payoutBankCode || '128');
     setPayoutBankName(dbUser?.payoutBankName || 'Commercial Bank of Ethiopia (CBE)');
     setPayoutAccountNumber(dbUser?.payoutAccountNumber || '');
     setPayoutAccountName(dbUser?.payoutAccountName || dbUser?.fullName || '');
@@ -328,7 +330,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 id="profile-modal-title"
                 className="truncate font-display text-base sm:text-lg font-bold text-[#172B3A]"
               >
-                {dbUser?.fullName || firebaseUser.displayName || 'Account Profile'}
+                {dbUser?.fullName || firebaseUser.displayName || t.titleFallback}
               </h2>
               <p className="truncate text-xs text-[#172B3A]/65">{firebaseUser.email}</p>
             </div>
@@ -336,7 +338,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close profile management"
+            aria-label={tc.close}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#172B3A]/60 hover:bg-[#F4F6F5] hover:text-[#172B3A]"
           >
             <X className="h-4 w-4" />
@@ -347,10 +349,10 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
         {/* Navigation Tabs */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5] p-1 text-xs">
           {[
-            { id: 'PROFILE', label: 'Edit Profile' },
-            { id: 'PAYOUT', label: 'Payout Account' },
-            { id: 'SECURITY', label: 'Security' },
-            { id: 'ROLES', label: 'Roles & KYC' },
+            { id: 'PROFILE', label: t.tabProfile },
+            { id: 'PAYOUT', label: t.tabPayout },
+            { id: 'SECURITY', label: t.tabSecurity },
+            { id: 'ROLES', label: t.tabRoles },
           ].map((item) => (
             <button
               key={item.id}
@@ -389,11 +391,11 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/60 p-3 text-xs">
               <div className="flex items-center gap-2 text-[#172B3A]/75">
                 <Camera className="h-4 w-4 text-[#176B52]" />
-                <span>Profile Photo</span>
+                <span>{t.profilePhoto}</span>
               </div>
               <div className="flex items-center gap-2">
                 <label className="cursor-pointer rounded-lg border border-[#176B52]/30 bg-white px-3 py-1.5 font-semibold text-[#176B52] hover:bg-emerald-50">
-                  Upload Photo
+                  {t.uploadPhoto}
                   <input
                     type="file"
                     accept="image/*"
@@ -407,7 +409,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                     onClick={() => setProfilePhotoUrl('')}
                     className="rounded-lg border border-[#172B3A]/15 bg-white px-2.5 py-1.5 font-medium text-[#172B3A]/70 hover:bg-red-50 hover:text-red-700"
                   >
-                    Remove
+                    {t.removePhoto}
                   </button>
                 )}
               </div>
@@ -415,7 +417,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-[#172B3A]/75">Full Name *</label>
+                <label className="block text-xs font-medium text-[#172B3A]/75">{t.fullNameLabel}</label>
                 <div className="relative mt-1">
                   <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#172B3A]/45" />
                   <input
@@ -429,7 +431,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Phone Number
+                  {t.phoneNumber}
                 </label>
                 <div className="relative mt-1">
                   <Phone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#172B3A]/45" />
@@ -447,7 +449,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Default Sub-City
+                  {t.defaultSubCity}
                 </label>
                 <div className="relative mt-1">
                   <MapPin className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#176B52]" />
@@ -467,7 +469,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Preferred Language
+                  {t.preferredLanguage}
                 </label>
                 <select
                   value={preferredLanguage}
@@ -487,7 +489,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {saving ? 'Saving Profile...' : 'Save Profile Changes'}
+              {saving ? t.savingProfile : t.saveProfile}
             </button>
           </form>
         )}
@@ -498,15 +500,14 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             <div className="rounded-xl border border-[#176B52]/20 bg-emerald-50/40 p-3 space-y-1">
               <p className="flex items-center gap-1.5 font-semibold text-[#176B52]">
                 <Landmark className="h-3.5 w-3.5" />
-                Your Own Sales &amp; Earnings Collection Account
+                {t.payoutHeading}
               </p>
               <p className="text-[11px] text-[#172B3A]/75">
-                Earnings from your deliveries, rides, or individual services settle into this
-                account via Chapa &amp; Payo.
+                {t.payoutDesc}
               </p>
               {dbUser?.chapaSubaccountId && (
                 <p className="font-mono text-[11px] font-semibold text-[#176B52]">
-                  Chapa Subaccount ID: {dbUser.chapaSubaccountId}
+                  {t.chapaSubaccountId}: {dbUser.chapaSubaccountId}
                 </p>
               )}
             </div>
@@ -514,11 +515,11 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <div className="flex items-center justify-between">
-                  <label className="block font-medium text-[#172B3A]/75">Ethiopian Bank</label>
+                  <label className="block font-medium text-[#172B3A]/75">{t.ethiopianBank}</label>
                   {loadingBanks && (
                     <span className="inline-flex items-center gap-1 text-[10px] text-[#176B52]">
                       <Loader2 className="h-3 w-3 animate-spin" />
-                      Loading banks...
+                      {t.loadingBanks}
                     </span>
                   )}
                 </div>
@@ -535,7 +536,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                   {(banks.length > 0
                     ? banks
                     : [
-                        { code: '130', name: 'Commercial Bank of Ethiopia (CBE)', currency: 'ETB' },
+                        { code: '128', name: 'Commercial Bank of Ethiopia (CBE)', currency: 'ETB' },
                         { code: '855', name: 'Telebirr', currency: 'ETB' },
                       ]
                   ).map((b) => (
@@ -546,7 +547,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block font-medium text-[#172B3A]/75">Account Number</label>
+                <label className="block font-medium text-[#172B3A]/75">{t.accountNumber}</label>
                 <input
                   type="text"
                   value={payoutAccountNumber}
@@ -559,7 +560,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block font-medium text-[#172B3A]/75">Account Holder Name</label>
+                <label className="block font-medium text-[#172B3A]/75">{t.accountHolderName}</label>
                 <input
                   type="text"
                   value={payoutAccountName}
@@ -569,7 +570,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block font-medium text-[#172B3A]/75">Telebirr Number</label>
+                <label className="block font-medium text-[#172B3A]/75">{t.telebirrNumber}</label>
                 <input
                   type="tel"
                   value={payoutTelebirrNumber}
@@ -582,7 +583,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block font-medium text-[#172B3A]/75">Payo Account / Handle</label>
+                <label className="block font-medium text-[#172B3A]/75">{t.payoHandle}</label>
                 <input
                   type="text"
                   value={payoAccountHandle}
@@ -592,7 +593,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block font-medium text-[#172B3A]/75">Preferred Gateway</label>
+                <label className="block font-medium text-[#172B3A]/75">{t.preferredGateway}</label>
                 <select
                   value={preferredPayoutGateway}
                   onChange={(e) =>
@@ -600,9 +601,9 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                   }
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-2.5 text-xs font-semibold"
                 >
-                  <option value="BOTH">Both Chapa &amp; Payo</option>
-                  <option value="CHAPA">Chapa Split Pay</option>
-                  <option value="PAYO">Payo Direct</option>
+                  <option value="BOTH">{t.bothGateways}</option>
+                  <option value="CHAPA">{t.chapaSplit}</option>
+                  <option value="PAYO">{t.payoDirect}</option>
                 </select>
               </div>
             </div>
@@ -613,7 +614,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {saving ? 'Saving & Provisioning Chapa Subaccount...' : 'Save Own Payout Account'}
+              {saving ? t.savingPayout : t.savePayout}
             </button>
           </form>
         )}
@@ -624,19 +625,19 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             <div className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/60 p-3.5 text-xs space-y-2">
               <p className="font-semibold text-[#172B3A] flex items-center gap-1.5">
                 <KeyRound className="h-3.5 w-3.5 text-[#176B52]" />
-                Connected Sign-In Methods
+                {t.connectedSignIn}
               </p>
               <div className="flex flex-wrap gap-2">
                 {hasPasswordProvider && (
                   <span className="inline-flex items-center gap-1 rounded-md border border-[#176B52]/30 bg-white px-2.5 py-1 font-medium text-[#176B52]">
                     <CheckCircle2 className="h-3 w-3" />
-                    Email & Password
+                    {t.emailPassword}
                   </span>
                 )}
                 {hasGoogleProvider && (
                   <span className="inline-flex items-center gap-1 rounded-md border border-[#176B52]/30 bg-white px-2.5 py-1 font-medium text-[#176B52]">
                     <CheckCircle2 className="h-3 w-3" />
-                    Google Account
+                    {t.googleAccount}
                   </span>
                 )}
               </div>
@@ -644,15 +645,13 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
 
             <form onSubmit={handlePasswordSubmit} className="space-y-3">
               <p className="text-xs font-semibold text-[#172B3A]">
-                {hasPasswordProvider
-                  ? 'Change Account Password'
-                  : 'Add Email & Password Sign-In to This Account'}
+                {hasPasswordProvider ? t.changePassword : t.addPassword}
               </p>
 
               {hasPasswordProvider && (
                 <div>
                   <label className="block text-xs font-medium text-[#172B3A]/75">
-                    Current Password
+                    {t.currentPassword}
                   </label>
                   <div className="relative mt-1">
                     <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#172B3A]/45" />
@@ -661,7 +660,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                       type="password"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="Current password"
+                      placeholder={t.currentPassword}
                       className="h-10 w-full rounded-lg border border-[#172B3A]/15 pl-8 pr-3 text-xs"
                     />
                   </div>
@@ -671,7 +670,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-[#172B3A]/75">
-                    New Password (min 6 chars)
+                    {t.newPasswordMin}
                   </label>
                   <input
                     required
@@ -679,13 +678,13 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="New password"
+                    placeholder={t.newPasswordMin}
                     className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#172B3A]/75">
-                    Confirm New Password
+                    {t.confirmNewPassword}
                   </label>
                   <input
                     required
@@ -693,7 +692,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                     type="password"
                     value={confirmNewPassword}
                     onChange={(e) => setConfirmNewPassword(e.target.value)}
-                    placeholder="Repeat password"
+                    placeholder={t.confirmNewPassword}
                     className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                   />
                 </div>
@@ -707,10 +706,10 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {saving
-                    ? 'Updating...'
+                    ? t.updating
                     : hasPasswordProvider
-                      ? 'Update Password'
-                      : 'Set Password'}
+                      ? t.updatePassword
+                      : t.setPassword}
                 </button>
                 {hasPasswordProvider && firebaseUser.email && (
                   <button
@@ -720,7 +719,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                     className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
                   >
                     {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    Email Reset Link
+                    {t.emailResetLink}
                   </button>
                 )}
               </div>
@@ -733,26 +732,26 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
           <div className="space-y-4 text-xs">
             <div className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/60 p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[#172B3A]/65">Account Status</span>
+                <span className="text-[#172B3A]/65">{t.accountStatus}</span>
                 <span className="font-mono font-bold text-[#176B52]">
                   {dbUser?.accountStatus || 'ACTIVE'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#172B3A]/65">Provider KYC</span>
+                <span className="text-[#172B3A]/65">{t.providerKyc}</span>
                 <span className="font-mono font-semibold text-[#172B3A]">
                   {dbUser?.providerVerificationStatus || 'UNREGISTERED'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#172B3A]/65">Alive / Liveness Check</span>
+                <span className="text-[#172B3A]/65">{t.livenessCheck}</span>
                 <span className="font-mono font-semibold text-[#172B3A]">
                   {dbUser?.livenessStatus || 'NOT_STARTED'}
                 </span>
               </div>
               {dbUser?.faydaIdNumber && (
                 <div className="flex items-center justify-between">
-                  <span className="text-[#172B3A]/65">Fayda ID</span>
+                  <span className="text-[#172B3A]/65">{t.faydaId}</span>
                   <span className="font-mono font-semibold text-[#172B3A]">
                     {dbUser.faydaIdNumber}
                   </span>
@@ -760,14 +759,14 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               )}
               {dbUser?.createdAt && (
                 <div className="flex items-center justify-between">
-                  <span className="text-[#172B3A]/65">Member Since</span>
+                  <span className="text-[#172B3A]/65">{t.memberSince}</span>
                   <span className="font-mono text-[#172B3A]">
                     {new Date(dbUser.createdAt).toLocaleDateString()}
                   </span>
                 </div>
               )}
               <div className="border-t border-[#172B3A]/10 pt-2">
-                <p className="text-[#172B3A]/65 mb-1.5">Active Platform Roles</p>
+                <p className="text-[#172B3A]/65 mb-1.5">{t.activeRoles}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {(dbUser?.roles || ['CUSTOMER']).map((role) => (
                     <span
@@ -798,7 +797,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                   }}
                   className="min-h-[40px] rounded-lg border border-[#176B52]/30 bg-emerald-50/50 px-3 py-2 font-semibold text-[#176B52] hover:bg-emerald-50"
                 >
-                  Provider KYC & QR
+                  {t.providerKycQr}
                 </button>
               )}
               <button
@@ -809,7 +808,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                 }}
                 className="min-h-[40px] rounded-lg border border-[#172B3A]/15 px-3 py-2 font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
               >
-                My Activity
+                {t.myActivity}
               </button>
             </div>
           </div>
@@ -842,7 +841,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             ) : (
               <LogOut className="h-3.5 w-3.5" />
             )}
-            {signingOut ? 'Signing out...' : 'Sign Out'}
+            {signingOut ? t.signingOut : t.signOut}
           </button>
         </div>
       </div>

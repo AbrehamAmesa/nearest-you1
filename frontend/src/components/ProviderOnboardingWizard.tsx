@@ -66,11 +66,306 @@ async function compressImageFileToDataUrl(file: File): Promise<string> {
   });
 }
 
-const LIVENESS_STEPS = [
-  'Face centered in frame',
-  'Slight head turn / blink verified',
-  'Live biometric frame captured',
-];
+const WIZARD_COPY: Record<
+  AppLanguage,
+  {
+    livenessSteps: string[];
+    verifiedTitle: string;
+    verifiedDesc: string;
+    statusBadge: string;
+    verificationStatus: string;
+    peerQrTitleSuffix: string;
+    expiresIn: string;
+    qrExpired: string;
+    generatingQr: string;
+    qrHelpBefore: string;
+    qrHelpAfter: string;
+    copyToken: string;
+    tokenCopied: string;
+    regenerateQr: string;
+    generating: string;
+    step1Title: string;
+    step1Desc: string;
+    serviceCategory: string;
+    fullName: string;
+    mobilePhone: string;
+    adminReqDocs: string;
+    noExtraDocs: string;
+    mandatory: string;
+    optional: string;
+    step2Title: string;
+    step2Desc: string;
+    faydaNumber: string;
+    faydaCardImage: string;
+    replaceFayda: string;
+    uploadFayda: string;
+    portraitPhoto: string;
+    replacePortrait: string;
+    uploadPortrait: string;
+    step3Title: string;
+    step3Desc: string;
+    alivePassed: string;
+    promptLabel: string;
+    confirmStep: string;
+    capturePass: string;
+    livenessCaptured: string;
+    startCameraDesc: string;
+    retakeCamera: string;
+    startCamera: string;
+    fallbackPortrait: string;
+    snapshotLabel: string;
+    waitingSnapshot: string;
+    step4Title: string;
+    mandatoryChecklist: string;
+    requiredLabel: string;
+    optionalLabel: string;
+    docNumberPlaceholder: string;
+    attachFile: string;
+    step5Title: string;
+    step5Desc: string;
+    subCity: string;
+    exactLandmark: string;
+    landmarkPlaceholder: string;
+    submittingBtn: string;
+    updateResubmitBtn: string;
+    submitBtn: string;
+    faydaLengthErr: string;
+    missingImagesErr: string;
+    livenessErr: string;
+    docsErrBefore: string;
+    docsErrAfter: string;
+    portraitFirstErr: string;
+  }
+> = {
+  en: {
+    livenessSteps: [
+      'Face centered in frame',
+      'Slight head turn / blink verified',
+      'Live biometric frame captured',
+    ],
+    verifiedTitle: 'Verified Service Provider',
+    verifiedDesc:
+      'Your provider KYC identity and biometric verification are active. You can register your business and publish catalog listings directly in the Business Portal.',
+    statusBadge: 'STATUS: VERIFIED',
+    verificationStatus: 'Provider Verification Status:',
+    peerQrTitleSuffix: '-Minute Peer Authentication QR Code',
+    expiresIn: 'Expires in',
+    qrExpired: 'QR EXPIRED',
+    generatingQr: 'Generating QR...',
+    qrHelpBefore: 'Have an active, authenticated Nearest You user (registered at least',
+    qrHelpAfter:
+      'days / ~1 month or holding an Admin-approved early voucher exception) scan this QR code. Until scanned, final KYC review data stays locked.',
+    copyToken: 'Copy Token',
+    tokenCopied: 'QR voucher token copied.',
+    regenerateQr: 'Regenerate 10-Min QR Code',
+    generating: 'Generating...',
+    step1Title: '1. Select Service Type & Inspect Admin-Mapped Requirements',
+    step1Desc:
+      'Each service requires specific documents maintained by Platform Admin (e.g., Fayda ID, Trade License, TIN, or MoH Permit).',
+    serviceCategory: 'Service Category',
+    fullName: 'Provider Full Name',
+    mobilePhone: 'Mobile Phone',
+    adminReqDocs: 'Admin-Required Documents for This Service',
+    noExtraDocs: 'No extra category documents mapped yet — Fayda ID + Alive Check + Photo still apply.',
+    mandatory: 'MANDATORY',
+    optional: 'OPTIONAL',
+    step2Title: '2. Fayda National ID & Provider Portrait Photo',
+    step2Desc:
+      'Enter your Ethiopian Fayda ID (FIN/FAN) and upload clear scans of your ID and face photo.',
+    faydaNumber: 'Fayda ID Number (FIN / FAN)',
+    faydaCardImage: 'Fayda ID Card Image',
+    replaceFayda: 'Replace Fayda ID',
+    uploadFayda: 'Upload Fayda ID',
+    portraitPhoto: 'Provider Portrait Photo',
+    replacePortrait: 'Replace Portrait',
+    uploadPortrait: 'Upload Portrait Photo',
+    step3Title: '3. Interactive Alive / Liveness Biometric Check',
+    step3Desc:
+      'Complete the live 3-step camera challenge to confirm you are a real person registering in real time.',
+    alivePassed: 'Alive Check Passed',
+    promptLabel: 'Prompt',
+    confirmStep: 'Confirm Step',
+    capturePass: 'Capture & Pass',
+    livenessCaptured: 'Liveness verification captured successfully.',
+    startCameraDesc: 'Start your camera to complete the 3-step Alive test.',
+    retakeCamera: 'Retake Live Camera Test',
+    startCamera: 'Start Live Camera Test',
+    fallbackPortrait: 'No Webcam? Verify Portrait Frame',
+    snapshotLabel: 'Liveness Verification Snapshot',
+    waitingSnapshot: 'Waiting for live liveness capture...',
+    step4Title: '4. Upload Required Service Documents',
+    mandatoryChecklist: 'Mandatory checklist:',
+    requiredLabel: 'Required',
+    optionalLabel: 'Optional',
+    docNumberPlaceholder: 'Document / License Ref #',
+    attachFile: 'Attach Scan / Image',
+    step5Title: '5. Register Real-Time Service Location',
+    step5Desc:
+      'Drop your exact pin on the Addis Ababa map or lock live browser GPS so customers know your service location in real time.',
+    subCity: 'Sub-City',
+    exactLandmark: 'Exact Landmark / Street',
+    landmarkPlaceholder: 'Street address or nearest landmark',
+    submittingBtn: 'Submitting Provider Verification...',
+    updateResubmitBtn: 'Update & Resubmit Provider KYC Verification',
+    submitBtn: 'Submit Provider Registration (Fayda ID + Alive Test + Documents + GPS)',
+    faydaLengthErr: 'Enter a valid Ethiopian Fayda National ID (FIN/FAN, minimum 8 characters).',
+    missingImagesErr: 'Upload both your Fayda ID image and your clear profile photo.',
+    livenessErr: 'You must pass the Alive / Liveness check before submitting.',
+    docsErrBefore: 'Upload all',
+    docsErrAfter: 'Admin-required documents for the selected service category.',
+    portraitFirstErr: 'Upload your Profile Photo first to complete fallback frame verification.',
+  },
+  am: {
+    livenessSteps: [
+      'ፊትዎን በፍሬም መሃል ያድርጉ',
+      'ራስዎን በቀስታ ያዙሩ / ዓይን ያርገብግቡ',
+      'የቀጥታ ባዮሜትሪክ ምስል ተነስቷል',
+    ],
+    verifiedTitle: 'የተረጋገጠ አገልግሎት አቅራቢ',
+    verifiedDesc:
+      'የአቅራቢ KYC ማንነትዎ እና የባዮሜትሪክ ማረጋገጫዎ ንቁ ነው። በንግድ ፖርታል ውስጥ ንግድዎን መመዝገብ እና አገልግሎቶችን ማተም ይችላሉ።',
+    statusBadge: 'ሁኔታ፡ የተረጋገጠ',
+    verificationStatus: 'የአቅራቢ ማረጋገጫ ሁኔታ፡',
+    peerQrTitleSuffix: '-ደቂቃ የአቻ ማረጋገጫ QR ኮድ',
+    expiresIn: 'የሚያበቃበት ጊዜ',
+    qrExpired: 'QR ጊዜው አልፏል',
+    generatingQr: 'QR በመፍጠር ላይ...',
+    qrHelpBefore: 'ንቁ እና የተረጋገጠ የNearest You ተጠቃሚ (ቢያንስ ከ',
+    qrHelpAfter:
+      'ቀናት / ~1 ወር በፊት የተመዘገበ ወይም በአስተዳዳሪ ልዩ ፈቃድ ያለው) ይህን QR ኮድ እንዲቃኝ ያድርጉ። እስኪቃኝ ድረስ የመጨረሻው KYC ግምገማ ተቆልፎ ይቆያል።',
+    copyToken: 'ቶከን ቅዳ',
+    tokenCopied: 'የQR ቶከን ተቀድቷል።',
+    regenerateQr: 'አዲስ የ10-ደቂቃ QR ኮድ ፍጠር',
+    generating: 'በመፍጠር ላይ...',
+    step1Title: '1. የአገልግሎት አይነት ይምረጡ እና የሚፈለጉ ሰነዶችን ይመልከቱ',
+    step1Desc:
+      'እያንዳንዱ አገልግሎት በመድረክ አስተዳዳሪ የተመደቡ ሰነዶችን (ፋይዳ መታወቂያ፣ የንግድ ፈቃድ፣ TIN ወዘተ) ይፈልጋል።',
+    serviceCategory: 'የአገልግሎት ዘርፍ',
+    fullName: 'የአቅራቢ ሙሉ ስም',
+    mobilePhone: 'ሞባይል ስልክ',
+    adminReqDocs: 'ለዚህ አገልግሎት የሚፈለጉ ሰነዶች',
+    noExtraDocs: 'ተጨማሪ ሰነድ አልተመደበም — ፋይዳ መታወቂያ + የህይወት ምርመራ + ፎቶ ይፈለጋሉ።',
+    mandatory: 'ግዴታ',
+    optional: 'አማራጭ',
+    step2Title: '2. የፋይዳ ብሔራዊ መታወቂያ እና የግል ፎቶ',
+    step2Desc: 'የኢትዮጵያ ፋይዳ መታወቂያ ቁጥርዎን (FIN/FAN) ያስገቡ እና ግልጽ የመታወቂያ እና የፊት ፎቶ ይጫኑ።',
+    faydaNumber: 'የፋይዳ መታወቂያ ቁጥር (FIN / FAN)',
+    faydaCardImage: 'የፋይዳ መታወቂያ ካርድ ምስል',
+    replaceFayda: 'ፋይዳ ቀይር',
+    uploadFayda: 'ፋይዳ መታወቂያ ጫን',
+    portraitPhoto: 'የአቅራቢ የፊት ፎቶ',
+    replacePortrait: 'ፎቶ ቀይር',
+    uploadPortrait: 'የፊት ፎቶ ጫን',
+    step3Title: '3. በይነተገናኝ የቀጥታ ባዮሜትሪክ (Alive) ምርመራ',
+    step3Desc: 'በእውነተኛ ጊዜ እየተመዘገቡ ያሉ እውነተኛ ሰው መሆንዎን ለማረጋገጥ ባለ 3-ደረጃ ካሜራ ፍተሻ ያጠናቅቁ።',
+    alivePassed: 'የቀጥታ ፍተሻ አልፏል',
+    promptLabel: 'መመሪያ',
+    confirmStep: 'ደረጃውን አረጋግጥ',
+    capturePass: 'ፎቶ አንሳ እና አልፍ',
+    livenessCaptured: 'የቀጥታ ማንነት ማረጋገጫ በተሳካ ሁኔታ ተይዟል።',
+    startCameraDesc: 'ባለ 3-ደረጃ የቀጥታ ፍተሻ ለማጠናቀቅ ካሜራዎን ያስጀምሩ።',
+    retakeCamera: 'የቀጥታ ካሜራ ፍተሻ እንደገና ውሰድ',
+    startCamera: 'የቀጥታ ካሜራ ፍተሻ ጀምር',
+    fallbackPortrait: 'ካሜራ የለም? የፊት ፎቶ አረጋግጥ',
+    snapshotLabel: 'የቀጥታ ማረጋገጫ ምስል',
+    waitingSnapshot: 'የቀጥታ ካሜራ ምስል በመጠበቅ ላይ...',
+    step4Title: '4. የሚፈለጉ የአገልግሎት ሰነዶችን ይጫኑ',
+    mandatoryChecklist: 'ግዴታዊ ዝርዝር፡',
+    requiredLabel: 'ግዴታ',
+    optionalLabel: 'አማራጭ',
+    docNumberPlaceholder: 'የሰነድ / ፈቃድ ቁጥር',
+    attachFile: 'ፋይል / ምስል አያይዝ',
+    step5Title: '5. የእውነተኛ ጊዜ የአገልግሎት ቦታ ይመዝግቡ',
+    step5Desc: 'ደንበኞች ቦታዎን በቀጥታ እንዲያዩ በካርታው ላይ ትክክለኛ ፒን ያስቀምጡ ወይም የቀጥታ GPS ይቆልፉ።',
+    subCity: 'ክፍለ ከተማ',
+    exactLandmark: 'ትክክለኛ መለያ ቦታ / መንገድ',
+    landmarkPlaceholder: 'የመንገድ አድራሻ ወይም ቅርብ መለያ ቦታ',
+    submittingBtn: 'የአቅራቢ ማረጋገጫ በመላክ ላይ...',
+    updateResubmitBtn: 'የአቅራቢ KYC ማረጋገጫ አዘምን እና ላክ',
+    submitBtn: 'የአቅራቢ ምዝገባ ላክ (ፋይዳ + የቀጥታ ፍተሻ + ሰነዶች + GPS)',
+    faydaLengthErr: 'ትክክለኛ የኢትዮጵያ ፋይዳ መታወቂያ ቁጥር (ቢያንስ 8 ቁምፊ) ያስገቡ።',
+    missingImagesErr: 'የፋይዳ መታወቂያ ምስልዎን እና ግልጽ የፊት ፎቶዎን ይጫኑ።',
+    livenessErr: 'ከመላክዎ በፊት የቀጥታ ባዮሜትሪክ (Alive) ፍተሻ ማለፍ አለብዎት።',
+    docsErrBefore: 'ለተመረጠው አገልግሎት የሚፈለጉትን',
+    docsErrAfter: 'ግዴታዊ ሰነዶች በሙሉ ይጫኑ።',
+    portraitFirstErr: 'መለዋወጫ ፍተሻ ለማጠናቀቅ መጀመሪያ የፊት ፎቶዎን ይጫኑ።',
+  },
+  om: {
+    livenessSteps: [
+      'Fuula keessan gidduu fakkaatti qajeelchaa',
+      'Mataa xiqqoo naannessaa / ija libsuun mirkaneeffame',
+      'Suuraan baayomeetirikii kallattii qabameera',
+    ],
+    verifiedTitle: 'Dhiyeessaa Tajaajilaa Mirkanaaʼe',
+    verifiedDesc:
+      'Mirkaneessi eenyummaa KYC fi baayomeetirikii keessan hojiirra jira. Daldala keessan galmeessuu fi tarree tajaajilaa maxxansuu ni dandeessu.',
+    statusBadge: 'HAALA: MIRKANAAʼE',
+    verificationStatus: 'Haala Mirkaneessaa Dhiyeessaa:',
+    peerQrTitleSuffix: '-Daqiiqaa QR Koodii Mirkaneessa Hiriyaa',
+    expiresIn: 'Kan xumuramu',
+    qrExpired: 'QR YEROON DARBEERA',
+    generatingQr: 'QR uumamaa jira...',
+    qrHelpBefore: 'Fayyadamaa Nearest You mirkanaaʼe (yoo xiqqaate guyyaa',
+    qrHelpAfter:
+      'dura galmaaʼe ykn hayyama addaa Bulchaa qabu) QR koodii kana akka iskaan godhu taasisaa. Hanga iskaan taʼutti qorannoon KYC xumuraa cufamee tura.',
+    copyToken: 'Tookenii Garagalchi',
+    tokenCopied: 'Tookeniin QR garagalchameera.',
+    regenerateQr: 'QR Koodii Daqiiqaa 10 Haaromsi',
+    generating: 'Uumamaa jira...',
+    step1Title: '1. Gosa Tajaajilaa Filadhaa & Ulaagaalee Sanadaa Ilaalaa',
+    step1Desc:
+      'Tokkoon tokkoon tajaajilaa sanadoota Bulchaadhaan murtaaʼan (Fayda ID, Hayyama Daldalaa, TIN fi kkf) ni barbaada.',
+    serviceCategory: 'Ramaddii Tajaajilaa',
+    fullName: 'Maqaa Guutuu Dhiyeessaa',
+    mobilePhone: 'Bilbila Moobaayilaa',
+    adminReqDocs: 'Sanadoota Tajaajila Kanaaf Barbaachisan',
+    noExtraDocs: 'Sanadni dabalataa hin ramadamne — Fayda ID + Qorannoo Kallattii + Suuraan ni barbaachisa.',
+    mandatory: 'DIRQAMA',
+    optional: 'FILANNOO',
+    step2Title: '2. Waraqaa Eenyummaa Fayda & Suuraa Dhiyeessaa',
+    step2Desc: 'Lakkoofsa Fayda ID Itoophiyaa (FIN/FAN) galchaa fi suuraa waraqaa eenyummaa fi fuula keessanii feʼaa.',
+    faydaNumber: 'Lakkoofsa Fayda ID (FIN / FAN)',
+    faydaCardImage: 'Suuraa Kaardii Fayda ID',
+    replaceFayda: 'Fayda ID Bakka Buusi',
+    uploadFayda: 'Fayda ID Feʼi',
+    portraitPhoto: 'Suuraa Fuula Dhiyeessaa',
+    replacePortrait: 'Suuraa Bakka Buusi',
+    uploadPortrait: 'Suuraa Fuulaa Feʼi',
+    step3Title: '3. Qorannoo Baayomeetirikii Kallattii (Alive)',
+    step3Desc: 'Namni dhugaa yeroo ammaa galmaaʼaa jiru taʼuu mirkaneessuuf qorannoo kaameeraa tarkaanfii 3 xumuraa.',
+    alivePassed: 'Qorannoon Kallattii Darbeera',
+    promptLabel: 'Ajaja',
+    confirmStep: 'Tarkaanfii Mirkaneessi',
+    capturePass: 'Suuraa Kaasi & Darbi',
+    livenessCaptured: 'Mirkaneessi kallattii milkaaʼinaan qabameera.',
+    startCameraDesc: 'Qorannoo kallattii tarkaanfii 3 xumuruuf kaameeraa keessan banaa.',
+    retakeCamera: 'Qorannoo Kaameeraa Irra Deebiʼi',
+    startCamera: 'Qorannoo Kaameeraa Jalqabi',
+    fallbackPortrait: 'Kaameeraan Hin Jiru? Suuraa Fuulaa Mirkaneessi',
+    snapshotLabel: 'Suuraa Mirkaneessa Kallattii',
+    waitingSnapshot: 'Suuraa kallattii eegaa jira...',
+    step4Title: '4. Sanadoota Tajaajilaa Barbaachisan Feʼaa',
+    mandatoryChecklist: 'Tarree dirqamaa:',
+    requiredLabel: 'Dirqama',
+    optionalLabel: 'Filannoo',
+    docNumberPlaceholder: 'Lakkoofsa Sanadaa / Hayyamaa',
+    attachFile: 'Faayilii / Suuraa Qabsiisi',
+    step5Title: '5. Bakka Tajaajilaa Yeroo Dhugaa Galmeessaa',
+    step5Desc: 'Maamiltoonni bakka keessan akka argan kaartaa irratti mallattoo kaaʼaa ykn GPS kallattii cufaa.',
+    subCity: 'Kutaa Magaalaa',
+    exactLandmark: 'Iddoo Beekamaa / Daandii',
+    landmarkPlaceholder: 'Teessoo daandii ykn iddoo beekamaa dhihoo',
+    submittingBtn: 'Mirkaneessi Dhiyeessaa Ergamutti Jira...',
+    updateResubmitBtn: 'Mirkaneessa KYC Haaromsii Ergi',
+    submitBtn: 'Galmee Dhiyeessaa Ergi (Fayda ID + Qorannoo Kallattii + Sanadoota + GPS)',
+    faydaLengthErr: 'Lakkoofsa Fayda ID sirrii (yoo xiqqaate arfii 8) galchaa.',
+    missingImagesErr: 'Suuraa Fayda ID fi suuraa fuula keessanii lamaanuu feʼaa.',
+    livenessErr: 'Osooo hin ergin dura qorannoo kallattii (Alive) darbuu qabdu.',
+    docsErrBefore: 'Sanadoota dirqamaa',
+    docsErrAfter: 'ramaddii tajaajilaa filatameef barbaachisan hunda feʼaa.',
+    portraitFirstErr: 'Mirkaneessa bakka buʼaa xumuruuf jalqaba suuraa fuula keessanii feʼaa.',
+  },
+};
 
 export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> = ({
   categories,
@@ -81,6 +376,8 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
   onSuccess,
   onNotify,
 }) => {
+  const wc = WIZARD_COPY[language];
+  const livenessSteps = wc.livenessSteps;
   const activeCategories = useMemo(
     () =>
       categories.filter(
@@ -277,7 +574,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
   };
 
   const advanceLivenessChallenge = () => {
-    if (challengeIdx < LIVENESS_STEPS.length - 1) {
+    if (challengeIdx < livenessSteps.length - 1) {
       setChallengeIdx((i) => i + 1);
       return;
     }
@@ -299,15 +596,15 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       setLivenessSelfieImage(canvas.toDataURL('image/jpeg', 0.8));
       setLivenessPassed(true);
       setLivenessScore(97);
-      setLivenessChallenges(LIVENESS_STEPS);
+      setLivenessChallenges(livenessSteps);
       stopCamera();
-      onNotify('Alive / Liveness biometric test passed (97% confidence).');
+      onNotify(`${wc.alivePassed} (97%)`);
     }
   };
 
   const handleFallbackPortraitLiveness = () => {
     if (!profilePhotoImage) {
-      setErrorMsg('Upload your Profile Photo first to complete fallback frame verification.');
+      setErrorMsg(wc.portraitFirstErr);
       return;
     }
     const img = new Image();
@@ -412,21 +709,19 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
     setErrorMsg(null);
 
     if (!faydaIdNumber.trim() || faydaIdNumber.trim().length < 8) {
-      setErrorMsg('Enter a valid Ethiopian Fayda National ID (FIN/FAN, minimum 8 characters).');
+      setErrorMsg(wc.faydaLengthErr);
       return;
     }
     if (!faydaFrontImage || !profilePhotoImage) {
-      setErrorMsg('Upload both your Fayda ID image and your clear profile photo.');
+      setErrorMsg(wc.missingImagesErr);
       return;
     }
     if (!livenessPassed || !livenessSelfieImage) {
-      setErrorMsg('You must pass the Alive / Liveness check before submitting.');
+      setErrorMsg(wc.livenessErr);
       return;
     }
     if (completedMandatoryCount < mandatoryCount) {
-      setErrorMsg(
-        `Upload all ${mandatoryCount} Admin-required documents for the selected service category.`
-      );
+      setErrorMsg(`${wc.docsErrBefore} ${mandatoryCount} ${wc.docsErrAfter}`);
       return;
     }
 
@@ -503,7 +798,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
           <div className="space-y-1.5">
             <span className="inline-flex items-center gap-1.5 font-display text-base font-bold text-[#176B52]">
               <ShieldCheck className="h-5 w-5" />
-              Verified Service Provider
+              {wc.verifiedTitle}
               {existingRegistration.approvedByRole
                 ? ` (${existingRegistration.approvedByRole})`
                 : ''}
@@ -516,7 +811,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
             </p>
             {existingRegistration.vouchedByName && (
               <p className="font-medium text-[#176B52]">
-                Peer Authenticated by {existingRegistration.vouchedByName} (
+                Peer Authenticated: {existingRegistration.vouchedByName} (
                 {existingRegistration.vouchedAt
                   ? new Date(existingRegistration.vouchedAt).toLocaleString()
                   : ''}
@@ -524,17 +819,14 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
               </p>
             )}
             {existingRegistration.reviewNotes && (
-              <p className="font-medium">Reviewer Note: {existingRegistration.reviewNotes}</p>
+              <p className="font-medium">{existingRegistration.reviewNotes}</p>
             )}
           </div>
           <span className="rounded-lg border border-[#176B52]/30 bg-white px-3 py-1.5 font-mono text-xs font-bold text-[#176B52]">
-            STATUS: VERIFIED
+            {wc.statusBadge}
           </span>
         </div>
-        <p className="text-xs text-[#172B3A]/75">
-          Your provider KYC identity and biometric verification are active. You can register your
-          business and publish catalog listings directly in the Business Portal.
-        </p>
+        <p className="text-xs text-[#172B3A]/75">{wc.verifiedDesc}</p>
       </div>
     );
   }
@@ -552,7 +844,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <p className="font-semibold">
-                Provider Verification Status:{' '}
+                {wc.verificationStatus}{' '}
                 <span className="font-mono font-bold">{existingRegistration.status}</span>
               </p>
               <p className="opacity-80 font-mono">
@@ -563,27 +855,17 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
               </p>
               {existingRegistration.vouchedByName && (
                 <p className="font-medium text-[#176B52]">
-                  Peer Authenticated by {existingRegistration.vouchedByName} (
+                  {existingRegistration.vouchedByName} (
                   {existingRegistration.vouchedAt
                     ? new Date(existingRegistration.vouchedAt).toLocaleString()
                     : ''}
-                  ) — KYC now visible to Approvers.
-                </p>
-              )}
-              {existingRegistration.status === 'PENDING_REVIEW' && (
-                <p className="font-medium text-[#172B3A]">
-                  First Provider Bootstrap: Waiting directly for Platform Admin review & approval.
+                  )
                 </p>
               )}
               {existingRegistration.reviewNotes && (
-                <p className="font-medium">Reviewer Note: {existingRegistration.reviewNotes}</p>
+                <p className="font-medium">{existingRegistration.reviewNotes}</p>
               )}
             </div>
-            {existingRegistration.status === 'REVOKED' && (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-red-700">
-                Authority Revoked — Submit updated verification if eligible
-              </span>
-            )}
           </div>
 
           {existingRegistration.status === 'PENDING_PEER_AUTH' && (
@@ -592,12 +874,12 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                 {qrImageUrl ? (
                   <img
                     src={qrImageUrl}
-                    alt="10-minute Peer Authentication QR Code"
+                    alt="Peer Authentication QR Code"
                     className="h-40 w-40 sm:h-48 sm:w-48 rounded-lg border border-[#172B3A]/15 p-2 bg-white"
                   />
                 ) : (
                   <div className="flex h-40 w-40 sm:h-48 sm:w-48 items-center justify-center rounded-lg border border-dashed border-[#172B3A]/20 text-[#172B3A]/50">
-                    Generating QR...
+                    {wc.generatingQr}
                   </div>
                 )}
               </div>
@@ -605,7 +887,8 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#172B3A]">
                     <QrCode className="h-4 w-4 text-[#176B52]" />
-                    {governance?.qrExpiryMinutes || 10}-Minute Peer Authentication QR Code
+                    {governance?.qrExpiryMinutes || 10}
+                    {wc.peerQrTitleSuffix}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-mono text-xs font-bold tabular-nums ${
@@ -615,14 +898,11 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                     }`}
                   >
                     <Clock className="h-3.5 w-3.5" />
-                    {qrSecondsLeft > 0 ? `Expires in ${formatCountdown(qrSecondsLeft)}` : 'QR EXPIRED'}
+                    {qrSecondsLeft > 0 ? `${wc.expiresIn} ${formatCountdown(qrSecondsLeft)}` : wc.qrExpired}
                   </span>
                 </div>
                 <p className="text-xs leading-relaxed text-[#172B3A]/75">
-                  Have an active, authenticated Nearest You user (registered at least{' '}
-                  <strong>{governance?.minAccountAgeDays || 30} days / ~1 month</strong> or holding an
-                  Admin-approved early voucher exception) scan this QR code. Until scanned, final KYC
-                  review data stays locked.
+                  {wc.qrHelpBefore} <strong>{governance?.minAccountAgeDays || 30}</strong> {wc.qrHelpAfter}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 py-2 font-mono text-xs">
                   <span className="min-w-0 break-all font-bold text-[#172B3A]">
@@ -633,13 +913,13 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                     onClick={() => {
                       if (existingRegistration.qrVoucherToken) {
                         navigator.clipboard?.writeText(existingRegistration.qrVoucherToken);
-                        onNotify('QR voucher token copied.');
+                        onNotify(wc.tokenCopied);
                       }
                     }}
                     className="ml-auto inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded border border-[#172B3A]/15 bg-white px-2.5 py-1 font-sans text-[11px] font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                   >
                     <Copy className="h-3 w-3" />
-                    Copy Token
+                    {wc.copyToken}
                   </button>
                 </div>
                 <button
@@ -649,7 +929,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                   className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#172B3A]/90 disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${regeneratingQr ? 'animate-spin' : ''}`} />
-                  {regeneratingQr ? 'Generating...' : 'Regenerate 10-Min QR Code'}
+                  {regeneratingQr ? wc.generating : wc.regenerateQr}
                 </button>
               </div>
             </div>
@@ -660,18 +940,13 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       {/* Step 1: Service Category & Admin-Mapped Required Documents */}
       <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
         <div className="border-b border-[#172B3A]/10 pb-3">
-          <h2 className="font-display text-base font-semibold text-[#172B3A]">
-            1. Select Service Type & Inspect Admin-Mapped Requirements
-          </h2>
-          <p className="text-xs text-[#172B3A]/65">
-            Each service requires specific documents maintained by Platform Admin (e.g., Fayda ID,
-            Trade License, TIN, or MoH Permit).
-          </p>
+          <h2 className="font-display text-base font-semibold text-[#172B3A]">{wc.step1Title}</h2>
+          <p className="text-xs text-[#172B3A]/65">{wc.step1Desc}</p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="block text-xs font-medium text-[#172B3A]/75">Service Category</label>
+            <label className="block text-xs font-medium text-[#172B3A]/75">{wc.serviceCategory}</label>
             <select
               value={serviceCategoryId}
               onChange={(e) => setServiceCategoryId(Number(e.target.value))}
@@ -685,7 +960,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#172B3A]/75">Provider Full Name</label>
+            <label className="block text-xs font-medium text-[#172B3A]/75">{wc.fullName}</label>
             <input
               required
               type="text"
@@ -695,7 +970,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#172B3A]/75">Mobile Phone</label>
+            <label className="block text-xs font-medium text-[#172B3A]/75">{wc.mobilePhone}</label>
             <input
               required
               type="text"
@@ -709,12 +984,10 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
 
         <div className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/70 p-4">
           <p className="text-xs font-semibold text-[#172B3A]">
-            Admin-Required Documents for This Service ({categoryRequirements.length})
+            {wc.adminReqDocs} ({categoryRequirements.length})
           </p>
           {categoryRequirements.length === 0 ? (
-            <p className="mt-1 text-xs text-[#172B3A]/65">
-              No extra category documents mapped yet — Fayda ID + Alive Check + Photo still apply.
-            </p>
+            <p className="mt-1 text-xs text-[#172B3A]/65">{wc.noExtraDocs}</p>
           ) : (
             <ul className="mt-2 grid gap-2 sm:grid-cols-2 text-xs">
               {categoryRequirements.map((req) => (
@@ -729,7 +1002,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                     <p className="text-[11px] text-[#172B3A]/65">{req.description}</p>
                   </div>
                   <span className="font-mono text-[10px] font-semibold text-[#176B52] shrink-0">
-                    {req.isMandatory ? 'MANDATORY' : 'OPTIONAL'}
+                    {req.isMandatory ? wc.mandatory : wc.optional}
                   </span>
                 </li>
               ))}
@@ -741,36 +1014,28 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       {/* Step 2: Fayda ID & Personal Portrait */}
       <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
         <div className="border-b border-[#172B3A]/10 pb-3">
-          <h2 className="font-display text-base font-semibold text-[#172B3A]">
-            2. Fayda National ID & Provider Portrait Photo
-          </h2>
-          <p className="text-xs text-[#172B3A]/65">
-            Enter your Ethiopian Fayda ID (FIN/FAN) and upload clear scans of your ID and face photo.
-          </p>
+          <h2 className="font-display text-base font-semibold text-[#172B3A]">{wc.step2Title}</h2>
+          <p className="text-xs text-[#172B3A]/65">{wc.step2Desc}</p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="block text-xs font-medium text-[#172B3A]/75">
-              Fayda ID Number (FIN / FAN)
-            </label>
+            <label className="block text-xs font-medium text-[#172B3A]/75">{wc.faydaNumber}</label>
             <input
               required
               type="text"
               value={faydaIdNumber}
               onChange={(e) => setFaydaIdNumber(e.target.value)}
-              placeholder="e.g., 8492-1044-3921"
+              placeholder="8492-1044-3921"
               className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#172B3A]/75">
-              Fayda ID Card Image
-            </label>
+            <label className="block text-xs font-medium text-[#172B3A]/75">{wc.faydaCardImage}</label>
             <label className="mt-1 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[#176B52]/50 bg-[#F4F6F5] px-3 text-xs font-medium text-[#172B3A] hover:bg-white">
               <Upload className="h-3.5 w-3.5 text-[#176B52]" />
-              <span>{faydaFrontImage ? 'Replace Fayda ID' : 'Upload Fayda ID'}</span>
+              <span>{faydaFrontImage ? wc.replaceFayda : wc.uploadFayda}</span>
               <input type="file" accept="image/*" onChange={handleFaydaFileChange} className="hidden" />
             </label>
             {faydaFrontImage && (
@@ -783,12 +1048,10 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#172B3A]/75">
-              Provider Portrait Photo
-            </label>
+            <label className="block text-xs font-medium text-[#172B3A]/75">{wc.portraitPhoto}</label>
             <label className="mt-1 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[#176B52]/50 bg-[#F4F6F5] px-3 text-xs font-medium text-[#172B3A] hover:bg-white">
               <Upload className="h-3.5 w-3.5 text-[#176B52]" />
-              <span>{profilePhotoImage ? 'Replace Portrait' : 'Upload Portrait Photo'}</span>
+              <span>{profilePhotoImage ? wc.replacePortrait : wc.uploadPortrait}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -811,18 +1074,13 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#172B3A]/10 pb-3">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#172B3A]">
-              3. Interactive Alive / Liveness Biometric Check
-            </h2>
-            <p className="text-xs text-[#172B3A]/65">
-              Complete the live 3-step camera challenge to confirm you are a real person registering
-              in real time.
-            </p>
+            <h2 className="font-display text-base font-semibold text-[#172B3A]">{wc.step3Title}</h2>
+            <p className="text-xs text-[#172B3A]/65">{wc.step3Desc}</p>
           </div>
           {livenessPassed && (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#176B52]">
               <CheckCircle2 className="h-4 w-4" />
-              Alive Check Passed ({livenessScore}%)
+              {wc.alivePassed} ({livenessScore}%)
             </span>
           )}
         </div>
@@ -840,15 +1098,15 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-[#172B3A] p-3 text-xs text-white">
                   <span className="min-w-0">
-                    Prompt {challengeIdx + 1}/{LIVENESS_STEPS.length}:{' '}
-                    <strong>{LIVENESS_STEPS[challengeIdx]}</strong>
+                    {wc.promptLabel} {challengeIdx + 1}/{livenessSteps.length}:{' '}
+                    <strong>{livenessSteps[challengeIdx]}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={advanceLivenessChallenge}
                     className="min-h-[38px] shrink-0 rounded-md bg-[#F4A62A] px-3 py-1.5 font-bold text-[#172B3A]"
                   >
-                    {challengeIdx < LIVENESS_STEPS.length - 1 ? 'Confirm Step' : 'Capture & Pass'}
+                    {challengeIdx < livenessSteps.length - 1 ? wc.confirmStep : wc.capturePass}
                   </button>
                 </div>
               </div>
@@ -856,9 +1114,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
               <div className="flex min-h-[15rem] flex-col items-center justify-center rounded-xl border border-dashed border-[#172B3A]/20 bg-[#F4F6F5] p-4 sm:p-6 text-center">
                 <Camera className="h-8 w-8 text-[#176B52]" />
                 <p className="mt-2 text-xs font-medium text-[#172B3A]">
-                  {livenessPassed
-                    ? 'Liveness verification captured successfully.'
-                    : 'Start your camera to complete the 3-step Alive test.'}
+                  {livenessPassed ? wc.livenessCaptured : wc.startCameraDesc}
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   <button
@@ -867,7 +1123,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641]"
                   >
                     <Camera className="h-3.5 w-3.5" />
-                    {livenessPassed ? 'Retake Live Camera Test' : 'Start Live Camera Test'}
+                    {livenessPassed ? wc.retakeCamera : wc.startCamera}
                   </button>
                   <button
                     type="button"
@@ -875,7 +1131,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#172B3A]/20 bg-white px-3 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    No Webcam? Verify Portrait Frame
+                    {wc.fallbackPortrait}
                   </button>
                 </div>
                 {cameraError && (
@@ -886,7 +1142,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
           </div>
 
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-[#172B3A]">Liveness Verification Snapshot</p>
+            <p className="text-xs font-semibold text-[#172B3A]">{wc.snapshotLabel}</p>
             {livenessSelfieImage ? (
               <img
                 src={livenessSelfieImage}
@@ -895,11 +1151,11 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
               />
             ) : (
               <div className="flex h-48 items-center justify-center rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5] text-xs text-[#172B3A]/50">
-                Waiting for live liveness capture...
+                {wc.waitingSnapshot}
               </div>
             )}
             <ul className="space-y-1 text-xs text-[#172B3A]/75">
-              {LIVENESS_STEPS.map((st, idx) => (
+              {livenessSteps.map((st, idx) => (
                 <li key={idx} className="flex items-center gap-2">
                   <CheckCircle2
                     className={`h-3.5 w-3.5 ${
@@ -918,11 +1174,9 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-[#172B3A]/10 pb-3">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#172B3A]">
-              4. Upload Required Service Documents
-            </h2>
+            <h2 className="font-display text-base font-semibold text-[#172B3A]">{wc.step4Title}</h2>
             <p className="text-xs text-[#172B3A]/65">
-              Mandatory checklist: {completedMandatoryCount} / {mandatoryCount} completed
+              {wc.mandatoryChecklist} {completedMandatoryCount} / {mandatoryCount}
             </p>
           </div>
           <FileCheck2 className="h-5 w-5 text-[#176B52]" />
@@ -941,7 +1195,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                     <p className="text-xs font-semibold text-[#172B3A]">
                       {getDocumentLabel(req, language)}{' '}
                       <span className="text-[#176B52]">
-                        ({req.isMandatory ? 'Required' : 'Optional'})
+                        ({req.isMandatory ? wc.requiredLabel : wc.optionalLabel})
                       </span>
                     </p>
                     <p className="text-[11px] text-[#172B3A]/65">{req.description}</p>
@@ -955,14 +1209,14 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                       type="text"
                       value={uploaded?.documentNumber || ''}
                       onChange={(e) => handleDocNumberChange(req, e.target.value)}
-                      placeholder="Document / License Ref #"
+                      placeholder={wc.docNumberPlaceholder}
                       className="h-9 rounded-lg border border-[#172B3A]/15 bg-white px-2.5 font-mono text-xs"
                     />
                   )}
                   <label className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#176B52]/40 bg-white px-3 text-xs font-semibold text-[#176B52] hover:bg-emerald-50/40">
                     <Upload className="h-3.5 w-3.5" />
                     <span className="truncate">
-                      {uploaded?.fileName ? uploaded.fileName : 'Attach Scan / Image'}
+                      {uploaded?.fileName ? uploaded.fileName : wc.attachFile}
                     </span>
                     <input
                       type="file"
@@ -983,17 +1237,14 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
         <div className="border-b border-[#172B3A]/10 pb-3">
           <h2 className="flex items-center gap-2 font-display text-base font-semibold text-[#172B3A]">
             <MapPin className="h-4 w-4 text-[#176B52]" />
-            5. Register Real-Time Service Location
+            {wc.step5Title}
           </h2>
-          <p className="text-xs text-[#172B3A]/65">
-            Drop your exact pin on the Addis Ababa map or lock live browser GPS so customers know
-            your service location in real time.
-          </p>
+          <p className="text-xs text-[#172B3A]/65">{wc.step5Desc}</p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-[#172B3A]/75">Sub-City</label>
+            <label className="block text-xs font-medium text-[#172B3A]/75">{wc.subCity}</label>
             <select
               value={subCity}
               onChange={(e) => {
@@ -1014,15 +1265,13 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#172B3A]/75">
-              Exact Landmark / Street
-            </label>
+            <label className="block text-xs font-medium text-[#172B3A]/75">{wc.exactLandmark}</label>
             <input
               required
               type="text"
               value={landmark}
               onChange={(e) => setLandmark(e.target.value)}
-              placeholder="Street address or nearest landmark"
+              placeholder={wc.landmarkPlaceholder}
               className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
             />
           </div>
@@ -1053,10 +1302,10 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       >
         {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
         {submitting
-          ? 'Submitting Provider Verification...'
+          ? wc.submittingBtn
           : existingRegistration
-            ? 'Update & Resubmit Provider KYC Verification'
-            : 'Submit Provider Registration (Fayda ID + Alive Test + Documents + GPS)'}
+            ? wc.updateResubmitBtn
+            : wc.submitBtn}
       </button>
     </form>
   );

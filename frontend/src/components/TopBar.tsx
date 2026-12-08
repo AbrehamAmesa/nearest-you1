@@ -58,6 +58,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const { firebaseUser, dbUser, isAdmin, openAuthModal } = useAuth();
   const t = TRANSLATIONS[language].nav;
+  const tc = TRANSLATIONS[language].common;
   const cartLabel = TRANSLATIONS[language].discover.cart;
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const langDropdownRef = useRef<HTMLDivElement>(null);
@@ -189,7 +190,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <div ref={inboxDropdownRef} className="relative">
             <button
               type="button"
-              aria-label={`Notifications (${unreadCount} unread)`}
+              aria-label={`${tc.notificationsTitle} (${unreadCount} ${tc.unread})`}
               aria-expanded={inboxOpen}
               onClick={onToggleInbox}
               className={`relative inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2 py-2 text-xs font-bold transition-colors whitespace-nowrap sm:gap-1.5 sm:px-2.5 ${
@@ -216,7 +217,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <div className="flex items-center gap-2">
                     <Bell className="h-4 w-4 text-[#F4A62A]" />
                     <span className="text-xs font-bold">
-                      Notifications {unreadCount > 0 ? `(${unreadCount} unread)` : ''}
+                      {tc.notificationsTitle} {unreadCount > 0 ? `(${unreadCount} ${tc.unread})` : ''}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -227,18 +228,18 @@ export const TopBar: React.FC<TopBarProps> = ({
                         className="inline-flex items-center gap-1 rounded-md bg-[#176B52] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#125641]"
                       >
                         <CheckCheck className="h-3 w-3" />
-                        Mark all read
+                        {tc.markAllRead}
                       </button>
                     )}
                     {hasReadItems && (
                       <button
                         type="button"
                         onClick={onClearReadNotifications}
-                        aria-label="Clear read notifications"
+                        aria-label={tc.clearRead}
                         className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2 py-1 text-[10px] font-semibold text-white hover:bg-white/25"
                       >
                         <Trash2 className="h-3 w-3" />
-                        Clear read
+                        {tc.clearRead}
                       </button>
                     )}
                   </div>
@@ -248,9 +249,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                   {orderedNotifications.length === 0 ? (
                     <div className="px-4 py-8 text-center">
                       <Bell className="mx-auto mb-2 h-6 w-6 text-[#172B3A]/30" />
-                      <p className="text-xs font-semibold text-[#172B3A]/75">No notifications yet</p>
+                      <p className="text-xs font-semibold text-[#172B3A]/75">{tc.noNotifications}</p>
                       <p className="mt-0.5 text-[11px] text-[#172B3A]/55">
-                        Delivered messages, offers, and updates stay here until you mark them as read.
+                        {tc.noNotificationsHint}
                       </p>
                     </div>
                   ) : (
@@ -319,7 +320,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                                   className="inline-flex items-center gap-1 rounded-md bg-[#176B52] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#125641]"
                                 >
                                   <span>
-                                    {item.actionLabel || (isMessage ? 'Open Message' : 'View')}
+                                    {item.actionLabel || (isMessage ? tc.openMessage : tc.view)}
                                   </span>
                                   <ArrowRight className="h-3 w-3" />
                                 </button>
@@ -334,12 +335,12 @@ export const TopBar: React.FC<TopBarProps> = ({
                                   className="inline-flex items-center gap-1 rounded-md border border-[#172B3A]/15 bg-white px-2 py-1 text-[10px] font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                                 >
                                   <CheckCheck className="h-3 w-3 text-[#176B52]" />
-                                  <span>Mark as read</span>
+                                  <span>{tc.markAsRead}</span>
                                 </button>
                               ) : (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#176B52]">
                                   <CheckCheck className="h-3 w-3" />
-                                  Read
+                                  {tc.read}
                                 </span>
                               )}
                             </div>

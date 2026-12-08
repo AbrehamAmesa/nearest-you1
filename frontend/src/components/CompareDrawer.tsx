@@ -2,7 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import type { Business, Listing } from '../types/nearestyou.ts';
 import { calculateDistanceKm, formatEtb } from '../utils/geo.ts';
-import { formatPricingModelLabel } from '../utils/i18n.ts';
+import { formatPricingModelLabel, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 import { getListingPolicy } from '../utils/listingPolicy.ts';
 import { getPublicProviderLabel } from '../utils/sellerDisplay.ts';
 import { useAuth } from '../context/AuthContext.tsx';
@@ -14,6 +14,7 @@ interface CompareDrawerProps {
   businessesMap: Map<number, Business>;
   userLat: number;
   userLng: number;
+  language?: AppLanguage;
   onRemove: (id: number) => void;
   onSelectListing: (listing: Listing) => void;
 }
@@ -25,11 +26,14 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
   businessesMap,
   userLat,
   userLng,
+  language = 'en',
   onRemove,
   onSelectListing,
 }) => {
   const { dbUser, firebaseUser } = useAuth();
   if (!open) return null;
+  const t = TRANSLATIONS[language].compare;
+  const tc = TRANSLATIONS[language].common;
 
   const isOwnBiz = (biz?: Business) =>
     Boolean(
@@ -44,16 +48,16 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#172B3A]/10 px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="truncate font-display text-base font-semibold text-[#172B3A] sm:text-lg">
-              Side-by-Side Price & Service Comparison
+              {t.title}
             </h2>
             <p className="truncate text-xs text-[#172B3A]/60">
-              Transparent comparison across base rate, pricing unit, extra fees, and distance
+              {t.subtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close comparison"
+            aria-label={tc.close}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#172B3A]/10 text-[#172B3A]/70 hover:bg-[#F4F6F5]"
           >
             <X className="h-5 w-5" />
@@ -63,13 +67,13 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
         <div className="flex-1 overflow-auto p-4 sm:p-6">
           {listings.length === 0 ? (
             <p className="py-10 text-center text-sm text-[#172B3A]/60">
-              Select up to 3 listings using "+ Compare" to inspect prices side by side.
+              {t.emptyHint}
             </p>
           ) : (
             <table className="w-full min-w-[600px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[#172B3A]/10">
-                  <th className="py-3 pr-4 text-xs font-semibold text-[#172B3A]/60">Attribute</th>
+                  <th className="py-3 pr-4 text-xs font-semibold text-[#172B3A]/60">{t.attribute}</th>
                   {listings.map((item) => (
                     <th key={item.id} className="px-4 py-3 align-top">
                       <div className="flex items-start justify-between gap-2">
@@ -79,7 +83,7 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                           onClick={() => onRemove(item.id)}
                           className="text-xs text-[#172B3A]/45 hover:text-red-600"
                         >
-                          Remove
+                          {t.remove}
                         </button>
                       </div>
                     </th>
@@ -88,19 +92,19 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
               </thead>
               <tbody className="divide-y divide-[#172B3A]/10 text-xs">
                 <tr>
-                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">Provider</td>
+                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.provider}</td>
                   {listings.map((item) => {
                     const biz = businessesMap.get(item.businessId);
                     return (
                       <td key={item.id} className="px-4 py-3 text-[#172B3A]">
                         {getPublicProviderLabel(item, biz)} ·{' '}
-                        {biz?.verificationStatus === 'APPROVED' ? 'Verified' : 'Pending'}
+                        {biz?.verificationStatus === 'APPROVED' ? tc.verified : tc.pending}
                       </td>
                     );
                   })}
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">Distance</td>
+                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.distance}</td>
                   {listings.map((item) => {
                     const biz = businessesMap.get(item.businessId);
                     const dist = biz
@@ -114,7 +118,7 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                   })}
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">Displayed Price</td>
+                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.displayedPrice}</td>
                   {listings.map((item) => {
                     const active = item.discountPrice || item.basePrice;
                     return (
@@ -130,15 +134,15 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                   })}
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">Pricing Model</td>
+                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.pricingModel}</td>
                   {listings.map((item) => (
                     <td key={item.id} className="px-4 py-3 text-[#172B3A]">
-                      {formatPricingModelLabel(item.pricingModel)}
+                      {formatPricingModelLabel(item.pricingModel, language)}
                     </td>
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">Additional Fees / Deposit</td>
+                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.additionalFees}</td>
                   {listings.map((item) => (
                     <td key={item.id} className="px-4 py-3 font-mono tabular-nums text-[#172B3A]">
                       {item.calloutFee
@@ -147,18 +151,18 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                           ? `Deposit: ${formatEtb(item.depositAmount)}`
                           : item.minimumCharge
                             ? `Min charge: ${formatEtb(item.minimumCharge)}`
-                            : 'None'}
+                            : t.none}
                     </td>
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">Delivery &amp; Acceptance</td>
+                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.deliveryAcceptance}</td>
                   {listings.map((item) => {
                     const isOrderable = item.listingType === 'PRODUCT' || item.listingType === 'FOOD';
                     if (!isOrderable) {
                       return (
                         <td key={item.id} className="px-4 py-3 text-[#172B3A]/65">
-                          Direct Contact &amp; Service Contract
+                          {t.directContract}
                         </td>
                       );
                     }
@@ -166,51 +170,49 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                     return (
                       <td key={item.id} className="px-4 py-3 text-[#172B3A]">
                         {pol.deliveryAvailable
-                          ? `With Delivery (~${pol.estimatedDeliveryMinutes} min${
+                          ? `${t.withDelivery} (~${pol.estimatedDeliveryMinutes} min${
                               pol.freeDeliveryMaxKm > 0
-                                ? ` · Free 0–${pol.freeDeliveryMaxKm} km`
-                                : ' · Buyer pays delivery'
+                                ? ` · ${tc.free} 0–${pol.freeDeliveryMaxKm} km`
+                                : ` · ${t.buyerPaysDelivery}`
                             })`
-                          : 'Without Delivery (Pickup Only)'}{' '}
+                          : t.withoutDelivery}{' '}
                         ·{' '}
                         {pol.isFood
-                          ? 'Order Request'
+                          ? t.orderRequest
                           : pol.immediateAcceptance
-                            ? `Immediate Accept (~${pol.estimatedReadyMinutes} min)`
-                            : 'Seller Accept'}
+                            ? `${t.immediateAccept} (~${pol.estimatedReadyMinutes} min)`
+                            : t.sellerAccept}
                       </td>
                     );
                   })}
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">Tax / VAT</td>
+                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.taxVat}</td>
                   {listings.map((item) => {
                     const isOrderable = item.listingType === 'PRODUCT' || item.listingType === 'FOOD';
                     if (!isOrderable) {
                       return (
                         <td key={item.id} className="px-4 py-3 text-[#172B3A]/65">
-                          Per Service Agreement
+                          {t.perServiceAgreement}
                         </td>
                       );
                     }
                     const pol = getListingPolicy(item);
                     return (
                       <td key={item.id} className="px-4 py-3 text-[#172B3A]">
-                        {pol.taxResponsibility === 'SELLER'
-                          ? 'From Seller (Buyer pays visible amount only)'
-                          : 'From Buyer (+VAT added at checkout)'}
+                        {pol.taxResponsibility === 'SELLER' ? t.taxFromSeller : t.taxFromBuyer}
                       </td>
                     );
                   })}
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">If Unsatisfied (Return Loss)</td>
+                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.unsatisfiedReturnLoss}</td>
                   {listings.map((item) => {
                     const isOrderable = item.listingType === 'PRODUCT' || item.listingType === 'FOOD';
                     if (!isOrderable) {
                       return (
                         <td key={item.id} className="px-4 py-3 text-[#172B3A]/65">
-                          Per Service Contract Terms
+                          {t.perContractTerms}
                         </td>
                       );
                     }
@@ -221,20 +223,21 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                           ? `${pol.returnWindowDays}d · ${pol.returnLossPercent}% + ${formatEtb(pol.returnLossFixedEtb)}${
                               pol.deliveryAvailable
                                 ? pol.deliveryFeeNonRefundableOnReturn
-                                  ? ' · Loses delivery fee'
-                                  : ' · Delivery refunded'
+                                  ? ` · ${t.lossesDeliveryFee}`
+                                  : ` · ${t.deliveryRefunded}`
                                 : ''
                             }`
-                          : 'Non-Returnable (100% loss)'}
+                          : t.nonReturnableLoss}
                       </td>
                     );
                   })}
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">Rating & Availability</td>
+                  <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.ratingAvailability}</td>
                   {listings.map((item) => (
                     <td key={item.id} className="px-4 py-3 font-mono tabular-nums text-[#172B3A]">
-                      {Number(item.ratingAvg).toFixed(1)} ★ ({item.ratingCount}) · {item.availabilityStatus}
+                      {Number(item.ratingAvg).toFixed(1)} ★ ({item.ratingCount}) ·{' '}
+                      {item.availabilityStatus === 'AVAILABLE' ? tc.available : tc.unavailable}
                     </td>
                   ))}
                 </tr>
@@ -253,7 +256,7 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                           }}
                           className="min-h-[40px] rounded-lg bg-[#176B52] px-3 py-2 text-xs font-semibold text-white hover:bg-[#125641] whitespace-nowrap"
                         >
-                          {mine ? 'View / Edit My Ad' : 'Inspect & Proceed'}
+                          {mine ? t.viewEditMyAd : t.inspectProceed}
                         </button>
                       </td>
                     );

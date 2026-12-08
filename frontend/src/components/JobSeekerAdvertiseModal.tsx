@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { Category, DetectedLocation, Listing } from '../types/nearestyou.ts';
 import { ADDIS_SUB_CITIES, formatEtb } from '../utils/geo.ts';
-import { getCategoryLabel, type AppLanguage } from '../utils/i18n.ts';
+import { getCategoryLabel, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 import {
   compressImageFile,
   extractYouTubeVideoId,
@@ -47,6 +47,8 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
   onEditAd,
 }) => {
   const { dbUser, firebaseUser, openAuthModal } = useAuth();
+  const t = TRANSLATIONS[language].jobSeeker;
+  const tc = TRANSLATIONS[language].common;
 
   const activeCategories = useMemo(
     () => categories.filter((c) => c.status === 'ACTIVE'),
@@ -326,18 +328,17 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
             <Briefcase className="h-5 w-5 shrink-0 text-[#176B52]" />
             <div className="min-w-0">
               <h2 className="truncate font-display text-base font-bold text-[#172B3A] sm:text-lg">
-                Advertise Yourself as an Individual Job Seeker
+                {t.title}
               </h2>
               <p className="text-xs text-[#172B3A]/65">
-                No business license required — employers searching words in your description find
-                you nearest-first.
+                {t.subtitle}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close advertise yourself modal"
+            aria-label={tc.close}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#172B3A]/10 text-[#172B3A]/70 hover:bg-[#F4F6F5]"
           >
             <X className="h-4 w-4" />
@@ -349,20 +350,20 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Headline / Role You Seek
+                  {t.headlineRole}
                 </label>
                 <input
                   required
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Certified Electrician & Solar Technician"
+                  placeholder={t.headlinePlaceholder}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs focus:border-[#176B52] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Work Category
+                  {t.workCategory}
                 </label>
                 <select
                   value={categoryId}
@@ -380,14 +381,14 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
 
             <div>
               <label className="block text-xs font-medium text-[#172B3A]/75">
-                Detailed Searchable Description (Skills, Experience, Tools, Languages)
+                {t.searchableDesc}
               </label>
               <textarea
                 required
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe what work you do, years of experience, tools you have, neighborhoods you cover, and languages spoken. Employers find you by searching words here!"
+                placeholder={t.descPlaceholder}
                 className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs focus:border-[#176B52] focus:outline-none"
               />
             </div>
@@ -395,25 +396,25 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Key Skills (searchable keywords)
+                  {t.keySkills}
                 </label>
                 <input
                   type="text"
                   value={skills}
                   onChange={(e) => setSkills(e.target.value)}
-                  placeholder="e.g., Wiring, Plumbing, Tile Work, Welding, Driving"
+                  placeholder={t.skillsPlaceholder}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Experience & Availability
+                  {t.expAvailability}
                 </label>
                 <input
                   type="text"
                   value={experienceSummary}
                   onChange={(e) => setExperienceSummary(e.target.value)}
-                  placeholder="e.g., 4 yrs experience · Full-time or daily shift"
+                  placeholder={t.expPlaceholder}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                 />
               </div>
@@ -422,7 +423,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
             <div className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/60 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[#172B3A]">
-                  Expected Rate / Pay (ETB)
+                  {t.expectedRate}
                 </span>
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#176B52]">
                   <input
@@ -431,30 +432,30 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                     onChange={(e) => setNegotiable(e.target.checked)}
                     className="h-4 w-4 accent-[#176B52]"
                   />
-                  Negotiable / Quote on contact
+                  {t.negotiableQuote}
                 </label>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-[11px] text-[#172B3A]/70">
-                    Service Delivering / Engagement Type
+                    {t.engagementType}
                   </label>
                   <select
                     value={pricingUnit}
                     onChange={(e) => setPricingUnit(e.target.value)}
                     className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 text-xs font-medium"
                   >
-                    <option value="ONE_TIME_CONTRACT">One-Time Contract</option>
-                    <option value="FULL_TIME">Full-Time</option>
-                    <option value="PER_HOUR">Per Hour Payment</option>
-                    <option value="PER_DAY">Per Day</option>
-                    <option value="PER_MONTH">Per Month</option>
+                    <option value="ONE_TIME_CONTRACT">{t.oneTimeContract}</option>
+                    <option value="FULL_TIME">{t.fullTime}</option>
+                    <option value="PER_HOUR">{t.perHour}</option>
+                    <option value="PER_DAY">{t.perDay}</option>
+                    <option value="PER_MONTH">{t.perMonth}</option>
                   </select>
                 </div>
                 {!negotiable && (
                   <div>
-                    <label className="block text-[11px] text-[#172B3A]/70">Amount (ETB)</label>
+                    <label className="block text-[11px] text-[#172B3A]/70">{t.amountEtb}</label>
                     <input
                       type="number"
                       min={1}
@@ -469,7 +470,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-medium text-[#172B3A]/75">Phone Number</label>
+                <label className="block text-xs font-medium text-[#172B3A]/75">{t.phoneNumber}</label>
                 <input
                   type="text"
                   value={phoneNumber}
@@ -479,7 +480,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#172B3A]/75">Sub-City</label>
+                <label className="block text-xs font-medium text-[#172B3A]/75">{t.subCity}</label>
                 <select
                   value={subCity}
                   onChange={(e) => {
@@ -501,22 +502,22 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Neighborhood / Landmark
+                  {t.landmark}
                 </label>
                 <div className="mt-1 flex gap-1.5">
                   <input
                     type="text"
                     value={landmark}
                     onChange={(e) => setLandmark(e.target.value)}
-                    placeholder="Area or street"
+                    placeholder={t.landmark}
                     className="h-10 min-w-0 flex-1 rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                   />
                   <button
                     type="button"
                     disabled={locatingGps}
                     onClick={handleUseCurrentGps}
-                    title="Use current GPS"
-                    aria-label="Use current GPS"
+                    title={t.coordinates}
+                    aria-label={t.coordinates}
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#176B52]/35 bg-emerald-50 text-[#176B52] hover:bg-emerald-100 disabled:opacity-60"
                   >
                     {locatingGps ? (
@@ -531,7 +532,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
 
             <p className="flex items-center gap-1.5 font-mono text-[11px] text-[#172B3A]/60">
               <MapPin className="h-3.5 w-3.5 text-[#176B52]" />
-              Location Coordinates: {latitude.toFixed(5)}, {longitude.toFixed(5)}
+              {t.coordinates}: {latitude.toFixed(5)}, {longitude.toFixed(5)}
             </p>
 
             {/* Optional Media: Photos (up to 5), CV, YouTube Intro */}
@@ -539,7 +540,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
               <div>
                 <label className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#176B52]/45 bg-white px-3 text-xs font-semibold text-[#176B52] hover:bg-emerald-50/40">
                   <ImagePlus className="h-3.5 w-3.5" />
-                  <span>Photos ({images.length}/5)</span>
+                  <span>{t.photosLabel} ({images.length}/5)</span>
                   <input
                     type="file"
                     accept="image/*"
@@ -553,7 +554,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
               <div>
                 <label className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#176B52]/45 bg-white px-3 text-xs font-semibold text-[#176B52] hover:bg-emerald-50/40">
                   <Upload className="h-3.5 w-3.5" />
-                  <span className="truncate">{cvFileName || 'Upload CV (Optional)'}</span>
+                  <span className="truncate">{cvFileName || t.uploadCv}</span>
                   <input
                     type="file"
                     accept=".pdf,.doc,.docx,image/*"
@@ -569,7 +570,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                   type="url"
                   value={introVideoUrl}
                   onChange={(e) => setIntroVideoUrl(e.target.value)}
-                  placeholder="YouTube intro link (optional)"
+                  placeholder={t.youtubeLink}
                   className="h-10 w-full rounded-lg border border-[#172B3A]/15 bg-white pl-8 pr-3 text-xs"
                 />
               </div>
@@ -608,7 +609,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
               ) : (
                 <CheckCircle2 className="h-4 w-4" />
               )}
-              {submitting ? 'Publishing Advertisement...' : 'Publish Job Seeker Advertisement'}
+              {submitting ? t.publishingBtn : t.publishBtn}
             </button>
           </form>
 
@@ -617,18 +618,18 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
             <div className="border-t border-[#172B3A]/10 pt-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-sm font-bold text-[#172B3A]">
-                  My Job Seeker Advertisements ({myAds.length})
+                  {t.myAdsTitle} ({myAds.length})
                 </h3>
                 {loadingMine && (
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-[#176B52]">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Refreshing...
+                    {t.refreshing}
                   </span>
                 )}
               </div>
               {myAds.length === 0 ? (
                 <p className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/60 p-4 text-xs text-[#172B3A]/65">
-                  You have not published any personal job seeker advertisements yet.
+                  {t.noAdsYet}
                 </p>
               ) : (
                 <div className="space-y-2.5">
@@ -642,7 +643,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                         <p className="mt-0.5 line-clamp-1 text-[#172B3A]/70">{ad.description}</p>
                         <p className="mt-1 font-mono text-[11px] text-[#176B52]">
                           {ad.isUnpaid && Number(ad.basePrice) === 0
-                            ? 'Negotiable'
+                            ? t.negotiable
                             : `${formatEtb(ad.basePrice)} / ${ad.pricingUnit}`}
                           {ad.metadata?.cvFileName && (
                             <span className="ml-2 inline-flex items-center gap-1 text-[#172B3A]/70">
@@ -662,7 +663,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                             className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#176B52]/30 bg-emerald-50 px-2.5 py-1 font-semibold text-[#176B52] hover:bg-emerald-100"
                           >
                             <Pencil className="h-3 w-3" />
-                            Edit
+                            {t.editBtn}
                           </button>
                         )}
                         <button
@@ -676,7 +677,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                           }`}
                         >
                           {busyAdId === ad.id && <Loader2 className="h-3 w-3 animate-spin" />}
-                          {ad.availabilityStatus}
+                          {ad.availabilityStatus === 'AVAILABLE' ? tc.available : tc.unavailable}
                         </button>
                         <button
                           type="button"

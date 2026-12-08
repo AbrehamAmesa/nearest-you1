@@ -1,5 +1,7 @@
 package com.nearestyou.exception;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -41,9 +43,21 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", message.isBlank() ? "Invalid request payload." : message));
     }
 
+    @ExceptionHandler(TransientDataAccessException.class)
+    public ResponseEntity<Map<String, Object>> handleTransientConflict(TransientDataAccessException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Concurrent update detected on database. Please retry your action."));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleIntegrityViolation(DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "Operation conflicts with existing or referenced database records."));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(Exception ex) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("error", ex.getMessage() != null ? ex.getMessage() : "Internal server error."));
+                .body(Map.of("error", "Internal server error. Please try again."));
     }
 }

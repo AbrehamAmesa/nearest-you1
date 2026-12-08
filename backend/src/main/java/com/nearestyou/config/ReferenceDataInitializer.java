@@ -48,20 +48,53 @@ public class ReferenceDataInitializer implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         userSyncService.syncOrCreateUser("admin-nearestyou-super", "admin@nearestyou.et", "Nearest You Platform Admin");
 
-        if (settingRepo.findBySettingKey("pricing_policy").isEmpty()) {
+        Optional<PlatformSetting> existingPolicyOpt = settingRepo.findBySettingKey("pricing_policy");
+        if (existingPolicyOpt.isEmpty()) {
             PlatformSetting policy = new PlatformSetting();
             policy.setSettingKey("pricing_policy");
-            policy.setSettingValue(Map.of(
-                    "currency", "ETB",
-                    "taxRatePercent", 15,
-                    "defaultCommissionPercent", 10,
-                    "deliveryBaseFee", 80,
-                    "deliveryPerKmRate", 25,
-                    "expressMultiplier", 1.4,
-                    "rideBaseFare", 100,
-                    "ridePerKmRate", 35
-            ));
+            Map<String, Object> policyValue = new LinkedHashMap<>();
+            policyValue.put("currency", "ETB");
+            policyValue.put("taxRatePercent", 15);
+            policyValue.put("defaultCommissionPercent", 10);
+            policyValue.put("deliveryBaseFee", 80);
+            policyValue.put("deliveryPerKmRate", 25);
+            policyValue.put("expressMultiplier", 1.4);
+            policyValue.put("rideBaseFare", 100);
+            policyValue.put("ridePerKmRate", 35);
+            policyValue.put("deliveryMatchRadiusKm", 5);
+            policy.setSettingValue(policyValue);
             settingRepo.save(policy);
+        } else {
+            PlatformSetting existingPolicy = existingPolicyOpt.get();
+            Map<String, Object> currentVal = existingPolicy.getSettingValue();
+            if (currentVal == null || !currentVal.containsKey("deliveryMatchRadiusKm")) {
+                Map<String, Object> updatedVal = new LinkedHashMap<>(currentVal != null ? currentVal : Map.of());
+                updatedVal.putIfAbsent("currency", "ETB");
+                updatedVal.putIfAbsent("taxRatePercent", 15);
+                updatedVal.putIfAbsent("defaultCommissionPercent", 10);
+                updatedVal.putIfAbsent("deliveryBaseFee", 80);
+                updatedVal.putIfAbsent("deliveryPerKmRate", 25);
+                updatedVal.putIfAbsent("expressMultiplier", 1.4);
+                updatedVal.putIfAbsent("rideBaseFare", 100);
+                updatedVal.putIfAbsent("ridePerKmRate", 35);
+                updatedVal.put("deliveryMatchRadiusKm", 5);
+                existingPolicy.setSettingValue(updatedVal);
+                settingRepo.save(existingPolicy);
+            }
+        }
+
+        if (settingRepo.findBySettingKey("onboarding_governance").isEmpty()) {
+            PlatformSetting gov = new PlatformSetting();
+            gov.setSettingKey("onboarding_governance");
+            Map<String, Object> govValue = new LinkedHashMap<>();
+            govValue.put("minAccountAgeDays", 30);
+            govValue.put("qrExpiryMinutes", 10);
+            govValue.put("allowedVoucherRoles", List.of("PEER_VOUCHER", "PROVIDER", "BUSINESS_OWNER", "DELIVERY_PARTNER", "ADMIN", "SUPER_ADMIN"));
+            govValue.put("exceptionalVoucherRoles", List.of("ADMIN", "SUPER_ADMIN"));
+            govValue.put("allowedApproverRoles", List.of("PROVIDER_APPROVER", "ADMIN", "SUPER_ADMIN"));
+            govValue.put("requirePeerQrAfterFirstProvider", true);
+            gov.setSettingValue(govValue);
+            settingRepo.save(gov);
         }
 
         if (settingRepo.findBySettingKey("platform_commission_account").isEmpty()) {

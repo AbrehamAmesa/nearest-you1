@@ -15,6 +15,7 @@ import {
   getListingPolicy,
 } from '../utils/listingPolicy.ts';
 import { getPublicProviderLabel } from '../utils/sellerDisplay.ts';
+import { TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 import { groupDeliveryApi } from '../api/index.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 
@@ -30,6 +31,7 @@ interface CartDrawerProps {
   subCityName: string;
   policy: PlatformPolicy;
   groupDeliveryPolicy?: GroupDeliveryPolicy;
+  language?: AppLanguage;
   onOrderSuccess: (orders: OrderRecord[]) => void;
 }
 
@@ -45,9 +47,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   subCityName,
   policy,
   groupDeliveryPolicy,
+  language = 'en',
   onOrderSuccess,
 }) => {
   const { firebaseUser, openAuthModal, authFetch } = useAuth();
+  const t = TRANSLATIONS[language].cart;
+  const tc = TRANSLATIONS[language].common;
   const [fulfillmentType, setFulfillmentType] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
   const [deliveryMode, setDeliveryMode] = useState<'STANDARD' | 'GROUP'>('STANDARD');
   const [deliveryAddress, setDeliveryAddress] = useState(`${subCityName || 'Addis Ababa'}, Near Main Road`);
@@ -412,16 +417,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         <div className="flex items-center justify-between gap-2 border-b border-[#172B3A]/10 px-4 py-4 sm:px-6 sm:py-5">
           <div className="min-w-0">
             <h2 className="truncate font-display text-base font-semibold text-[#172B3A] sm:text-lg">
-              Multi-Vendor Cart & Checkout
+              {t.title}
             </h2>
             <p className="text-xs text-[#172B3A]/60">
-              Grouped by vendor with transparent ETB pricing and delivery fees
+              {t.subtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close cart"
+            aria-label={tc.close}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#172B3A]/10 text-[#172B3A]/70 hover:bg-[#F4F6F5] hover:text-[#172B3A]"
           >
             <X className="h-5 w-5" />
@@ -432,15 +437,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <ShoppingBag className="h-10 w-10 text-[#172B3A]/25" />
-              <p className="mt-4 text-sm font-medium text-[#172B3A]">Your cart is empty</p>
+              <p className="mt-4 text-sm font-medium text-[#172B3A]">{t.emptyTitle}</p>
               <p className="mt-1 max-w-xs text-xs text-[#172B3A]/60">
-                Add retail products or restaurant dishes from verified nearby vendors to compare and check out.
+                {t.emptyDesc}
               </p>
             </div>
           ) : (
             <>
               <div className="space-y-2">
-                <span className="text-xs font-medium text-[#172B3A]/70">Fulfillment Option</span>
+                <span className="text-xs font-medium text-[#172B3A]/70">{t.fulfillmentOption}</span>
                 <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#F4F6F5] p-1">
                   <button
                     type="button"
@@ -451,7 +456,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         : 'text-[#172B3A]/70 hover:text-[#172B3A]'
                     }`}
                   >
-                    Door-to-Door Delivery
+                    {t.doorDelivery}
                   </button>
                   <button
                     type="button"
@@ -462,7 +467,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         : 'text-[#172B3A]/70 hover:text-[#172B3A]'
                     }`}
                   >
-                    Vendor Store Pickup
+                    {t.storePickup}
                   </button>
                 </div>
               </div>
@@ -471,7 +476,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-medium text-[#172B3A]/75">
-                      Delivery Landmark / Address ({subCityName})
+                      {t.deliveryAddressLabel} ({subCityName})
                     </label>
                     <input
                       type="text"
@@ -480,7 +485,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         setAddressTouched(true);
                         setDeliveryAddress(e.target.value);
                       }}
-                      placeholder="e.g., Bole Medhanialem, Building 4, Floor 2"
+                      placeholder={t.deliveryAddressPlaceholder}
                       className="mt-1.5 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3.5 py-2.5 text-sm text-[#172B3A] focus:border-[#176B52] focus:outline-none"
                     />
                   </div>
@@ -490,12 +495,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B3A]">
                           <Route className="h-3.5 w-3.5 text-[#176B52]" />
-                          Delivery Speed &amp; Cost Sharing
+                          {t.deliverySpeedSharing}
                         </span>
                         {quotingGroup && (
                           <span className="inline-flex items-center gap-1 text-[11px] text-[#176B52]">
                             <Loader2 className="h-3 w-3 animate-spin" />
-                            Calculating road share...
+                            {t.calculatingShare}
                           </span>
                         )}
                       </div>
@@ -511,14 +516,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         >
                           <div className="flex items-baseline justify-between gap-2">
                             <span className="text-xs font-semibold text-[#172B3A]">
-                              Standard Delivery
+                              {t.standardDelivery}
                             </span>
                             <span className="font-mono text-xs font-bold tabular-nums text-[#172B3A]">
                               {formatEtb(aggregatedQuoteSummary.standardSum)}
                             </span>
                           </div>
                           <p className="mt-0.5 text-[11px] text-[#172B3A]/65">
-                            Direct single-order trip · ~
+                            {t.directSingleTrip} · ~
                             {aggregatedQuoteSummary.firstEligible?.standardEstimatedMinutes || 25} min
                           </p>
                         </button>
@@ -536,7 +541,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           <div className="flex items-baseline justify-between gap-2">
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#176B52]">
                               <Users className="h-3.5 w-3.5" />
-                              Group Delivery
+                              {t.groupDelivery}
                             </span>
                             <span className="font-mono text-xs font-bold tabular-nums text-[#176B52]">
                               {formatEtb(aggregatedQuoteSummary.sharedSum)}
@@ -544,8 +549,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           </div>
                           <p className="mt-0.5 text-[11px] text-[#172B3A]/75">
                             {aggregatedQuoteSummary.savingsSum > 0
-                              ? `Save ${formatEtb(aggregatedQuoteSummary.savingsSum)} · ~${aggregatedQuoteSummary.firstEligible?.estimatedDeliveryMinutes || 35} min`
-                              : 'Shared same-road route batching'}
+                              ? `${formatEtb(aggregatedQuoteSummary.savingsSum)} · ~${aggregatedQuoteSummary.firstEligible?.estimatedDeliveryMinutes || 35} min`
+                              : t.sharedSameRoad}
                           </p>
                         </button>
                       </div>
@@ -555,11 +560,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           <span className="inline-flex items-center gap-1.5">
                             <Clock className="h-3.5 w-3.5 text-[#176B52]" />
                             {aggregatedQuoteSummary.firstEligible.matchedExistingGroup
-                              ? `Joining batch ${aggregatedQuoteSummary.firstEligible.matchingGroupCode} on ${aggregatedQuoteSummary.firstEligible.roadName}`
-                              : `New batch on ${aggregatedQuoteSummary.firstEligible.roadName} · max ${aggregatedQuoteSummary.firstEligible.maxWaitMinutes || groupDeliveryPolicy?.maxWaitMinutes || 12}m wait`}
+                              ? `${t.joiningBatch} ${aggregatedQuoteSummary.firstEligible.matchingGroupCode} · ${aggregatedQuoteSummary.firstEligible.roadName}`
+                              : `${t.newBatch} · ${aggregatedQuoteSummary.firstEligible.roadName} · max ${aggregatedQuoteSummary.firstEligible.maxWaitMinutes || groupDeliveryPolicy?.maxWaitMinutes || 12}m`}
                           </span>
                           <span className="font-mono font-semibold text-[#176B52] tabular-nums">
-                            {aggregatedQuoteSummary.firstEligible.savingsPercent}% lower fee
+                            {aggregatedQuoteSummary.firstEligible.savingsPercent}% {t.lowerFee}
                           </span>
                         </div>
                       )}
@@ -639,12 +644,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                     <div className="mt-3 space-y-1 border-t border-[#172B3A]/10 pt-3 text-xs">
                       <div className="flex justify-between text-[#172B3A]/70">
-                        <span>Vendor subtotal</span>
+                        <span>{t.vendorSubtotal}</span>
                         <span className="font-mono tabular-nums">{formatEtb(group.subtotal)}</span>
                       </div>
                       {group.discountSavings > 0 && (
                         <div className="flex justify-between text-[#176B52]">
-                          <span>Discount savings</span>
+                          <span>{t.discountSavings}</span>
                           <span className="font-mono tabular-nums">
                             -{formatEtb(group.discountSavings)}
                           </span>
@@ -652,21 +657,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       )}
                       <div className="flex justify-between text-[#172B3A]/70">
                         <span>
-                          Delivery (
+                          {t.deliveryLabel} (
                           {group.effectiveFulfillment === 'DELIVERY'
                             ? group.deliveryCoveredByProvider
-                              ? `${group.distanceKm} km · Provider covered (0–${group.freeDeliveryMaxKm} km)`
+                              ? `${group.distanceKm} km · ${t.providerCovered} (0–${group.freeDeliveryMaxKm} km)`
                               : group.usingGroupDelivery
-                                ? `${group.distanceKm} km · Group Road Share (${group.groupQuote?.roadName || 'Corridor'})`
+                                ? `${group.distanceKm} km · ${t.groupRoadShare} (${group.groupQuote?.roadName || 'Corridor'})`
                                 : group.freeDeliveryMaxKm > 0
-                                  ? `${group.distanceKm} km · Beyond ${group.freeDeliveryMaxKm} km (buyer pays)`
+                                  ? `${group.distanceKm} km · ${group.freeDeliveryMaxKm} km (${t.beyondFreeKm})`
                                   : `${group.distanceKm} km`
-                            : 'Store Pickup'}
+                            : t.storePickupShort}
                           )
                         </span>
                         <span className="font-mono tabular-nums">
                           {group.deliveryCoveredByProvider ? (
-                            'FREE (0 ETB)'
+                            t.freeZero
                           ) : group.usingGroupDelivery ? (
                             <>
                               <span className="mr-1.5 line-through text-[#172B3A]/40">
@@ -683,7 +688,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       </div>
                       {group.usingGroupDelivery && group.deliverySavingsEtb > 0 && (
                         <div className="flex justify-between text-[#176B52]">
-                          <span>Group delivery savings</span>
+                          <span>{t.groupDeliverySavings}</span>
                           <span className="font-mono font-semibold tabular-nums">
                             -{formatEtb(group.deliverySavingsEtb)}
                           </span>
@@ -692,19 +697,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <div className="flex justify-between text-[#172B3A]/70">
                         <span>
                           {group.taxSummaryMode === 'SELLER'
-                            ? 'Tax / VAT (From Seller — Included in price)'
+                            ? t.taxFromSeller
                             : group.taxSummaryMode === 'MIXED'
-                              ? `VAT (${policy.taxRatePercent}% on buyer-taxed items)`
-                              : `VAT (${policy.taxRatePercent}% · Paid by buyer)`}
+                              ? `VAT (${policy.taxRatePercent}% ${t.taxBuyerMixed})`
+                              : `VAT (${policy.taxRatePercent}% · ${t.taxBuyer})`}
                         </span>
                         <span className="font-mono tabular-nums">
                           {group.taxSummaryMode === 'SELLER'
-                            ? '0.00 ETB (No tax added)'
+                            ? t.noTaxAdded
                             : formatEtb(group.taxAmount)}
                         </span>
                       </div>
                       <div className="flex justify-between pt-1 font-semibold text-[#172B3A]">
-                        <span>Vendor order total</span>
+                        <span>{t.vendorOrderTotal}</span>
                         <span className="font-mono tabular-nums">{formatEtb(group.total)}</span>
                       </div>
                     </div>
@@ -713,41 +718,40 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <div className="mt-3 space-y-1 rounded-lg border border-[#172B3A]/12 bg-white p-2.5 text-[11px] text-[#172B3A]/80">
                       {!group.deliverySupported && (
                         <p className="font-semibold text-amber-800">
-                          Without Delivery — Store Pickup Only at {group.business.landmark},{' '}
-                          {group.business.subCity}
+                          {t.withoutDelivery} {group.business.landmark}, {group.business.subCity}
                         </p>
                       )}
                       <p>
-                        <strong className="text-[#172B3A]">Acceptance &amp; Time:</strong>{' '}
+                        <strong className="text-[#172B3A]">{t.acceptanceTime}</strong>{' '}
                         {group.isFoodOrder
-                          ? `Food Order Request — Seller accepts & confirms prep (~${group.estimatedReadyMinutes}m) and delivery (~${group.estimatedDeliveryMinutes}m) clock time.`
+                          ? `${t.foodRequestNote} (~${group.estimatedReadyMinutes}m / ~${group.estimatedDeliveryMinutes}m)`
                           : group.immediateAcceptance
-                            ? `Immediate Acceptance — Ready in ~${group.estimatedReadyMinutes} min · Deliverable in ~${group.estimatedDeliveryMinutes} min.`
-                            : `Order Request — Seller reviews & confirms ready (~${group.estimatedReadyMinutes}m) and delivery (~${group.estimatedDeliveryMinutes}m) time.`}
+                            ? `${t.immediateAcceptNote} (~${group.estimatedReadyMinutes}m / ~${group.estimatedDeliveryMinutes}m)`
+                            : `${t.orderRequestNote} (~${group.estimatedReadyMinutes}m / ~${group.estimatedDeliveryMinutes}m)`}
                       </p>
                       <p>
-                        <strong className="text-[#172B3A]">If Unsatisfied (Return Loss):</strong>{' '}
+                        <strong className="text-[#172B3A]">{t.returnLossLabel}</strong>{' '}
                         {group.returnPolicy.returnable ? (
                           <>
-                            Returnable within {group.returnPolicy.returnWindowDays}d.{' '}
+                            {t.returnableWithin} {group.returnPolicy.returnWindowDays}d.{' '}
                             <span className="font-mono tabular-nums">
-                              Item loss: {formatEtb(group.returnLoss.itemLossEtb)} ·{' '}
+                              {t.itemLoss}: {formatEtb(group.returnLoss.itemLossEtb)} ·{' '}
                               {group.effectiveFulfillment === 'DELIVERY'
                                 ? group.returnPolicy.deliveryFeeNonRefundableOnReturn
-                                  ? `Delivery fee (${formatEtb(group.deliveryFee)}) non-refundable/lost`
-                                  : `Delivery fee (${formatEtb(group.deliveryFee)}) refunded`
-                                : 'No delivery fee'}
+                                  ? `${t.nonRefundableFee} (${formatEtb(group.deliveryFee)})`
+                                  : `${t.deliveryRefunded} (${formatEtb(group.deliveryFee)})`
+                                : t.noDeliveryFee}
                               {' · '}
-                              Total buyer loss:{' '}
+                              {t.totalBuyerLoss}:{' '}
                               <strong className="text-[#172B3A]">
                                 {formatEtb(group.returnLoss.totalLossEtb)}
                               </strong>{' '}
-                              (Refund: {formatEtb(group.returnLoss.refundEtb)})
+                              ({t.refund}: {formatEtb(group.returnLoss.refundEtb)})
                             </span>
                           </>
                         ) : (
                           <span className="font-semibold text-red-700">
-                            Non-Returnable (Final Sale) — Buyer loses 100% ({formatEtb(group.returnLoss.totalLossEtb)})
+                            {t.nonReturnableFinalSale} ({formatEtb(group.returnLoss.totalLossEtb)})
                           </span>
                         )}
                       </p>
@@ -757,15 +761,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
 
               <div className="space-y-2">
-                <span className="text-xs font-medium text-[#172B3A]/75">Ethiopian Payment Method</span>
+                <span className="text-xs font-medium text-[#172B3A]/75">{t.ethiopianPaymentMethod}</span>
                 <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                   {[
-                    { id: 'CHAPA', label: 'Chapa Split Pay' },
-                    { id: 'PAYO', label: 'Payo Direct' },
-                    { id: 'TELEBIRR', label: 'Telebirr' },
-                    { id: 'CBE_BIRR', label: 'CBE Birr' },
-                    { id: 'BANK_TRANSFER', label: 'Bank Transfer' },
-                    { id: 'CASH', label: 'Cash on Delivery' },
+                    { id: 'CHAPA', label: t.chapaSplitPay },
+                    { id: 'PAYO', label: t.payoDirect },
+                    { id: 'TELEBIRR', label: t.telebirr },
+                    { id: 'CBE_BIRR', label: t.cbeBirr },
+                    { id: 'BANK_TRANSFER', label: t.bankTransfer },
+                    { id: 'CASH', label: t.cashOnDelivery },
                   ].map((pm) => (
                     <button
                       key={pm.id}
@@ -783,9 +787,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </div>
                 {(paymentMethod === 'CHAPA' || paymentMethod === 'PAYO') && (
                   <p className="rounded-lg border border-[#176B52]/20 bg-emerald-50/60 px-3 py-2 text-[11px] text-[#172B3A]/80">
-                    {paymentMethod === 'CHAPA'
-                      ? 'Chapa Checkout supports Telebirr, CBE Birr, local Ethiopian banks, and cards with server-side payment verification.'
-                      : 'Payo Direct lets you complete a verified Ethiopian bank transfer with automatic payment confirmation.'}
+                    {paymentMethod === 'CHAPA' ? t.chapaDesc : t.payoDesc}
                   </p>
                 )}
               </div>
@@ -803,14 +805,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           <div className="border-t border-[#172B3A]/10 bg-white px-4 py-4 sm:px-6">
             {totalGroupSavings > 0 && (
               <div className="mb-2 flex items-center justify-between rounded-lg bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-[#176B52]">
-                <span>Same-Road Group Savings</span>
+                <span>{t.sameRoadSavings}</span>
                 <span className="font-mono tabular-nums">-{formatEtb(totalGroupSavings)}</span>
               </div>
             )}
             <div className="mb-3 flex items-baseline justify-between gap-2">
               <span className="text-xs sm:text-sm font-medium text-[#172B3A]/75">
-                Combined Checkout Total ({vendorGroups.length}{' '}
-                {vendorGroups.length === 1 ? 'vendor order' : 'vendor orders'})
+                {t.combinedCheckoutTotal} ({vendorGroups.length}{' '}
+                {vendorGroups.length === 1 ? t.vendorOrderSingular : t.vendorOrderPlural})
               </span>
               <span className="font-mono text-lg sm:text-xl font-bold tabular-nums text-[#172B3A] shrink-0">
                 {formatEtb(grandTotal)}
@@ -825,10 +827,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>
                 {submitting
-                  ? 'Processing Vendor Orders...'
+                  ? t.processingOrders
                   : firebaseUser
-                    ? `Confirm & Pay ${formatEtb(grandTotal)}`
-                    : 'Sign In with Google to Checkout'}
+                    ? `${t.confirmAndPay} ${formatEtb(grandTotal)}`
+                    : t.signInToCheckout}
               </span>
             </button>
           </div>

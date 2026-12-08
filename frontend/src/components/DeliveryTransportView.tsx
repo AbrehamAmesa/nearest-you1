@@ -51,13 +51,477 @@ interface DeliveryTransportViewProps {
   onOpenPayment?: (target: PaymentInitTarget) => void;
 }
 
-const CONFLICT_CATEGORIES = [
-  { id: 'PARCEL_MISSING_OR_STOLEN', label: 'Parcel Missing / Suspected Theft' },
-  { id: 'DAMAGED_GOODS', label: 'Damaged or Tampered Package' },
-  { id: 'HANDOVER_OTP_REFUSAL', label: 'Receiver/Sender OTP Handover Refusal' },
-  { id: 'NO_SHOW_OR_DELAY', label: 'Severe Delay or No-Show' },
-  { id: 'FARE_OR_ROUTE_DISPUTE', label: 'Route Deviation / Fare Dispute' },
-];
+const CONFLICT_CATEGORY_IDS = [
+  'PARCEL_MISSING_OR_STOLEN',
+  'DAMAGED_GOODS',
+  'HANDOVER_OTP_REFUSAL',
+  'NO_SHOW_OR_DELAY',
+  'FARE_OR_ROUTE_DISPUTE',
+] as const;
+
+const DELIVERY_COPY: Record<
+  AppLanguage,
+  {
+    vehicles: Record<'MOTORCYCLE' | 'CAR' | 'VAN' | 'TRUCK', string>;
+    cashLabel: string;
+    conflictCategories: Record<(typeof CONFLICT_CATEGORY_IDS)[number], string>;
+    gpsDetecting: string;
+    gpsFallbackCenter: string;
+    gpsAcquiring: string;
+    gpsBlocked: string;
+    gpsLivePrefix: string;
+    gpsActiveHub: string;
+    packagePlaceholder: string;
+    deliveryModeHeader: string;
+    checkingCorridor: string;
+    pinRouteToQuote: string;
+    batchNearbyHint: string;
+    matchingBatchPrefix: string;
+    opensBatchOn: string;
+    maxWaitSuffix: string;
+    dispatchingRequest: string;
+    groupShareDiscount: string;
+    activeEscrowTitle: string;
+    receiverPrefix: string;
+    valuePrefix: string;
+    verifiedWord: string;
+    completePaymentPrefix: string;
+    paymentWord: string;
+    paymentDetailsBtn: string;
+    openPaymentDetailsBtn: string;
+    liveTrackTitle: string;
+    liveTrackDesc: string;
+    yourDispatches: string;
+    trackingCodeLabel: string;
+    receiverPhoneTrackLabel: string;
+    connecting: string;
+    startLiveTrackBtn: string;
+    viewerWord: string;
+    escrowWord: string;
+    driverWord: string;
+    waitingNearestPartner: string;
+    receiverOtpTitle: string;
+    receiverOtpHint: string;
+    senderOtpTitle: string;
+    senderOtpHint: string;
+    nearestLimitPrefix: string;
+    adminConfigured: string;
+    earningsAccountLabel: string;
+    payoutNotConfigured: string;
+    selectHubPlaceholder: (count: number) => string;
+    locatingGps: string;
+    refreshGps: string;
+    onlineBroadcasting: string;
+    offlineWord: string;
+    signInPartnerMsg: (km: number) => string;
+    verifiedPartnerTitle: string;
+    verifiedPartnerDesc: (km: number) => string;
+    scanningQueue: (km: number) => string;
+    groupedBatchesTitle: (n: number) => string;
+    groupedBatchesDesc: string;
+    ordersWord: string;
+    optimizedRouteWord: string;
+    savedRidersWord: string;
+    hideRouteMap: string;
+    showRouteMap: string;
+    claimFullBatch: string;
+    formingWindowUntil: string;
+    dispatchWord: string;
+    stopWord: string;
+    otpPlaceholder: string;
+    markPickedUp: string;
+    markDelivered: string;
+    noUngroupedQueue: (km: number) => string;
+    toPickupSuffix: string;
+    fromGpsSuffix: string;
+    claiming: string;
+    sendingGps: string;
+    pinging: string;
+    broadcastLiveGps: string;
+    sendGpsBtn: string;
+    enterHandoverOtp: string;
+    verifyingPickup: string;
+    releasingEscrow: string;
+    verifying: string;
+    openConflictFreeze: string;
+    conflictBtn: string;
+    conflictFrozen: string;
+    frozenLabel: string;
+    submitCounterBtn: string;
+    counterBtn: string;
+    thRefEscrow: string;
+    thRouteValue: string;
+    thNearestVehicle: string;
+    thFeeVat: string;
+    thStatus: string;
+    thHandover: string;
+    conflictModalDesc: string;
+    conflictCatLabel: string;
+    conflictReasonPh: string;
+    freezingEscrow: string;
+    freezeEscrowNow: string;
+    counterModalTitle: string;
+    senderClaimLabel: string;
+    counterPh: string;
+    submittingText: string;
+    submitCounterStatement: string;
+    signInBtn: string;
+    signUpBtn: string;
+  }
+> = {
+  en: {
+    vehicles: { MOTORCYCLE: 'Motorcycle', CAR: 'Car', VAN: 'Van', TRUCK: 'Truck' },
+    cashLabel: 'Cash',
+    conflictCategories: {
+      PARCEL_MISSING_OR_STOLEN: 'Parcel Missing / Suspected Theft',
+      DAMAGED_GOODS: 'Damaged or Tampered Package',
+      HANDOVER_OTP_REFUSAL: 'Receiver/Sender OTP Handover Refusal',
+      NO_SHOW_OR_DELAY: 'Severe Delay or No-Show',
+      FARE_OR_ROUTE_DISPUTE: 'Route Deviation / Fare Dispute',
+    },
+    gpsDetecting: 'Detecting GPS...',
+    gpsFallbackCenter: 'Using Addis fallback center (manual hub selector available)',
+    gpsAcquiring: 'Acquiring live GPS...',
+    gpsBlocked: 'GPS permission blocked; select hub or tap Refresh GPS',
+    gpsLivePrefix: 'Live GPS',
+    gpsActiveHub: 'Active Hub GPS',
+    packagePlaceholder: 'e.g., Sealed electronics box #44, 2.5 kg',
+    deliveryModeHeader: 'Delivery Mode · Standard vs Same-Road Group',
+    checkingCorridor: 'Checking route corridor...',
+    pinRouteToQuote: 'Pin route to quote',
+    batchNearbyHint: 'Batch with nearby same-road orders',
+    matchingBatchPrefix: 'Matching open batch',
+    opensBatchOn: 'Opens batch on',
+    maxWaitSuffix: 'min wait',
+    dispatchingRequest: 'Dispatching request...',
+    groupShareDiscount: 'Group Road Share Discount',
+    activeEscrowTitle: 'Active Escrow Dispatches & Security OTP Codes',
+    receiverPrefix: 'Receiver',
+    valuePrefix: 'Value',
+    verifiedWord: 'Verified',
+    completePaymentPrefix: 'Complete',
+    paymentWord: 'Payment',
+    paymentDetailsBtn: 'Payment Details',
+    openPaymentDetailsBtn: 'Open Payment Details',
+    liveTrackTitle: 'Real-Time Sender & Receiver Driver Tracking',
+    liveTrackDesc:
+      'Both Sender and Receiver can track the assigned driver live on OpenStreetMap. Receivers without an account enter the Tracking Code plus their registered Receiver Phone number.',
+    yourDispatches: 'Your dispatches:',
+    trackingCodeLabel: 'Delivery Tracking Code',
+    receiverPhoneTrackLabel: 'Receiver Phone (Required for Guest Receiver)',
+    connecting: 'Connecting...',
+    startLiveTrackBtn: 'Start 5s Live Tracking',
+    viewerWord: 'Viewer',
+    escrowWord: 'Escrow',
+    driverWord: 'Driver',
+    waitingNearestPartner: 'Waiting for nearest <5 km partner',
+    receiverOtpTitle: 'Receiver Delivery Verification OTP',
+    receiverOtpHint:
+      'Share this 6-digit code with the driver ONLY upon physically inspecting and receiving the parcel.',
+    senderOtpTitle: 'Sender Pickup Handover OTP',
+    senderOtpHint: 'Visible strictly to the Sender. Never shared with Receiver.',
+    nearestLimitPrefix: 'Nearest visibility limit:',
+    adminConfigured: '(Admin-configured)',
+    earningsAccountLabel: 'Your Earnings Account:',
+    payoutNotConfigured:
+      'Not configured yet — open Account Profile → Payout Account to receive Chapa & Payo settlements directly.',
+    selectHubPlaceholder: (count) => `Select Known Location GPS Hub (${count})...`,
+    locatingGps: 'Locating GPS...',
+    refreshGps: 'Refresh GPS',
+    onlineBroadcasting: 'Online & Broadcasting GPS',
+    offlineWord: 'Offline',
+    signInPartnerMsg: (km) =>
+      `Sign in with Email & Password or Google to view live delivery & ride assignments within ${km} km.`,
+    verifiedPartnerTitle: 'Fayda + Liveness + Peer QR Verified Delivery Partner Required',
+    verifiedPartnerDesc: (km) =>
+      `Anti-theft policy requires Provider KYC verification (including 10-minute Peer QR authentication & role-based approval) or the DELIVERY_PARTNER role before open dispatch jobs within ${km} km become visible.`,
+    scanningQueue: (km) => `Scanning dispatch queue within ${km} km...`,
+    groupedBatchesTitle: (n) => `Grouped Same-Road Route Batches (${n})`,
+    groupedBatchesDesc:
+      'One optimized multi-stop trip along the same road corridor. Claim a ready batch and advance stops #1 → #N in order.',
+    ordersWord: 'orders',
+    optimizedRouteWord: 'km optimized route',
+    savedRidersWord: 'Saved riders',
+    hideRouteMap: 'Hide Multi-Stop Route Map',
+    showRouteMap: 'Show Multi-Stop Route Map',
+    claimFullBatch: 'Claim Full Route Batch',
+    formingWindowUntil: 'Forming window open until',
+    dispatchWord: 'dispatch',
+    stopWord: 'Stop',
+    otpPlaceholder: '6-digit OTP',
+    markPickedUp: 'Mark Picked Up',
+    markDelivered: 'Mark Delivered',
+    noUngroupedQueue: (km) =>
+      `No individual ungrouped delivery requests currently within ${km} km of your GPS position.`,
+    toPickupSuffix: 'km to pickup',
+    fromGpsSuffix: 'km from your GPS',
+    claiming: 'Claiming...',
+    sendingGps: 'Sending GPS...',
+    pinging: 'Pinging...',
+    broadcastLiveGps: 'Broadcast Live GPS',
+    sendGpsBtn: 'Send GPS',
+    enterHandoverOtp: 'Enter 6-digit Handover OTP',
+    verifyingPickup: 'Verifying Pickup OTP...',
+    releasingEscrow: 'Releasing Escrow...',
+    verifying: 'Verifying...',
+    openConflictFreeze: 'Open Conflict / Freeze',
+    conflictBtn: 'Conflict',
+    conflictFrozen: 'CONFLICT FROZEN',
+    frozenLabel: 'FROZEN',
+    submitCounterBtn: 'Submit Driver Counter-Statement',
+    counterBtn: 'Counter-Statement',
+    thRefEscrow: 'Ref & Escrow',
+    thRouteValue: 'Route & Declared Value',
+    thNearestVehicle: 'Nearest Pickup & Vehicle',
+    thFeeVat: 'Fee (incl. VAT)',
+    thStatus: 'Status',
+    thHandover: 'Live GPS & OTP Handover',
+    conflictModalDesc:
+      'Freezing immediately locks Escrow payouts, notifies the Sender, and routes the conflict case to Platform Admin resolution.',
+    conflictCatLabel: 'Conflict Category',
+    conflictReasonPh: 'Describe suspected theft, OTP refusal, receiver absence, or route dispute...',
+    freezingEscrow: 'Freezing Escrow...',
+    freezeEscrowNow: 'Freeze Escrow Now',
+    counterModalTitle: 'Driver Counter-Statement',
+    senderClaimLabel: 'Sender claim:',
+    counterPh:
+      'Provide GPS evidence, handover notes, or receiver refusal details for Admin review...',
+    submittingText: 'Submitting...',
+    submitCounterStatement: 'Submit Counter-Statement',
+    signInBtn: 'Sign In',
+    signUpBtn: 'Sign Up',
+  },
+  am: {
+    vehicles: { MOTORCYCLE: 'ሞተርሳይክል', CAR: 'መኪና', VAN: 'ቫን', TRUCK: 'ከባድ መኪና' },
+    cashLabel: 'ጥሬ ገንዘብ',
+    conflictCategories: {
+      PARCEL_MISSING_OR_STOLEN: 'እቃ ጠፍቷል / የስርቆት ጥርጣሬ',
+      DAMAGED_GOODS: 'የተበላሸ ወይም የተከፈተ እቃ',
+      HANDOVER_OTP_REFUSAL: 'የOTP ርክክብ ፈቃደኛ አለመሆን',
+      NO_SHOW_OR_DELAY: 'ከፍተኛ መዘግየት ወይም አለመምጣት',
+      FARE_OR_ROUTE_DISPUTE: 'የመንገድ ለውጥ / የዋጋ አለመግባባት',
+    },
+    gpsDetecting: 'GPS በመፈለግ ላይ...',
+    gpsFallbackCenter: 'የአዲስ አበባ መነሻ ቦታ ጥቅም ላይ ውሏል',
+    gpsAcquiring: 'የቀጥታ GPS በማግኘት ላይ...',
+    gpsBlocked: 'የGPS ፈቃድ ተከልክሏል፤ ማዕከል ይምረጡ ወይም GPS ያድሱ',
+    gpsLivePrefix: 'ቀጥታ GPS',
+    gpsActiveHub: 'የተመረጠ ማዕከል GPS',
+    packagePlaceholder: 'ለምሳሌ፡ የታሸገ የኤሌክትሮኒክስ ሳጥን #44፣ 2.5 ኪ.ግ',
+    deliveryModeHeader: 'የማድረስ አማራጭ · መደበኛ እና የጋራ መንገድ',
+    checkingCorridor: 'የመንገድ መስመር በመፈተሽ ላይ...',
+    pinRouteToQuote: 'ዋጋ ለማየት መንገድ ይምረጡ',
+    batchNearbyHint: 'በአቅራቢያ ያሉ ተመሳሳይ መንገድ ትዕዛዞችን ያዋህዱ',
+    matchingBatchPrefix: 'ክፍት የጋራ ጉዞ ተገኝቷል',
+    opensBatchOn: 'አዲስ የጋራ ጉዞ ይከፈታል በ',
+    maxWaitSuffix: 'ደቂቃ ከፍተኛ ቆይታ',
+    dispatchingRequest: 'ጥያቄ በመላክ ላይ...',
+    groupShareDiscount: 'የጋራ መንገድ ቅናሽ',
+    activeEscrowTitle: 'ንቁ የኤስክሮ መላኪያዎች እና የደህንነት OTP ኮዶች',
+    receiverPrefix: 'ተቀባይ',
+    valuePrefix: 'የእቃው ዋጋ',
+    verifiedWord: 'ተረጋግጧል',
+    completePaymentPrefix: 'ክፍያ ይፈጽሙ',
+    paymentWord: 'ክፍያ',
+    paymentDetailsBtn: 'የክፍያ ዝርዝር',
+    openPaymentDetailsBtn: 'የክፍያ ዝርዝር ይክፈቱ',
+    liveTrackTitle: 'የቀጥታ የአሽከርካሪ መከታተያ (ለላኪ እና ተቀባይ)',
+    liveTrackDesc:
+      'ላኪ እና ተቀባይ የተመደበውን አሽከርካሪ በOpenStreetMap በቀጥታ መከታተል ይችላሉ። አካውንት የሌለው ተቀባይ የመከታተያ ኮድ እና ስልክ ቁጥር ያስገባል።',
+    yourDispatches: 'የእርስዎ መላኪያዎች:',
+    trackingCodeLabel: 'የመከታተያ ኮድ',
+    receiverPhoneTrackLabel: 'የተቀባይ ስልክ (ለእንግዳ ተቀባይ ግዴታ)',
+    connecting: 'በመገናኘት ላይ...',
+    startLiveTrackBtn: 'የ5 ሰከንድ ቀጥታ ክትትል ጀምር',
+    viewerWord: 'ተመልካች',
+    escrowWord: 'ኤስክሮ',
+    driverWord: 'አሽከርካሪ',
+    waitingNearestPartner: 'በ<5 ኪ.ሜ ቅርብ አጋር በመጠባበቅ ላይ',
+    receiverOtpTitle: 'የተቀባይ መረከቢያ OTP ኮድ',
+    receiverOtpHint: 'እቃውን በአካል አይተው ሲረከቡ ብቻ ይህን ባለ 6-አሃዝ ኮድ ለአሽከርካሪው ይስጡ።',
+    senderOtpTitle: 'የላኪ መስጫ OTP ኮድ',
+    senderOtpHint: 'ለላኪው ብቻ የሚታይ። ለተቀባይ አይጋራም።',
+    nearestLimitPrefix: 'የቅርበት ወሰን:',
+    adminConfigured: '(በአስተዳዳሪ የተቀመጠ)',
+    earningsAccountLabel: 'የገቢ መቀበያ ሂሳብ:',
+    payoutNotConfigured: 'ገና አልተሞላም — በመገለጫ → የክፍያ ሂሳብ የChapa እና Payo ሂሳብዎን ያስገቡ።',
+    selectHubPlaceholder: (count) => `የታወቀ የGPS ማዕከል ይምረጡ (${count})...`,
+    locatingGps: 'GPS በመፈለግ ላይ...',
+    refreshGps: 'GPS አድስ',
+    onlineBroadcasting: 'መስመር ላይ (GPS በመላክ ላይ)',
+    offlineWord: 'ከመስመር ውጭ',
+    signInPartnerMsg: (km) => `በ${km} ኪ.ሜ ክልል ውስጥ ያሉ ስራዎችን ለማየት በኢሜይል ወይም በGoogle ይግቡ።`,
+    verifiedPartnerTitle: 'በፋይዳ + ካሜራ + QR የተረጋገጠ አጋር ያስፈልጋል',
+    verifiedPartnerDesc: (km) =>
+      `በ${km} ኪ.ሜ ክልል ያሉ መላኪያዎችን ለመቀበል የአቅራቢ KYC ማረጋገጫ ወይም DELIVERY_PARTNER ሚና ያስፈልጋል።`,
+    scanningQueue: (km) => `በ${km} ኪ.ሜ ክልል ያሉ መላኪያዎችን በመፈተሽ ላይ...`,
+    groupedBatchesTitle: (n) => `የጋራ መንገድ የመላኪያ ስብስቦች (${n})`,
+    groupedBatchesDesc: 'በአንድ መንገድ ላይ የተዋሀዱ ተከታታይ ማቆሚያዎች። ስብስቡን ወስደው ከ#1 እስከ #N ያጠናቅቁ።',
+    ordersWord: 'ትዕዛዞች',
+    optimizedRouteWord: 'ኪ.ሜ የተሻለ መስመር',
+    savedRidersWord: 'የተቆጠበ ገንዘብ',
+    hideRouteMap: 'የመንገድ ካርታ ደብቅ',
+    showRouteMap: 'የመንገድ ካርታ አሳይ',
+    claimFullBatch: 'ሙሉ የመንገድ ስብስብ ውሰድ',
+    formingWindowUntil: 'መጠበቂያ ጊዜ እስከ',
+    dispatchWord: 'መላክ',
+    stopWord: 'ማቆሚያ',
+    otpPlaceholder: 'ባለ 6-አሃዝ OTP',
+    markPickedUp: 'ተረክቤያለሁ',
+    markDelivered: 'አድርሻለሁ',
+    noUngroupedQueue: (km) => `በአሁኑ ጊዜ በ${km} ኪ.ሜ ክልል ውስጥ ነጠላ የመላኪያ ጥያቄ የለም።`,
+    toPickupSuffix: 'ኪ.ሜ እስከ መነሻ',
+    fromGpsSuffix: 'ኪ.ሜ ከGPSዎ',
+    claiming: 'በመውሰድ ላይ...',
+    sendingGps: 'GPS በመላክ ላይ...',
+    pinging: 'በመላክ ላይ...',
+    broadcastLiveGps: 'ቀጥታ GPS ላክ',
+    sendGpsBtn: 'GPS ላክ',
+    enterHandoverOtp: 'ባለ 6-አሃዝ OTP ያስገቡ',
+    verifyingPickup: 'የመነሻ OTP በማረጋገጥ ላይ...',
+    releasingEscrow: 'ኤስክሮ በመልቀቅ ላይ...',
+    verifying: 'በማረጋገጥ ላይ...',
+    openConflictFreeze: 'ቅሬታ ክፈት / ገንዘብ አግድ',
+    conflictBtn: 'ቅሬታ',
+    conflictFrozen: 'ኤስክሮ ታግዷል',
+    frozenLabel: 'ታግዷል',
+    submitCounterBtn: 'የአሽከርካሪ መልስ ላክ',
+    counterBtn: 'መልስ ላክ',
+    thRefEscrow: 'ኮድ እና ኤስክሮ',
+    thRouteValue: 'መንገድ እና ዋጋ',
+    thNearestVehicle: 'ቅርበት እና ተሽከርካሪ',
+    thFeeVat: 'ክፍያ (ታክስ ጨምሮ)',
+    thStatus: 'ሁኔታ',
+    thHandover: 'ቀጥታ GPS እና OTP',
+    conflictModalDesc: 'ገንዘብ ሲታገድ የኤስክሮ ክፍያ ይቆማል፣ ላኪው ይነገረዋል እንዲሁም ጉዳዩ ለአስተዳዳሪ ይተላለፋል።',
+    conflictCatLabel: 'የቅሬታ ምድብ',
+    conflictReasonPh: 'የስርቆት ጥርጣሬ፣ የOTP እምቢታ ወይም የመንገድ አለመግባባትን ይግለጹ...',
+    freezingEscrow: 'ኤስክሮ በማገድ ላይ...',
+    freezeEscrowNow: 'ኤስክሮን አሁን አግድ',
+    counterModalTitle: 'የአሽከርካሪ መልስ',
+    senderClaimLabel: 'የላኪው ቅሬታ:',
+    counterPh: 'ለአስተዳዳሪ ግምገማ የGPS ማስረጃ ወይም የርክክብ ዝርዝር ያስገቡ...',
+    submittingText: 'በመላክ ላይ...',
+    submitCounterStatement: 'መልስ አስገባ',
+    signInBtn: 'ግባ',
+    signUpBtn: 'ተመዝገብ',
+  },
+  om: {
+    vehicles: { MOTORCYCLE: 'Mootar Saayikilii', CAR: 'Konkolaataa', VAN: 'Vaanii', TRUCK: 'Konkolaataa Guddaa' },
+    cashLabel: 'Maallaqa Callaa',
+    conflictCategories: {
+      PARCEL_MISSING_OR_STOLEN: 'Meesshan Badeera / Shakkii Hannaa',
+      DAMAGED_GOODS: 'Meeshaa Miidhame ykn Baname',
+      HANDOVER_OTP_REFUSAL: 'Wal-harkaa Fuudhinsa OTP Didamuu',
+      NO_SHOW_OR_DELAY: 'Turinsa Guddaa ykn Dhufuu Dhiisuu',
+      FARE_OR_ROUTE_DISPUTE: 'Wal-dhabdee Daandii / Gatii',
+    },
+    gpsDetecting: 'GPS barbaadaa jira...',
+    gpsFallbackCenter: 'Giddugala Finfinnee fayyadamaa jira',
+    gpsAcquiring: 'GPS kallattii argachaa jira...',
+    gpsBlocked: 'Hayyamni GPS cufameera; giddugala filadhu ykn GPS haaromsi',
+    gpsLivePrefix: 'GPS Kallattii',
+    gpsActiveHub: 'Giddugala Filatame GPS',
+    packagePlaceholder: 'Fakkeenyaaf: Saanduqa elektirooniksii #44, 2.5 kg',
+    deliveryModeHeader: 'Haala Geejjibaa · Idilee fi Garee Daandii Tokkoo',
+    checkingCorridor: 'Sarara daandii sakatta’aa jira...',
+    pinRouteToQuote: 'Gatii arguuf daandii qabsiisi',
+    batchNearbyHint: 'Ajaja daandii tokko irraa dhihoo jiran waliin qindeessi',
+    matchingBatchPrefix: 'Garee banaa walsimu',
+    opensBatchOn: 'Garee haaraa bana irra',
+    maxWaitSuffix: 'daq. turtii olaanaa',
+    dispatchingRequest: 'Gaaffii ergaa jira...',
+    groupShareDiscount: 'Hir’ina Qoodinsa Daandii Garee',
+    activeEscrowTitle: 'Ergaa Iskiroo Hojii Irraa fi Koodii Nageenyaa OTP',
+    receiverPrefix: 'Fudhataa',
+    valuePrefix: 'Gatii Meeshaa',
+    verifiedWord: 'Mirkanaa’eera',
+    completePaymentPrefix: 'Kaffaltii Xumuri',
+    paymentWord: 'Kaffaltii',
+    paymentDetailsBtn: 'Ibsa Kaffaltii',
+    openPaymentDetailsBtn: 'Ibsa Kaffaltii Bani',
+    liveTrackTitle: 'Hordoffii Konkolaachisaa Kallattii (Ergaa fi Fudhataaf)',
+    liveTrackDesc:
+      'Ergaanii fi fudhatan OpenStreetMap irratti konkolaachisaa kallattiin hordofuu danda’u. Fudhatan akkaawuntii hin qabne koodii hordoffii fi lakkoofsa bilbilaa galcha.',
+    yourDispatches: 'Ergaawwan kee:',
+    trackingCodeLabel: 'Koodii Hordoffii Geejjibaa',
+    receiverPhoneTrackLabel: 'Bilbila Fudhataa (Keessummaaf dirqama)',
+    connecting: 'Wal-quunnamaa jira...',
+    startLiveTrackBtn: 'Hordoffii Kallattii Sek. 5 Jalqabi',
+    viewerWord: 'Ilaalaa',
+    escrowWord: 'Iskiroo',
+    driverWord: 'Konkolaachisaa',
+    waitingNearestPartner: 'Hojjetaa <5 km dhihoo eegaa jira',
+    receiverOtpTitle: 'OTP Mirkaneessa Fudhataa',
+    receiverOtpHint: 'Meeshaa qaamaan ilaaltee erga fudhattee booda QOFA koodii kana konkolaachisaaf kenni.',
+    senderOtpTitle: 'OTP Kenninsa Ergaa',
+    senderOtpHint: 'Ergaaf qofa mul’ata. Fudhataaf hin qoodamu.',
+    nearestLimitPrefix: 'Daangaa dhiheenyaa:',
+    adminConfigured: '(Bulchaan qindaa’e)',
+    earningsAccountLabel: 'Akkaawuntii Galii Keetii:',
+    payoutNotConfigured: 'Hin qindaa’in — Chapa fi Payo argachuuf Eenyummaa → Akkaawuntii Kaffaltii guuti.',
+    selectHubPlaceholder: (count) => `Giddugala GPS Beekamaa Filadhu (${count})...`,
+    locatingGps: 'GPS barbaadaa jira...',
+    refreshGps: 'GPS Haaromsi',
+    onlineBroadcasting: 'Toora Irra (GPS Ergaa Jira)',
+    offlineWord: 'Toora Ala',
+    signInPartnerMsg: (km) => `Hojiiwwan ${km} km keessa jiran arguuf Iimeelii ykn Google’n seeni.`,
+    verifiedPartnerTitle: 'Hojjetaa Geejjibaa Fayda + Kaameeraa + QRn Mirkanaa’e Barbaachisa',
+    verifiedPartnerDesc: (km) =>
+      `Hojiiwwan ${km} km keessa jiran arguuf mirkaneessi KYC kennituu ykn gaheen DELIVERY_PARTNER ni barbaachisa.`,
+    scanningQueue: (km) => `Hojiiwwan ${km} km keessa jiran barbaadaa jira...`,
+    groupedBatchesTitle: (n) => `Garee Daandii Tokkoo (${n})`,
+    groupedBatchesDesc: 'Imala qindaa’aa buufata hedduu qabu. Garee fudhadhuutii buufata #1 → #N tartiibaan raawwadhu.',
+    ordersWord: 'ajajoota',
+    optimizedRouteWord: 'km daandii qindaa’e',
+    savedRidersWord: 'Qusannaa maamiltootaa',
+    hideRouteMap: 'Kaartaa Daandii Dhoksi',
+    showRouteMap: 'Kaartaa Daandii Agarsiisi',
+    claimFullBatch: 'Garee Daandii Guutuu Fudhadhu',
+    formingWindowUntil: 'Yeroon eeggannoo hanga',
+    dispatchWord: 'erguu',
+    stopWord: 'Buufata',
+    otpPlaceholder: 'OTP dijiitii 6',
+    markPickedUp: 'Fudhadheera',
+    markDelivered: 'Geessera',
+    noUngroupedQueue: (km) => `Yeroo ammaa naannoo GPS keetii ${km} km keessatti ajajni kophaa hin jiru.`,
+    toPickupSuffix: 'km gara ka’umsaa',
+    fromGpsSuffix: 'km GPS keetirraa',
+    claiming: 'Fudhachaa jira...',
+    sendingGps: 'GPS ergaa jira...',
+    pinging: 'Ergaa jira...',
+    broadcastLiveGps: 'GPS Kallattii Ergi',
+    sendGpsBtn: 'GPS Ergi',
+    enterHandoverOtp: 'OTP dijiitii 6 galchi',
+    verifyingPickup: 'OTP ka’umsaa mirkaneessaa jira...',
+    releasingEscrow: 'Iskiroo gadhiisaa jira...',
+    verifying: 'Mirkaneessaa jira...',
+    openConflictFreeze: 'Wal-dhabdee Bani / Maallaqa Qabi',
+    conflictBtn: 'Wal-dhabdee',
+    conflictFrozen: 'ISKIROON QABAMEERA',
+    frozenLabel: 'QABAMEERA',
+    submitCounterBtn: 'Deebii Konkolaachisaa Ergi',
+    counterBtn: 'Deebii Ergi',
+    thRefEscrow: 'Koodii fi Iskiroo',
+    thRouteValue: 'Daandii fi Gatii',
+    thNearestVehicle: 'Dhiheenyaa fi Konkolaataa',
+    thFeeVat: 'Kaffaltii (VAT dabalatee)',
+    thStatus: 'Haala',
+    thHandover: 'GPS Kallattii fi OTP',
+    conflictModalDesc: 'Qabuun yeruma sanatti kaffaltii Iskiroo dhaaba, ergaaf beeksisa erga akkasumas gara Bulchaatti dabarsa.',
+    conflictCatLabel: 'Gosa Wal-dhabdee',
+    conflictReasonPh: 'Shakkii hannaa, diddaa OTP, ykn wal-dhabdee daandii ibsi...',
+    freezingEscrow: 'Iskiroo qabaa jira...',
+    freezeEscrowNow: 'Amma Iskiroo Qabi',
+    counterModalTitle: 'Deebii Konkolaachisaa',
+    senderClaimLabel: 'Himannaa ergaa:',
+    counterPh: 'Ragaa GPS ykn ibsa wal-harkaa fuudhinsaa Bulchaaf galchi...',
+    submittingText: 'Ergaa jira...',
+    submitCounterStatement: 'Deebii Galchi',
+    signInBtn: 'Seeni',
+    signUpBtn: 'Galmaa’i',
+  },
+};
 
 export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   policy,
@@ -71,6 +535,8 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   onOpenPayment,
 }) => {
   const t = TRANSLATIONS[language].delivery;
+  const tc = TRANSLATIONS[language].common;
+  const copy = DELIVERY_COPY[language];
   const { firebaseUser, dbUser, isAdmin, hasRole, openAuthModal, authFetch } = useAuth();
   const [fetchedKnownLocations, setFetchedKnownLocations] = useState<KnownLocationRecord[]>([]);
 
@@ -141,7 +607,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   // Partner GPS + Nearest Matching Radius
   const [partnerAvailable, setPartnerAvailable] = useState(true);
   const [driverGps, setDriverGps] = useState<{ lat: number; lng: number } | null>(null);
-  const [gpsStatusText, setGpsStatusText] = useState<string>('Detecting GPS...');
+  const [gpsStatusText, setGpsStatusText] = useState<string>(copy.gpsDetecting);
   const [matchRadiusKm, setMatchRadiusKm] = useState<number>(policy.deliveryMatchRadiusKm || 5);
   const [queue, setQueue] = useState<DeliveryRecord[]>([]);
   const [groupQueue, setGroupQueue] = useState<DeliveryGroupRecord[]>([]);
@@ -196,29 +662,29 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   const refreshPartnerGps = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setDriverGps({ lat: ADDIS_SUB_CITIES[0].lat, lng: ADDIS_SUB_CITIES[0].lng });
-      setGpsStatusText('Using Addis fallback center (manual hub selector available)');
+      setGpsStatusText(copy.gpsFallbackCenter);
       return;
     }
     setLocatingGps(true);
-    setGpsStatusText('Acquiring live GPS...');
+    setGpsStatusText(copy.gpsAcquiring);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         setDriverGps({ lat, lng });
-        setGpsStatusText(`Live GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        setGpsStatusText(`${copy.gpsLivePrefix}: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
         setLocatingGps(false);
       },
       () => {
         setDriverGps((prev) =>
           prev || { lat: ADDIS_SUB_CITIES[0].lat, lng: ADDIS_SUB_CITIES[0].lng }
         );
-        setGpsStatusText('GPS permission blocked; select hub or tap Allow Location');
+        setGpsStatusText(copy.gpsBlocked);
         setLocatingGps(false);
       },
       { enableHighAccuracy: true, timeout: 7000 }
     );
-  }, []);
+  }, [copy.gpsAcquiring, copy.gpsBlocked, copy.gpsFallbackCenter, copy.gpsLivePrefix]);
 
   useEffect(() => {
     if (mode === 'PARTNER' && !driverGps) {
@@ -826,7 +1292,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                   type="text"
                   value={details}
                   onChange={(e) => setDetails(e.target.value)}
-                  placeholder="e.g., Sealed electronics box #44, 2.5 kg"
+                  placeholder={copy.packagePlaceholder}
                   className="mt-1.5 h-11 w-full min-w-0 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-sm"
                 />
               </div>
@@ -880,10 +1346,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                   </span>
                   <div className="mt-1.5 grid grid-cols-2 gap-2">
                     {[
-                      { id: 'MOTORCYCLE', label: 'Motorcycle', icon: Package },
-                      { id: 'CAR', label: 'Car', icon: Car },
-                      { id: 'VAN', label: 'Van', icon: Navigation },
-                      { id: 'TRUCK', label: 'Truck', icon: Truck },
+                      { id: 'MOTORCYCLE', label: copy.vehicles.MOTORCYCLE, icon: Package },
+                      { id: 'CAR', label: copy.vehicles.CAR, icon: Car },
+                      { id: 'VAN', label: copy.vehicles.VAN, icon: Navigation },
+                      { id: 'TRUCK', label: copy.vehicles.TRUCK, icon: Truck },
                     ].map((v) => {
                       const Icon = v.icon;
                       return (
@@ -929,7 +1395,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       { id: 'PAYO', label: 'Payo' },
                       { id: 'TELEBIRR', label: 'Telebirr' },
                       { id: 'CBE_BIRR', label: 'CBE Birr' },
-                      { id: 'CASH', label: 'Cash' },
+                      { id: 'CASH', label: copy.cashLabel },
                     ] as const).map((pm) => (
                       <button
                         key={pm.id}
@@ -953,12 +1419,12 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B3A]">
                       <Route className="h-3.5 w-3.5 text-[#176B52]" />
-                      Delivery Mode · Standard vs Same-Road Group
+                      {copy.deliveryModeHeader}
                     </span>
                     {quotingGroup && (
                       <span className="inline-flex items-center gap-1 text-[11px] text-[#176B52]">
                         <Loader2 className="h-3 w-3 animate-spin" />
-                        Checking route corridor...
+                        {copy.checkingCorridor}
                       </span>
                     )}
                   </div>
@@ -973,13 +1439,15 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       }`}
                     >
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#172B3A]">Standard Delivery</span>
+                        <span className="text-xs font-semibold text-[#172B3A]">
+                          {t.standardChoice}
+                        </span>
                         <span className="font-mono text-xs font-bold tabular-nums text-[#172B3A]">
                           {formatEtb(estimate.total)}
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] text-[#172B3A]/65">
-                        Dedicated solo dispatch · ~{groupQuote?.standardEstimatedMinutes || durationMin || 25} min
+                        {t.standardDesc} · ~{groupQuote?.standardEstimatedMinutes || durationMin || 25} min
                       </p>
                     </button>
 
@@ -996,18 +1464,18 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#176B52]">
                           <Users className="h-3.5 w-3.5" />
-                          Smart Group Delivery
+                          {t.groupChoice}
                         </span>
                         <span className="font-mono text-xs font-bold tabular-nums text-[#176B52]">
                           {groupQuote?.eligible
                             ? formatEtb(groupQuote.sharedDeliveryFee)
-                            : 'Pin route to quote'}
+                            : copy.pinRouteToQuote}
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] text-[#172B3A]/75">
                         {groupQuote?.eligible
-                          ? `Save ${formatEtb(groupQuote.savingsEtb)} (${groupQuote.savingsPercent}%) · ~${groupQuote.estimatedDeliveryMinutes || 35} min`
-                          : groupQuote?.reason || 'Batch with nearby same-road orders'}
+                          ? `${t.savePrefix} ${formatEtb(groupQuote.savingsEtb)} (${groupQuote.savingsPercent}% ${t.lowerFeeSuffix}) · ~${groupQuote.estimatedDeliveryMinutes || 35} min`
+                          : groupQuote?.reason || copy.batchNearbyHint}
                       </p>
                     </button>
                   </div>
@@ -1017,8 +1485,8 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       <span className="inline-flex items-center gap-1.5">
                         <Clock className="h-3.5 w-3.5 text-[#176B52]" />
                         {groupQuote.matchedExistingGroup
-                          ? `Matching open batch ${groupQuote.matchingGroupCode} on ${groupQuote.roadName}`
-                          : `Opens batch on ${groupQuote.roadName} · max ${groupQuote.maxWaitMinutes || 12} min wait`}
+                          ? `${copy.matchingBatchPrefix} ${groupQuote.matchingGroupCode} · ${groupQuote.roadName}`
+                          : `${copy.opensBatchOn} ${groupQuote.roadName} · ${groupQuote.maxWaitMinutes || 12} ${copy.maxWaitSuffix}`}
                       </span>
                       <span className="font-mono font-semibold text-[#176B52] tabular-nums">
                         {groupQuote.feeSharingRule?.replace(/_/g, ' ') || 'EQUAL SPLIT'}
@@ -1036,7 +1504,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Dispatching request...</span>
+                    <span>{copy.dispatchingRequest}</span>
                   </>
                 ) : firebaseUser ? (
                   `${requestType === 'RIDE' ? t.confirmRide : t.confirmDelivery} · ${formatEtb(effectivePayableTotal)}`
@@ -1080,7 +1548,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                   {effectiveSavingsEtb > 0 && (
                     <div className="flex items-start justify-between gap-3 text-[#176B52]">
                       <span className="min-w-0 font-medium">
-                        Group Road Share Discount ({groupQuote?.roadName})
+                        {copy.groupShareDiscount} ({groupQuote?.roadName})
                       </span>
                       <span className="shrink-0 font-mono font-semibold tabular-nums">
                         -{formatEtb(effectiveSavingsEtb)}
@@ -1113,7 +1581,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
           {myCustomerDeliveries.length > 0 && (
             <div className="min-w-0 rounded-2xl border border-[#172B3A]/10 bg-white p-3.5 sm:p-6 space-y-4">
               <h2 className="font-display text-lg font-bold text-[#172B3A]">
-                Active Escrow Dispatches & Security OTP Codes
+                {copy.activeEscrowTitle}
               </h2>
               <div className="grid min-w-0 gap-4 md:grid-cols-2">
                 {myCustomerDeliveries.slice(0, 4).map((d) => (
@@ -1134,7 +1602,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                     </p>
                     {d.receiverName && (
                       <p className="break-words text-[#172B3A]/65">
-                        Receiver: {d.receiverName} ({d.receiverPhone}) · Value:{' '}
+                        {copy.receiverPrefix}: {d.receiverName} ({d.receiverPhone}) · {copy.valuePrefix}:{' '}
                         {formatEtb(d.declaredValue || 0)}
                       </p>
                     )}
@@ -1144,7 +1612,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                           {t.pickupOtpLabel}
                         </span>
                         <span className="text-sm font-bold text-[#172B3A]">
-                          {d.pickupOtp || 'Verified'}
+                          {d.pickupOtp || copy.verifiedWord}
                         </span>
                       </div>
                       <div className="min-w-0 rounded-lg border border-[#176B52]/30 bg-white px-2.5 py-2 sm:px-3">
@@ -1152,7 +1620,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                           {t.deliveryOtpLabel}
                         </span>
                         <span className="text-sm font-bold text-[#176B52]">
-                          {d.deliveryOtp || 'Verified'}
+                          {d.deliveryOtp || copy.verifiedWord}
                         </span>
                       </div>
                     </div>
@@ -1174,7 +1642,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                             }
                             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
                           >
-                            Complete {d.paymentMethod} Payment ({formatEtb(d.totalFee)})
+                            {copy.completePaymentPrefix} {d.paymentMethod} {copy.paymentWord} ({formatEtb(d.totalFee)})
                           </button>
                         )}
                       {(d.paymentDetails || d.escrowStatus !== 'AWAITING_PAYMENT') && (
@@ -1203,7 +1671,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                           className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                         >
                           <Receipt className="h-3.5 w-3.5 text-[#176B52]" />
-                          <span>Payment Details</span>
+                          <span>{copy.paymentDetailsBtn}</span>
                         </button>
                       )}
                       <button
@@ -1237,17 +1705,14 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
           >
             <div>
               <h2 className="font-display text-lg font-bold text-[#172B3A]">
-                Real-Time Sender & Receiver Driver Tracking
+                {copy.liveTrackTitle}
               </h2>
-              <p className="mt-1 text-xs text-[#172B3A]/65">
-                Both Sender and Receiver can track the assigned driver live on OpenStreetMap. Receivers
-                without an account enter the Tracking Code plus their registered Receiver Phone number.
-              </p>
+              <p className="mt-1 text-xs text-[#172B3A]/65">{copy.liveTrackDesc}</p>
             </div>
 
             {myCustomerDeliveries.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-[#172B3A]/65 font-medium">Your dispatches:</span>
+                <span className="text-[#172B3A]/65 font-medium">{copy.yourDispatches}</span>
                 {myCustomerDeliveries.slice(0, 5).map((d) => (
                   <button
                     key={d.id}
@@ -1271,7 +1736,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
             <div className="grid min-w-0 gap-3 sm:grid-cols-12">
               <div className="min-w-0 sm:col-span-5">
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Delivery Tracking Code
+                  {copy.trackingCodeLabel}
                 </label>
                 <input
                   required
@@ -1284,7 +1749,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
               </div>
               <div className="min-w-0 sm:col-span-4">
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Receiver Phone (Required for Guest Receiver)
+                  {copy.receiverPhoneTrackLabel}
                 </label>
                 <input
                   type="tel"
@@ -1303,10 +1768,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                   {loadingTrack ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Connecting...</span>
+                      <span>{copy.connecting}</span>
                     </>
                   ) : (
-                    'Start 5s Live Tracking'
+                    copy.startLiveTrackBtn
                   )}
                 </button>
               </div>
@@ -1332,7 +1797,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                     </span>
                     {trackedDelivery.viewerRole && (
                       <span className="rounded bg-[#172B3A]/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#172B3A]">
-                        Viewer: {trackedDelivery.viewerRole}
+                        {copy.viewerWord}: {trackedDelivery.viewerRole}
                       </span>
                     )}
                   </div>
@@ -1344,10 +1809,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
 
                 <div className="min-w-0 flex flex-col items-start sm:items-end gap-1.5 font-mono text-xs">
                   <p className="font-semibold text-[#176B52]">
-                    Escrow: {trackedDelivery.escrowStatus}
+                    {copy.escrowWord}: {trackedDelivery.escrowStatus}
                   </p>
                   <p className="break-words text-[#172B3A]/65">
-                    Driver: {trackedDelivery.driverName || 'Waiting for nearest <5 km partner'}
+                    {copy.driverWord}: {trackedDelivery.driverName || copy.waitingNearestPartner}
                   </p>
                   {trackedDelivery.paymentDetails && (
                     <button
@@ -1367,7 +1832,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#176B52]/35 bg-emerald-50 px-3 py-1 font-sans text-xs font-semibold text-[#176B52] hover:bg-emerald-100"
                     >
                       <Receipt className="h-3.5 w-3.5" />
-                      Open Payment Details
+                      {copy.openPaymentDetailsBtn}
                     </button>
                   )}
                 </div>
@@ -1402,28 +1867,21 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
               <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                 {trackedDelivery.deliveryOtp && (
                   <div className="min-w-0 rounded-xl border border-[#176B52]/30 bg-emerald-50/40 p-4 text-xs">
-                    <p className="font-semibold text-[#176B52]">
-                      Receiver Delivery Verification OTP
-                    </p>
+                    <p className="font-semibold text-[#176B52]">{copy.receiverOtpTitle}</p>
                     <p className="mt-1 font-mono text-xl font-bold text-[#176B52]">
                       {trackedDelivery.deliveryOtp}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#172B3A]/70">
-                      Share this 6-digit code with the driver ONLY upon physically inspecting and
-                      receiving the parcel.
-                    </p>
+                    <p className="mt-1 text-[11px] text-[#172B3A]/70">{copy.receiverOtpHint}</p>
                   </div>
                 )}
 
                 {trackedDelivery.pickupOtp && (
                   <div className="min-w-0 rounded-xl border border-[#172B3A]/15 bg-[#F4F6F5] p-4 text-xs">
-                    <p className="font-semibold text-[#172B3A]">Sender Pickup Handover OTP</p>
+                    <p className="font-semibold text-[#172B3A]">{copy.senderOtpTitle}</p>
                     <p className="mt-1 font-mono text-xl font-bold text-[#172B3A]">
                       {trackedDelivery.pickupOtp}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#172B3A]/70">
-                      Visible strictly to the Sender. Never shared with Receiver.
-                    </p>
+                    <p className="mt-1 text-[11px] text-[#172B3A]/70">{copy.senderOtpHint}</p>
                   </div>
                 )}
               </div>
@@ -1439,9 +1897,9 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 {t.partnerQueueTitle}
               </h2>
               <p className="text-xs text-[#172B3A]/65">
-                {t.partnerQueueSubtitle} · Nearest visibility limit:{' '}
+                {t.partnerQueueSubtitle} · {copy.nearestLimitPrefix}{' '}
                 <strong className="font-mono text-[#176B52]">&lt; {matchRadiusKm} km</strong>{' '}
-                (Admin-configured)
+                {copy.adminConfigured}
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-[#172B3A]/75">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-[#176B52]" />
@@ -1449,7 +1907,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
               </div>
               {firebaseUser && (
                 <p className="text-[11px] text-[#172B3A]/70">
-                  Your Earnings Account:{' '}
+                  {copy.earningsAccountLabel}{' '}
                   {dbUser?.payoutAccountNumber ||
                   dbUser?.payoutTelebirrNumber ||
                   dbUser?.payoAccountHandle ? (
@@ -1465,10 +1923,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         .join(' · ')}
                     </span>
                   ) : (
-                    <span className="text-amber-800">
-                      Not configured yet — open Account Profile → Payout Account to receive Chapa &amp;
-                      Payo settlements directly.
-                    </span>
+                    <span className="text-amber-800">{copy.payoutNotConfigured}</span>
                   )}
                 </p>
               )}
@@ -1487,20 +1942,20 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       const lat = Number(kl.latitude);
                       const lng = Number(kl.longitude);
                       setDriverGps({ lat, lng });
-                      setGpsStatusText(`Active Hub GPS: ${kl.name} (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+                      setGpsStatusText(`${copy.gpsActiveHub}: ${kl.name} (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
                     }
                     return;
                   }
                   const found = ADDIS_SUB_CITIES.find((s) => s.name === val);
                   if (found) {
                     setDriverGps({ lat: found.lat, lng: found.lng });
-                    setGpsStatusText(`Active Hub GPS: ${found.name} (${found.lat.toFixed(4)}, ${found.lng.toFixed(4)})`);
+                    setGpsStatusText(`${copy.gpsActiveHub}: ${found.name} (${found.lat.toFixed(4)}, ${found.lng.toFixed(4)})`);
                   }
                 }}
                 className="h-11 w-full min-w-0 max-w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-medium text-[#172B3A] sm:w-64"
               >
                 <option value="" disabled>
-                  Select Known Location GPS Hub ({resolvedKnownLocations.length || ADDIS_SUB_CITIES.length})...
+                  {copy.selectHubPlaceholder(resolvedKnownLocations.length || ADDIS_SUB_CITIES.length)}
                 </option>
                 {groupedKnownLocations.length > 0
                   ? groupedKnownLocations.map(([groupLabel, items]) => (
@@ -1530,7 +1985,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 ) : (
                   <Navigation className="h-3.5 w-3.5 shrink-0 text-[#176B52]" />
                 )}
-                <span>{locatingGps ? 'Locating GPS...' : 'Refresh GPS'}</span>
+                <span>{locatingGps ? copy.locatingGps : copy.refreshGps}</span>
               </button>
 
               <button
@@ -1542,7 +1997,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                     : 'border border-[#172B3A]/15 bg-[#F4F6F5] text-[#172B3A]'
                 }`}
               >
-                {partnerAvailable ? 'Online & Broadcasting GPS' : 'Offline'}
+                {partnerAvailable ? copy.onlineBroadcasting : copy.offlineWord}
               </button>
 
               {!firebaseUser && (
@@ -1552,14 +2007,14 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                     onClick={() => openAuthModal('signin')}
                     className="min-h-[44px] rounded-lg border border-[#172B3A]/20 bg-white px-4 py-2 text-xs font-semibold text-[#172B3A]"
                   >
-                    Sign In
+                    {copy.signInBtn}
                   </button>
                   <button
                     type="button"
                     onClick={() => openAuthModal('signup')}
                     className="min-h-[44px] rounded-lg bg-[#172B3A] px-4 py-2 text-xs font-semibold text-white"
                   >
-                    Sign Up
+                    {copy.signUpBtn}
                   </button>
                 </div>
               )}
@@ -1568,25 +2023,17 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
 
           {!firebaseUser ? (
             <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-sm text-[#172B3A]/70">
-              Sign in with Email & Password or Google to view live delivery & ride assignments within{' '}
-              {matchRadiusKm} km.
+              {copy.signInPartnerMsg(matchRadiusKm)}
             </div>
           ) : !isVerifiedPartner ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-xs text-amber-950">
-              <p className="font-semibold">
-                Fayda + Liveness + Peer QR Verified Delivery Partner Required
-              </p>
-              <p className="mt-1 opacity-85">
-                Anti-theft policy requires Provider KYC verification (including 10-minute Peer QR
-                authentication & role-based approval) or the{' '}
-                <span className="font-mono font-semibold">DELIVERY_PARTNER</span> role before open
-                dispatch jobs within {matchRadiusKm} km become visible.
-              </p>
+              <p className="font-semibold">{copy.verifiedPartnerTitle}</p>
+              <p className="mt-1 opacity-85">{copy.verifiedPartnerDesc(matchRadiusKm)}</p>
             </div>
           ) : loadingQueue ? (
             <div className="flex items-center justify-center gap-2 rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-sm text-[#172B3A]/70">
               <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
-              <span>Scanning dispatch queue within {matchRadiusKm} km...</span>
+              <span>{copy.scanningQueue(matchRadiusKm)}</span>
             </div>
           ) : (
             <div className="space-y-6">
@@ -1596,12 +2043,9 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                     <div>
                       <h3 className="flex items-center gap-2 font-display text-base font-bold text-[#172B3A]">
                         <Route className="h-4 w-4 text-[#176B52]" />
-                        Grouped Same-Road Route Batches ({groupQueue.length})
+                        {copy.groupedBatchesTitle(groupQueue.length)}
                       </h3>
-                      <p className="text-xs text-[#172B3A]/65">
-                        One optimized multi-stop trip along the same road corridor. Claim a ready
-                        batch and advance stops #1 → #N in order.
-                      </p>
+                      <p className="text-xs text-[#172B3A]/65">{copy.groupedBatchesDesc}</p>
                     </div>
                   </div>
 
@@ -1634,8 +2078,8 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                 {grp.zoneName ? ` · ${grp.zoneName}` : ''}
                               </p>
                               <p className="font-mono text-[11px] tabular-nums text-[#172B3A]/65">
-                                {grp.memberCount}/{grp.maxCapacity} orders ·{' '}
-                                {grp.totalRouteDistanceKm || '—'} km optimized route · ~
+                                {grp.memberCount}/{grp.maxCapacity} {copy.ordersWord} ·{' '}
+                                {grp.totalRouteDistanceKm || '—'} {copy.optimizedRouteWord} · ~
                                 {grp.estimatedRouteMinutes || 25} min
                               </p>
                             </div>
@@ -1644,7 +2088,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                 {formatEtb(grp.combinedRouteFee || 0)}
                               </p>
                               <p className="text-[11px] tabular-nums text-[#172B3A]/55">
-                                Saved riders {formatEtb(grp.totalSavingsEtb || 0)}
+                                {copy.savedRidersWord} {formatEtb(grp.totalSavingsEtb || 0)}
                               </p>
                             </div>
                           </div>
@@ -1658,7 +2102,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-emerald-50"
                             >
                               <MapPin className="h-3.5 w-3.5 text-[#176B52]" />
-                              {mapOpen ? 'Hide Multi-Stop Route Map' : 'Show Multi-Stop Route Map'}
+                              {mapOpen ? copy.hideRouteMap : copy.showRouteMap}
                             </button>
 
                             {canClaim && (
@@ -1672,19 +2116,19 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 )}
                                 {claimingGroupId === grp.id
-                                  ? 'Claiming Route...'
-                                  : 'Claim Full Route Batch'}
+                                  ? t.claimingRoute
+                                  : copy.claimFullBatch}
                               </button>
                             )}
                             {grp.status === 'FORMING' && (
                               <span className="font-mono text-[11px] font-medium text-amber-800">
-                                Forming window open until{' '}
+                                {copy.formingWindowUntil}{' '}
                                 {grp.waitExpiresAt
                                   ? new Date(grp.waitExpiresAt).toLocaleTimeString([], {
                                       hour: '2-digit',
                                       minute: '2-digit',
                                     })
-                                  : 'dispatch'}
+                                  : copy.dispatchWord}
                               </span>
                             )}
                           </div>
@@ -1705,7 +2149,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                     <div className="min-w-0">
                                       <p className="font-semibold text-[#172B3A]">
                                         <span className="mr-1.5 font-mono text-[#176B52]">
-                                          Stop #{st.stopSequence}
+                                          {copy.stopWord} #{st.stopSequence}
                                         </span>
                                         {st.orderNumberOrCode} · {st.customerName}
                                       </p>
@@ -1735,7 +2179,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                                 [st.id]: e.target.value,
                                               }))
                                             }
-                                            placeholder="6-digit OTP"
+                                            placeholder={copy.otpPlaceholder}
                                             className="h-9 w-28 rounded-md border border-[#172B3A]/20 bg-white px-2.5 font-mono text-xs"
                                           />
                                         )}
@@ -1758,7 +2202,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                             {busyStopKey === `${grp.id}:${st.id}:PICKED_UP` && (
                                               <Loader2 className="h-3 w-3 animate-spin" />
                                             )}
-                                            Mark Picked Up
+                                            {copy.markPickedUp}
                                           </button>
                                         )}
                                         {st.stopStatus === 'PICKED_UP' && (
@@ -1780,7 +2224,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                             {busyStopKey === `${grp.id}:${st.id}:DELIVERED` && (
                                               <Loader2 className="h-3 w-3 animate-spin" />
                                             )}
-                                            Mark Delivered
+                                            {copy.markDelivered}
                                           </button>
                                         )}
                                       </div>
@@ -1798,8 +2242,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
 
               {queue.length === 0 ? (
                 <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-sm text-[#172B3A]/60">
-                  No individual ungrouped delivery requests currently within {matchRadiusKm} km of
-                  your GPS position.
+                  {copy.noUngroupedQueue(matchRadiusKm)}
                 </div>
               ) : (
                 <>
@@ -1821,7 +2264,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         <p className="font-bold text-[#176B52]">{formatEtb(d.totalFee)}</p>
                         {d.distanceToPickupKm != null && (
                           <p className="text-[11px] font-semibold text-[#172B3A]">
-                            {d.distanceToPickupKm} km to pickup
+                            {d.distanceToPickupKm} {copy.toPickupSuffix}
                           </p>
                         )}
                       </div>
@@ -1832,7 +2275,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         {d.pickupLocation} → {d.destinationLocation}
                       </p>
                       <p className="break-words text-[#172B3A]/65">
-                        {d.packageOrRideDetails} · {d.vehicleType} · {d.distanceKm} km route · Value:{' '}
+                        {d.packageOrRideDetails} · {d.vehicleType} · {d.distanceKm} km · {copy.valuePrefix}:{' '}
                         {formatEtb(d.declaredValue || 0)}
                       </p>
                     </div>
@@ -1848,7 +2291,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                           {claimingId === d.id ? (
                             <>
                               <Loader2 className="h-4 w-4 animate-spin" />
-                              <span>Claiming...</span>
+                              <span>{copy.claiming}</span>
                             </>
                           ) : (
                             t.acceptJob
@@ -1869,7 +2312,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                             ) : (
                               <Radio className="h-3.5 w-3.5" />
                             )}
-                            {broadcastingGpsId === d.id ? 'Sending GPS...' : 'Broadcast Live GPS'}
+                            {broadcastingGpsId === d.id ? copy.sendingGps : copy.broadcastLiveGps}
                           </button>
 
                           <div className="flex items-center gap-2 rounded-lg border border-[#172B3A]/20 bg-[#F4F6F5] px-3 py-2">
@@ -1881,7 +2324,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                               onChange={(e) =>
                                 setOtpInputs((prev) => ({ ...prev, [d.id]: e.target.value }))
                               }
-                              placeholder="Enter 6-digit Handover OTP"
+                              placeholder={copy.enterHandoverOtp}
                               className="w-full bg-transparent font-mono text-xs focus:outline-none"
                             />
                           </div>
@@ -1898,7 +2341,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                               )}
                               <span>
                                 {busyTransitionKey === `${d.id}:PICKED_UP`
-                                  ? 'Verifying Pickup OTP...'
+                                  ? copy.verifyingPickup
                                   : t.confirmPickupOtp}
                               </span>
                             </button>
@@ -1916,7 +2359,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                               )}
                               <span>
                                 {busyTransitionKey === `${d.id}:COMPLETED`
-                                  ? 'Releasing Escrow...'
+                                  ? copy.releasingEscrow
                                   : t.confirmDeliveryOtp}
                               </span>
                             </button>
@@ -1928,7 +2371,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                             className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 font-semibold text-red-700 hover:bg-red-50"
                           >
                             <AlertTriangle className="h-3.5 w-3.5" />
-                            Open Conflict / Freeze
+                            {copy.openConflictFreeze}
                           </button>
                         </>
                       )}
@@ -1937,7 +2380,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
                           <p className="inline-flex items-center gap-1 font-mono font-bold">
                             <Lock className="h-3.5 w-3.5" />
-                            CONFLICT FROZEN ({d.conflictStatus || 'OPEN'})
+                            {copy.conflictFrozen} ({d.conflictStatus || 'OPEN'})
                           </p>
                           <p>{d.disputeReason}</p>
                           {d.conflictRaisedByRole === 'SENDER' &&
@@ -1949,7 +2392,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                 className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#172B3A] px-3 py-2 font-semibold text-white"
                               >
                                 <MessageSquareWarning className="h-3.5 w-3.5" />
-                                Submit Driver Counter-Statement
+                                {copy.submitCounterBtn}
                               </button>
                             )}
                         </div>
@@ -1980,7 +2423,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                           className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/60 px-3 py-2 font-semibold text-[#176B52] hover:bg-emerald-100"
                         >
                           <Receipt className="h-3.5 w-3.5" />
-                          Open Payment Details
+                          {copy.openPaymentDetailsBtn}
                         </button>
                       )}
                     </div>
@@ -1993,14 +2436,12 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 <table className="w-full min-w-[960px] text-left text-xs">
                   <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Ref & Escrow</th>
-                      <th className="px-4 py-3 font-semibold">Route & Declared Value</th>
-                      <th className="px-4 py-3 font-semibold">Nearest Pickup & Vehicle</th>
-                      <th className="px-4 py-3 font-semibold">Fee (incl. VAT)</th>
-                      <th className="px-4 py-3 font-semibold">Status</th>
-                      <th className="px-4 py-3 font-semibold text-right">
-                        Live GPS & OTP Handover
-                      </th>
+                      <th className="px-4 py-3 font-semibold">{copy.thRefEscrow}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thRouteValue}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thNearestVehicle}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thFeeVat}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thStatus}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{copy.thHandover}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#172B3A]/10">
@@ -2017,16 +2458,16 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                             {d.pickupLocation} → {d.destinationLocation}
                           </p>
                           <p className="text-[#172B3A]/60">
-                            {d.packageOrRideDetails} · Value: {formatEtb(d.declaredValue || 0)}
+                            {d.packageOrRideDetails} · {copy.valuePrefix}: {formatEtb(d.declaredValue || 0)}
                           </p>
                         </td>
                         <td className="px-4 py-3.5 font-mono tabular-nums text-[#172B3A]">
                           <p>
-                            {d.vehicleType} · {d.distanceKm} km route
+                            {d.vehicleType} · {d.distanceKm} km
                           </p>
                           {d.distanceToPickupKm != null && (
                             <p className="text-[11px] font-semibold text-[#176B52]">
-                              {d.distanceToPickupKm} km from your GPS
+                              {d.distanceToPickupKm} {copy.fromGpsSuffix}
                             </p>
                           )}
                         </td>
@@ -2046,7 +2487,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                 className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#176B52] px-3.5 py-1.5 font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
                               >
                                 {claimingId === d.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                                <span>{claimingId === d.id ? 'Claiming...' : t.acceptJob}</span>
+                                <span>{claimingId === d.id ? copy.claiming : t.acceptJob}</span>
                               </button>
                             )}
 
@@ -2063,7 +2504,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                   ) : (
                                     <Radio className="h-3.5 w-3.5" />
                                   )}
-                                  {broadcastingGpsId === d.id ? 'Pinging...' : 'Send GPS'}
+                                  {broadcastingGpsId === d.id ? copy.pinging : copy.sendGpsBtn}
                                 </button>
 
                                 <div className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#172B3A]/20 bg-white px-2 py-1">
@@ -2078,7 +2519,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                         [d.id]: e.target.value,
                                       }))
                                     }
-                                    placeholder="6-digit OTP"
+                                    placeholder={copy.otpPlaceholder}
                                     className="w-24 font-mono text-xs focus:outline-none"
                                   />
                                 </div>
@@ -2095,7 +2536,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                     )}
                                     <span>
                                       {busyTransitionKey === `${d.id}:PICKED_UP`
-                                        ? 'Verifying...'
+                                        ? copy.verifying
                                         : t.confirmPickupOtp}
                                     </span>
                                   </button>
@@ -2113,7 +2554,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                     )}
                                     <span>
                                       {busyTransitionKey === `${d.id}:COMPLETED`
-                                        ? 'Verifying...'
+                                        ? copy.verifying
                                         : t.confirmDeliveryOtp}
                                     </span>
                                   </button>
@@ -2125,7 +2566,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                   className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-red-200 px-2.5 py-1.5 font-semibold text-red-700 hover:bg-red-50"
                                 >
                                   <AlertTriangle className="h-3 w-3" />
-                                  Conflict
+                                  {copy.conflictBtn}
                                 </button>
                               </>
                             )}
@@ -2141,7 +2582,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                               <div className="flex flex-wrap items-center justify-end gap-2">
                                 <span className="inline-flex items-center gap-1 font-mono font-semibold text-red-700">
                                   <Lock className="h-3.5 w-3.5" />
-                                  FROZEN ({d.conflictStatus || 'OPEN'})
+                                  {copy.frozenLabel} ({d.conflictStatus || 'OPEN'})
                                 </span>
                                 {d.conflictRaisedByRole === 'SENDER' &&
                                   !d.conflictCounterStatement &&
@@ -2152,7 +2593,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                       className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-[#172B3A] px-2.5 py-1 text-[11px] font-semibold text-white"
                                     >
                                       <MessageSquareWarning className="h-3 w-3" />
-                                      Counter-Statement
+                                      {copy.counterBtn}
                                     </button>
                                   )}
                               </div>
@@ -2184,7 +2625,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                 className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#176B52]/30 bg-emerald-50/60 px-2.5 py-1.5 font-semibold text-[#176B52] hover:bg-emerald-100"
                               >
                                 <Receipt className="h-3.5 w-3.5" />
-                                Payment Details
+                                {copy.paymentDetailsBtn}
                               </button>
                             )}
                           </div>
@@ -2211,20 +2652,19 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
             <h3 className="font-display text-lg font-bold text-red-700">
               {t.reportTheftFreeze} · {conflictTarget.trackingCode}
             </h3>
-            <p className="text-xs text-[#172B3A]/75">
-              Freezing immediately locks Escrow payouts, notifies the Sender, and routes the conflict
-              case to Platform Admin resolution.
-            </p>
+            <p className="text-xs text-[#172B3A]/75">{copy.conflictModalDesc}</p>
             <div>
-              <label className="block text-xs font-medium text-[#172B3A]/75">Conflict Category</label>
+              <label className="block text-xs font-medium text-[#172B3A]/75">
+                {copy.conflictCatLabel}
+              </label>
               <select
                 value={conflictCategory}
                 onChange={(e) => setConflictCategory(e.target.value)}
                 className="mt-1 h-11 w-full min-w-0 max-w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-medium"
               >
-                {CONFLICT_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
+                {CONFLICT_CATEGORY_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {copy.conflictCategories[id]}
                   </option>
                 ))}
               </select>
@@ -2234,7 +2674,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
               rows={3}
               value={conflictReason}
               onChange={(e) => setConflictReason(e.target.value)}
-              placeholder="Describe suspected theft, OTP refusal, receiver absence, or route dispute..."
+              placeholder={copy.conflictReasonPh}
               className="w-full rounded-lg border border-[#172B3A]/20 p-3 text-xs"
             />
             <div className="flex flex-wrap justify-end gap-2">
@@ -2243,7 +2683,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 onClick={() => setConflictTarget(null)}
                 className="min-h-[44px] rounded-lg border border-[#172B3A]/15 px-4 py-2 text-xs font-semibold"
               >
-                Cancel
+                {tc.cancel}
               </button>
               <button
                 type="submit"
@@ -2251,7 +2691,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
                 {submittingConflict && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{submittingConflict ? 'Freezing Escrow...' : 'Freeze Escrow Now'}</span>
+                <span>{submittingConflict ? copy.freezingEscrow : copy.freezeEscrowNow}</span>
               </button>
             </div>
           </form>
@@ -2266,17 +2706,17 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
             className="w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 rounded-xl bg-white p-4 sm:p-6 shadow-2xl"
           >
             <h3 className="font-display text-lg font-bold text-[#172B3A]">
-              Driver Counter-Statement · {counterTarget.trackingCode}
+              {copy.counterModalTitle} · {counterTarget.trackingCode}
             </h3>
             <p className="text-xs text-[#172B3A]/75">
-              Sender claim: <strong>{counterTarget.disputeReason}</strong>
+              {copy.senderClaimLabel} <strong>{counterTarget.disputeReason}</strong>
             </p>
             <textarea
               required
               rows={3}
               value={counterText}
               onChange={(e) => setCounterText(e.target.value)}
-              placeholder="Provide GPS evidence, handover notes, or receiver refusal details for Admin review..."
+              placeholder={copy.counterPh}
               className="w-full rounded-lg border border-[#172B3A]/20 p-3 text-xs"
             />
             <div className="flex flex-wrap justify-end gap-2">
@@ -2285,7 +2725,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 onClick={() => setCounterTarget(null)}
                 className="min-h-[44px] rounded-lg border border-[#172B3A]/15 px-4 py-2 text-xs font-semibold"
               >
-                Cancel
+                {tc.cancel}
               </button>
               <button
                 type="submit"
@@ -2293,7 +2733,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
                 {submittingCounter && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{submittingCounter ? 'Submitting...' : 'Submit Counter-Statement'}</span>
+                <span>{submittingCounter ? copy.submittingText : copy.submitCounterStatement}</span>
               </button>
             </div>
           </form>
@@ -2304,6 +2744,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
         deliverySummary={paymentDetailsModal?.deliverySummary}
         lookup={paymentDetailsModal?.lookup}
         viewerRole={paymentDetailsModal?.viewerRole || 'RECEIVER'}
+        language={language}
         onClose={() => setPaymentDetailsModal(null)}
       />
     </div>

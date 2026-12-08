@@ -22,6 +22,7 @@ import type {
   PaymentTransactionRecord,
 } from '../types/nearestyou.ts';
 import { formatEtb } from '../utils/geo.ts';
+import { TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 
 export interface PaymentReferenceLookup {
   transactionType: 'ORDER' | 'BOOKING' | 'DELIVERY' | 'RIDE';
@@ -44,6 +45,7 @@ export interface PaymentReferenceLookup {
 
 interface PaymentDetailsModalProps {
   open: boolean;
+  language?: AppLanguage;
   transaction?: PaymentTransactionRecord | null;
   txRef?: string | null;
   lookup?: PaymentReferenceLookup | null;
@@ -51,6 +53,181 @@ interface PaymentDetailsModalProps {
   viewerRole?: 'RECEIVER' | 'PAYER' | 'PARCEL_RECEIVER' | 'ADMIN';
   onClose: () => void;
 }
+
+const DETAILS_COPY: Record<
+  AppLanguage,
+  {
+    titlePrefix: string;
+    closeAria: string;
+    subtitleParcel: string;
+    subtitlePayer: string;
+    subtitleReceiver: string;
+    loading: string;
+    loadError: string;
+    paidVerifiedVia: string;
+    paymentStatusLabel: string;
+    referenceLabel: string;
+    escrowLabel: string;
+    grossPaid: string;
+    groupApplied: string;
+    groupFeeReduced: (orig: string, shared: string) => string;
+    savedPrefix: string;
+    grossVatCard: string;
+    includesVat: string;
+    yourNetSales: string;
+    providerNetSales: string;
+    platformCommission: string;
+    txVerificationHeading: string;
+    senderPayer: string;
+    paidTimestamp: string;
+    txRefLabel: string;
+    settlementIdLabel: string;
+    payerReceiptRefLabel: string;
+    receiverPayoutAccount: string;
+    platformCommissionPool: string;
+    pendingSetup: string;
+    submittedProof: string;
+    directSettledNote: (gw: string, status: string) => string;
+    copy: string;
+    bankPrefix: string;
+    acctPrefix: string;
+    accountPrefix: string;
+    telebirrPrefix: string;
+    payoHandlePrefix: string;
+    chapaSubaccountPrefix: string;
+    customerFallback: string;
+  }
+> = {
+  en: {
+    titlePrefix: 'Payment Details',
+    closeAria: 'Close payment details',
+    subtitleParcel: 'Verified payment confirmation for your incoming parcel',
+    subtitlePayer: 'Verified payment receipt and transaction confirmation',
+    subtitleReceiver: 'Verified incoming payment receipt and settlement breakdown',
+    loading: 'Loading verified payment details...',
+    loadError: 'Could not load payment details.',
+    paidVerifiedVia: 'Paid & Verified via',
+    paymentStatusLabel: 'Payment Status:',
+    referenceLabel: 'Reference:',
+    escrowLabel: 'Escrow:',
+    grossPaid: 'Gross Paid',
+    groupApplied: 'Smart Group Delivery Applied',
+    groupFeeReduced: (orig, shared) =>
+      `Standard fee ${orig} reduced to shared fee ${shared}`,
+    savedPrefix: 'Saved',
+    grossVatCard: 'Gross Amount & VAT',
+    includesVat: 'Includes Tax/VAT:',
+    yourNetSales: 'Your Net Sales',
+    providerNetSales: 'Provider Net Sales',
+    platformCommission: 'Platform Commission',
+    txVerificationHeading: 'Transaction & Payer Verification',
+    senderPayer: 'Sender / Payer',
+    paidTimestamp: 'Paid / Settled Timestamp',
+    txRefLabel: 'Gateway Tx Reference',
+    settlementIdLabel: 'Settlement ID',
+    payerReceiptRefLabel: 'Payer Receipt / FT Reference',
+    receiverPayoutAccount: 'Receiver Payout Account',
+    platformCommissionPool: 'Platform Commission Pool',
+    pendingSetup: 'Pending account setup',
+    submittedProof: 'Submitted Transfer Receipt Proof',
+    directSettledNote: (gw, status) =>
+      `Settled directly via ${gw} (${status}). Chapa & Payo receipts include full gateway reference IDs when processed via online checkout.`,
+    copy: 'Copy',
+    bankPrefix: 'Bank:',
+    acctPrefix: 'Acct',
+    accountPrefix: 'Account:',
+    telebirrPrefix: 'Telebirr:',
+    payoHandlePrefix: 'Payo Handle:',
+    chapaSubaccountPrefix: 'Chapa Subaccount:',
+    customerFallback: 'Customer',
+  },
+  am: {
+    titlePrefix: 'የክፍያ ዝርዝር',
+    closeAria: 'የክፍያ ዝርዝር ዝጋ',
+    subtitleParcel: 'ለሚመጣልዎ እቃ የተረጋገጠ የክፍያ ማረጋገጫ',
+    subtitlePayer: 'የተረጋገጠ የክፍያ ደረሰኝ እና የግብይት ማረጋገጫ',
+    subtitleReceiver: 'የተረጋገጠ ገቢ ክፍያ ደረሰኝ እና የስሌት ዝርዝር',
+    loading: 'የተረጋገጡ የክፍያ ዝርዝሮችን በመጫን ላይ...',
+    loadError: 'የክፍያ ዝርዝርን መጫን አልተቻለም።',
+    paidVerifiedVia: 'ተከፍሎ የተረጋገጠው በ',
+    paymentStatusLabel: 'የክፍያ ሁኔታ:',
+    referenceLabel: 'መለያ:',
+    escrowLabel: 'ኤስክሮ:',
+    grossPaid: 'ጠቅላላ የተከፈለ',
+    groupApplied: 'ብልጥ የጋራ መላኪያ ተግብሯል',
+    groupFeeReduced: (orig, shared) =>
+      `መደበኛው ${orig} ክፍያ ወደ ${shared} የጋራ ክፍያ ቀንሷል`,
+    savedPrefix: 'ተቆጥቧል',
+    grossVatCard: 'ጠቅላላ መጠን እና VAT',
+    includesVat: 'ታክስ/VAT ያካትታል:',
+    yourNetSales: 'የእርስዎ የተጣራ ሽያጭ',
+    providerNetSales: 'የአገልግሎት ሰጪው የተጣራ ሽያጭ',
+    platformCommission: 'የመድረኩ ኮሚሽን',
+    txVerificationHeading: 'የግብይት እና የከፋይ ማረጋገጫ',
+    senderPayer: 'ላኪ / ከፋይ',
+    paidTimestamp: 'የተከፈለበት ሰዓት',
+    txRefLabel: 'የክፍያ መለያ ቁጥር (Tx Ref)',
+    settlementIdLabel: 'የክፍያ ማስተላለፊያ መለያ',
+    payerReceiptRefLabel: 'የከፋይ ደረሰኝ / FT ቁጥር',
+    receiverPayoutAccount: 'የተቀባዩ የክፍያ ሂሳብ',
+    platformCommissionPool: 'የመድረኩ ኮሚሽን ሂሳብ',
+    pendingSetup: 'የሂሳብ ማዋቀር በመጠባበቅ ላይ',
+    submittedProof: 'የቀረበ የዝውውር ደረሰኝ ምስል',
+    directSettledNote: (gw, status) =>
+      `በ${gw} (${status}) ተከፍሏል። በኦንላይን Chapa እና Payo የተፈጸሙ ክፍያዎች ሙሉ የባንክ መለያ ቁጥር ይይዛሉ።`,
+    copy: 'ቅዳ',
+    bankPrefix: 'ባንክ:',
+    acctPrefix: 'ሂሳብ',
+    accountPrefix: 'ሂሳብ:',
+    telebirrPrefix: 'ቴሌብር:',
+    payoHandlePrefix: 'የPayo መለያ:',
+    chapaSubaccountPrefix: 'Chapa ንዑስ ሂሳብ:',
+    customerFallback: 'ደንበኛ',
+  },
+  om: {
+    titlePrefix: 'Bal’ina Kaffaltii',
+    closeAria: 'Bal’ina kaffaltii cufi',
+    subtitleParcel: 'Mirkaneessa kaffaltii mi’a gara kee dhufuuf taasifame',
+    subtitlePayer: 'Nagahee kaffaltii mirkanaa’ee fi mirkaneessa daldalaa',
+    subtitleReceiver: 'Nagahee galii mirkanaa’ee fi addaan baafannaa kaffaltii',
+    loading: 'Bal’ina kaffaltii mirkanaa’e fe’aa jira...',
+    loadError: 'Bal’ina kaffaltii fe’uun hin danda’amne.',
+    paidVerifiedVia: 'Kaffalamee Mirkanaa’eera:',
+    paymentStatusLabel: 'Haala Kaffaltii:',
+    referenceLabel: 'Ibsaa:',
+    escrowLabel: 'Eeskroo:',
+    grossPaid: 'Ida’ama Kaffalame',
+    groupApplied: 'Ergaan Garee Qaroon Hojiirra Ooleera',
+    groupFeeReduced: (orig, shared) =>
+      `Kaffaltiin idilee ${orig} gara qooddii ${shared}tti hir’ateera`,
+    savedPrefix: 'Qusatame',
+    grossVatCard: 'Ida’ama Waliigalaa & VAT',
+    includesVat: 'Gibira/VAT dabalata:',
+    yourNetSales: 'Gurgurtaa Qulqulluu Kee',
+    providerNetSales: 'Gurgurtaa Qulqulluu Kennituu',
+    platformCommission: 'Koomishinii Sirnaa',
+    txVerificationHeading: 'Mirkaneessa Daldalaa & Kaffalaa',
+    senderPayer: 'Ergaa / Kaffalaa',
+    paidTimestamp: 'Yeroo Kaffalame',
+    txRefLabel: 'Ibsaa Kaffaltii (Tx Ref)',
+    settlementIdLabel: 'Eenyummeessa Kaffaltii',
+    payerReceiptRefLabel: 'Nagahee Kaffalaa / FT',
+    receiverPayoutAccount: 'Akkaawuntii Kaffaltii Fudhataa',
+    platformCommissionPool: 'Kuusaa Koomishinii Sirnaa',
+    pendingSetup: 'Qindaa’ina akkaawuntii eeggataa jira',
+    submittedProof: 'Ragaa Nagahee Dabarsaa Dhiyaate',
+    directSettledNote: (gw, status) =>
+      `Kallattiin karaa ${gw} (${status}) xumurameera. Nagaheewwan Chapa fi Payo ibsaa guutuu of keessaa qabu.`,
+    copy: 'Garagalchi',
+    bankPrefix: 'Baankii:',
+    acctPrefix: 'Herrega',
+    accountPrefix: 'Herrega:',
+    telebirrPrefix: 'Telebirr:',
+    payoHandlePrefix: 'Handle Payo:',
+    chapaSubaccountPrefix: 'Chapa Subaccount:',
+    customerFallback: 'Maamila',
+  },
+};
 
 function formatDateTime(iso?: string | null): string {
   if (!iso) return '—';
@@ -65,9 +242,12 @@ function formatDateTime(iso?: string | null): string {
   });
 }
 
-function renderAccountDetails(snapshot?: AccountSnapshot | null, emptyLabel = 'Pending account setup') {
+function renderAccountDetails(
+  snapshot: AccountSnapshot | null | undefined,
+  copy: (typeof DETAILS_COPY)['en']
+) {
   if (!snapshot) {
-    return <p className="text-[11px] text-[#172B3A]/60">{emptyLabel}</p>;
+    return <p className="text-[11px] text-[#172B3A]/60">{copy.pendingSetup}</p>;
   }
   const holder = snapshot.accountName || snapshot.accountHolderName || snapshot.ownerLabel;
   return (
@@ -75,18 +255,18 @@ function renderAccountDetails(snapshot?: AccountSnapshot | null, emptyLabel = 'P
       {holder && <p className="font-semibold text-[#172B3A]">{holder}</p>}
       {snapshot.bankName && (
         <p>
-          Bank: <span className="font-medium">{snapshot.bankName}</span>
-          {snapshot.accountNumber ? ` · Acct ${snapshot.accountNumber}` : ''}
+          {copy.bankPrefix} <span className="font-medium">{snapshot.bankName}</span>
+          {snapshot.accountNumber ? ` · ${copy.acctPrefix} ${snapshot.accountNumber}` : ''}
         </p>
       )}
       {!snapshot.bankName && snapshot.accountNumber && (
-        <p>Account: {snapshot.accountNumber}</p>
+        <p>{copy.accountPrefix} {snapshot.accountNumber}</p>
       )}
-      {snapshot.telebirrNumber && <p>Telebirr: {snapshot.telebirrNumber}</p>}
-      {snapshot.payoAccountHandle && <p>Payo Handle: {snapshot.payoAccountHandle}</p>}
+      {snapshot.telebirrNumber && <p>{copy.telebirrPrefix} {snapshot.telebirrNumber}</p>}
+      {snapshot.payoAccountHandle && <p>{copy.payoHandlePrefix} {snapshot.payoAccountHandle}</p>}
       {snapshot.chapaSubaccountId && (
         <p className="font-mono text-[10px] text-[#176B52]">
-          Chapa Subaccount: {snapshot.chapaSubaccountId}
+          {copy.chapaSubaccountPrefix} {snapshot.chapaSubaccountId}
         </p>
       )}
       {snapshot.chapaSettlementLabel && <p>{snapshot.chapaSettlementLabel}</p>}
@@ -99,6 +279,7 @@ function renderAccountDetails(snapshot?: AccountSnapshot | null, emptyLabel = 'P
 
 export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
   open,
+  language = 'en',
   transaction: propTx,
   txRef,
   lookup,
@@ -106,6 +287,8 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
   viewerRole = 'RECEIVER',
   onClose,
 }) => {
+  const copy = DETAILS_COPY[language];
+  const tc = TRANSLATIONS[language].common;
   const { dbUser } = useAuth();
   const canViewCommission = viewerRole === 'ADMIN' || Boolean(dbUser?.isAdmin);
   const [fetchedTx, setFetchedTx] = useState<PaymentTransactionRecord | null>(null);
@@ -144,7 +327,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
         })
         .catch((err: any) => {
           if (!cancelled) {
-            setErrorMsg(err?.response?.data?.error || 'Could not load payment details.');
+            setErrorMsg(err?.response?.data?.error || copy.loadError);
           }
         })
         .finally(() => {
@@ -163,7 +346,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
         })
         .catch((err: any) => {
           if (!cancelled) {
-            setErrorMsg(err?.response?.data?.error || 'Could not load payment details.');
+            setErrorMsg(err?.response?.data?.error || copy.loadError);
           }
         })
         .finally(() => {
@@ -173,7 +356,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, propTx, txRef, lookup?.transactionType, lookup?.referenceId, deliverySummary]);
+  }, [open, propTx, txRef, lookup?.transactionType, lookup?.referenceId, deliverySummary, copy.loadError]);
 
   if (!open) return null;
 
@@ -231,7 +414,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
         : null;
   const paidAt = activeTx?.paidAt || deliverySummary?.paidAt || lookup?.createdAt || null;
   const customerName =
-    activeTx?.customerName || deliverySummary?.customerName || lookup?.customerName || 'Customer';
+    activeTx?.customerName || deliverySummary?.customerName || lookup?.customerName || copy.customerFallback;
   const customerEmail = activeTx?.customerEmail || deliverySummary?.customerEmail || null;
   const gatewayTransactionId =
     activeTx?.gatewayTransactionId || deliverySummary?.gatewayTransactionId || null;
@@ -267,7 +450,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                 <Receipt className="h-4 w-4" />
               </span>
               <h2 className="break-words font-display text-base font-bold sm:text-lg">
-                Payment Details · {displayRefCode}
+                {copy.titlePrefix} · {displayRefCode}
               </h2>
               <span
                 className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
@@ -281,16 +464,16 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
             </div>
             <p className="mt-1 text-xs text-white/75">
               {viewerRole === 'PARCEL_RECEIVER'
-                ? 'Verified payment confirmation for your incoming parcel'
+                ? copy.subtitleParcel
                 : viewerRole === 'PAYER'
-                  ? 'Verified payment receipt and transaction confirmation'
-                  : 'Verified incoming payment receipt and settlement breakdown'}
+                  ? copy.subtitlePayer
+                  : copy.subtitleReceiver}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close payment details"
+            aria-label={copy.closeAria}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
           >
             <X className="h-4 w-4" />
@@ -301,7 +484,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
           {loading ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-[#172B3A]/70">
               <Loader2 className="h-6 w-6 animate-spin text-[#176B52]" />
-              <p>Loading verified payment details...</p>
+              <p>{copy.loading}</p>
             </div>
           ) : errorMsg ? (
             <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">
@@ -320,19 +503,19 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                     )}
                     <span>
                       {isPaid
-                        ? `Paid & Verified via ${gatewayLabel}${gatewayMode ? ` (${gatewayMode})` : ''}`
-                        : `Payment Status: ${statusUpper} (${gatewayLabel})`}
+                        ? `${copy.paidVerifiedVia} ${gatewayLabel}${gatewayMode ? ` (${gatewayMode})` : ''}`
+                        : `${copy.paymentStatusLabel} ${statusUpper} (${gatewayLabel})`}
                     </span>
                   </div>
                   <p className="text-[11px] text-[#172B3A]/75">
-                    {displayType} Reference: <strong className="font-mono">{displayRefCode}</strong>
-                    {escrowStatus ? ` · Escrow: ${escrowStatus}` : ''}
+                    {displayType} {copy.referenceLabel} <strong className="font-mono">{displayRefCode}</strong>
+                    {escrowStatus ? ` · ${copy.escrowLabel} ${escrowStatus}` : ''}
                   </p>
                 </div>
 
                 <div className="text-left sm:text-right font-mono">
                   <p className="text-[10px] uppercase tracking-wide text-[#172B3A]/60">
-                    Gross Paid
+                    {copy.grossPaid}
                   </p>
                   <p className="text-xl font-bold tabular-nums text-[#172B3A]">
                     {formatEtb(grossAmount)}
@@ -344,15 +527,17 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#176B52]/25 bg-emerald-50/40 px-4 py-3 text-xs">
                   <div>
                     <p className="font-semibold text-[#176B52]">
-                      Smart Group Delivery Applied{lookup.roadName ? ` · ${lookup.roadName}` : ''}
+                      {copy.groupApplied}{lookup.roadName ? ` · ${lookup.roadName}` : ''}
                     </p>
                     <p className="text-[11px] text-[#172B3A]/70">
-                      Standard fee {formatEtb(lookup.originalDeliveryFee || 0)} reduced to shared fee{' '}
-                      {formatEtb(lookup.sharedDeliveryFee || 0)}
+                      {copy.groupFeeReduced(
+                        formatEtb(lookup.originalDeliveryFee || 0),
+                        formatEtb(lookup.sharedDeliveryFee || 0)
+                      )}
                     </p>
                   </div>
                   <span className="font-mono font-bold tabular-nums text-[#176B52]">
-                    Saved {formatEtb(lookup.deliverySavings || 0)}
+                    {copy.savedPrefix} {formatEtb(lookup.deliverySavings || 0)}
                   </span>
                 </div>
               )}
@@ -377,20 +562,20 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                   <div className={`grid gap-3 ${colClass}`}>
                     <div className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/70 p-3.5">
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-[#172B3A]/60">
-                        Gross Amount &amp; VAT
+                        {copy.grossVatCard}
                       </p>
                       <p className="mt-1 font-mono text-base font-bold tabular-nums text-[#172B3A]">
                         {formatEtb(grossAmount)}
                       </p>
                       <p className="mt-0.5 font-mono text-[11px] text-[#172B3A]/65">
-                        Includes Tax/VAT: {formatEtb(taxAmount)}
+                        {copy.includesVat} {formatEtb(taxAmount)}
                       </p>
                     </div>
 
                     {showProviderNet && (
                       <div className="rounded-xl border border-[#176B52]/25 bg-emerald-50/40 p-3.5">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-[#176B52]">
-                          {viewerRole === 'RECEIVER' ? 'Your Net Sales' : 'Provider Net Sales'}
+                          {viewerRole === 'RECEIVER' ? copy.yourNetSales : copy.providerNetSales}
                         </p>
                         <p className="mt-1 font-mono text-base font-bold tabular-nums text-[#176B52]">
                           {formatEtb(providerAmount!)}
@@ -406,7 +591,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                     {showCommission && (
                       <div className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/70 p-3.5">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-[#172B3A]/60">
-                          Platform Commission
+                          {copy.platformCommission}
                           {activeTx?.commissionRate != null
                             ? ` (${Number(activeTx.commissionRate).toFixed(2)}%)`
                             : ''}
@@ -429,12 +614,12 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
               <div className="rounded-xl border border-[#172B3A]/10 bg-white p-4 space-y-2.5">
                 <h3 className="flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-wide text-[#172B3A]">
                   <CreditCard className="h-3.5 w-3.5 text-[#176B52]" />
-                  Transaction &amp; Payer Verification
+                  {copy.txVerificationHeading}
                 </h3>
 
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <div>
-                    <p className="text-[10px] text-[#172B3A]/55">Sender / Payer</p>
+                    <p className="text-[10px] text-[#172B3A]/55">{copy.senderPayer}</p>
                     <p className="flex items-center gap-1 font-semibold text-[#172B3A]">
                       <User className="h-3 w-3 text-[#176B52]" />
                       {customerName}
@@ -445,7 +630,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                   </div>
 
                   <div>
-                    <p className="text-[10px] text-[#172B3A]/55">Paid / Settled Timestamp</p>
+                    <p className="text-[10px] text-[#172B3A]/55">{copy.paidTimestamp}</p>
                     <p className="font-mono font-semibold text-[#172B3A]">
                       {formatDateTime(paidAt)}
                     </p>
@@ -453,7 +638,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
 
                   {displayTxRef && (
                     <div className="min-w-0">
-                      <p className="text-[10px] text-[#172B3A]/55">Gateway Tx Reference</p>
+                      <p className="text-[10px] text-[#172B3A]/55">{copy.txRefLabel}</p>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="break-all font-mono font-bold text-[#172B3A]">{displayTxRef}</span>
                         <button
@@ -466,7 +651,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                           ) : (
                             <Copy className="h-3 w-3" />
                           )}
-                          Copy
+                          {copy.copy}
                         </button>
                       </div>
                     </div>
@@ -475,7 +660,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                   {gatewayTransactionId && (
                     <div className="min-w-0">
                       <p className="text-[10px] text-[#172B3A]/55">
-                        {gatewayLabel} Settlement ID
+                        {gatewayLabel} {copy.settlementIdLabel}
                       </p>
                       <p className="break-all font-mono font-semibold text-[#172B3A]">
                         {gatewayTransactionId}
@@ -485,7 +670,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
 
                   {payerReceiptRef && (
                     <div className="min-w-0">
-                      <p className="text-[10px] text-[#172B3A]/55">Payer Receipt / FT Reference</p>
+                      <p className="text-[10px] text-[#172B3A]/55">{copy.payerReceiptRefLabel}</p>
                       <p className="break-all font-mono font-semibold text-[#176B52]">{payerReceiptRef}</p>
                     </div>
                   )}
@@ -499,9 +684,9 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                     <div className="rounded-xl border border-[#176B52]/20 bg-emerald-50/25 p-3.5 space-y-1.5">
                       <p className="flex items-center gap-1.5 font-semibold text-[#176B52]">
                         <Building2 className="h-3.5 w-3.5" />
-                        Receiver Payout Account
+                        {copy.receiverPayoutAccount}
                       </p>
-                      {renderAccountDetails(providerSnap)}
+                      {renderAccountDetails(providerSnap, copy)}
                     </div>
                   )}
 
@@ -509,9 +694,9 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                     <div className="rounded-xl border border-[#172B3A]/15 bg-[#F4F6F5]/60 p-3.5 space-y-1.5">
                       <p className="flex items-center gap-1.5 font-semibold text-[#172B3A]">
                         <Landmark className="h-3.5 w-3.5 text-[#176B52]" />
-                        Platform Commission Pool
+                        {copy.platformCommissionPool}
                       </p>
-                      {renderAccountDetails(platformSnap, 'Platform Commission Pool')}
+                      {renderAccountDetails(platformSnap, copy)}
                     </div>
                   )}
                 </div>
@@ -522,11 +707,11 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                 <div className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5] p-3.5 space-y-2">
                   <p className="flex items-center gap-1.5 font-semibold text-[#172B3A]">
                     <ShieldCheck className="h-4 w-4 text-[#176B52]" />
-                    Submitted Transfer Receipt Proof
+                    {copy.submittedProof}
                   </p>
                   <img
                     src={payerReceiptImg}
-                    alt="Payment transfer receipt"
+                    alt={copy.submittedProof}
                     className="max-h-72 w-full rounded-lg border border-[#172B3A]/10 bg-white object-contain"
                   />
                 </div>
@@ -536,9 +721,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
                 <div className="flex items-start gap-2 rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5] p-3 text-[11px] text-[#172B3A]/75">
                   <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-[#176B52]" />
                   <span>
-                    Settled directly via <strong>{gatewayLabel}</strong> ({statusUpper}). Chapa &amp;
-                    Payo receipts include full gateway reference IDs when processed via online
-                    checkout.
+                    {copy.directSettledNote(gatewayLabel, statusUpper)}
                   </span>
                 </div>
               )}
@@ -552,7 +735,7 @@ export const PaymentDetailsModal: React.FC<PaymentDetailsModalProps> = ({
             onClick={onClose}
             className="min-h-[40px] rounded-lg bg-[#172B3A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#176B52]"
           >
-            Close
+            {tc.close}
           </button>
         </div>
       </div>

@@ -56,6 +56,7 @@ import {
   formatPricingModelLabel,
   getCategoryLabel,
   getDocumentLabel,
+  TRANSLATIONS,
   type AppLanguage,
 } from '../utils/i18n.ts';
 import {
@@ -107,59 +108,798 @@ interface BusinessPortalViewProps {
   onSwitchToDiscover?: () => void;
 }
 
-const SECTION_META: Record<
-  BusinessPortalTab,
-  { title: string; subtitle: string; group: string }
+const SECTION_META_I18N: Record<
+  AppLanguage,
+  Record<BusinessPortalTab, { title: string; subtitle: string; group: string }>
 > = {
-  CATALOG: {
-    title: 'Catalog & Pricing',
-    subtitle: 'Manage active listings, upfront ETB pricing, media, tax settings, and return policies.',
-    group: 'Storefront & Operations',
+  en: {
+    CATALOG: {
+      title: 'Catalog & Pricing',
+      subtitle: 'Manage active listings, upfront ETB pricing, media, tax settings, and return policies.',
+      group: 'Storefront & Operations',
+    },
+    ORDERS: {
+      title: 'Orders & Fulfillment',
+      subtitle: 'Review incoming order requests, confirm ready/delivery ETAs, and chat with buyers.',
+      group: 'Storefront & Operations',
+    },
+    BOOKINGS: {
+      title: 'Service Requests & Bookings',
+      subtitle: 'Track scheduled services, send custom quotes, manage contracts, and settle milestones.',
+      group: 'Storefront & Operations',
+    },
+    MESSAGES: {
+      title: 'Messages & Live Chat',
+      subtitle: 'Respond to client inquiries, negotiate service contracts, and share voice or file updates.',
+      group: 'Storefront & Operations',
+    },
+    RECRUITMENT: {
+      title: 'Recruitment Pipeline',
+      subtitle: 'Review job applicants, shortlist candidates, and update hiring outcomes.',
+      group: 'Storefront & Operations',
+    },
+    PAYOUTS: {
+      title: 'Sales Account & Payout Ledger',
+      subtitle: 'Bind your Ethiopian bank, Telebirr, or Payo payout account and audit net settlements.',
+      group: 'Business & Finance',
+    },
+    REGISTER: {
+      title: 'Businesses & Locations',
+      subtitle: 'Register verified Ethiopian storefronts and manage live OpenStreetMap pins.',
+      group: 'Business & Finance',
+    },
+    PROVIDER_KYC: {
+      title: 'Provider KYC & Verification',
+      subtitle: 'Complete Fayda ID verification, live camera liveness, and category document uploads.',
+      group: 'Trust & Verification',
+    },
+    PEER_VOUCH: {
+      title: 'Authenticate Peer (QR)',
+      subtitle: 'Scan or paste a joining provider’s 10-minute QR token to vouch for onboarding.',
+      group: 'Trust & Verification',
+    },
+    APPROVALS: {
+      title: 'Provider Approvals Queue',
+      subtitle: 'Inspect peer-authenticated KYC packages and grant or revoke provider authority.',
+      group: 'Trust & Verification',
+    },
   },
-  ORDERS: {
-    title: 'Orders & Fulfillment',
-    subtitle: 'Review incoming order requests, confirm ready/delivery ETAs, and chat with buyers.',
-    group: 'Storefront & Operations',
+  am: {
+    CATALOG: {
+      title: 'ካታሎግ እና ዋጋ',
+      subtitle: 'ንቁ ዝርዝሮችን፣ የETB ዋጋን፣ ምስሎችን፣ የታክስ እና የመመለሻ መመሪያዎችን ያስተዳድሩ።',
+      group: 'መደብር እና ስራዎች',
+    },
+    ORDERS: {
+      title: 'ትዕዛዞች እና ማድረስ',
+      subtitle: 'ገቢ የትዕዛዝ ጥያቄዎችን ይገምግሙ፣ የዝግጅት ሰዓት ያረጋግጡ እና ከገዢዎች ጋር ይወያዩ።',
+      group: 'መደብር እና ስራዎች',
+    },
+    BOOKINGS: {
+      title: 'የአገልግሎት ጥያቄዎች እና ቦታ ማስያዝ',
+      subtitle: 'የቀጠሮ አገልግሎቶችን ይከታተሉ፣ የዋጋ ግምት ይላኩ እና ውሎችን ያስተዳድሩ።',
+      group: 'መደብር እና ስራዎች',
+    },
+    MESSAGES: {
+      title: 'መልዕክቶች እና ቀጥታ ውይይት',
+      subtitle: 'ለደንበኛ ጥያቄዎች ምላሽ ይስጡ እና በውል ወይም በድምጽ/ፋይል ይነጋገሩ።',
+      group: 'መደብር እና ስራዎች',
+    },
+    RECRUITMENT: {
+      title: 'የስራ አመልካቾች',
+      subtitle: 'የስራ አመልካቾችን ይገምግሙ፣ ይምረጡ እና የቅጥር ሁኔታን ያድሱ።',
+      group: 'መደብር እና ስራዎች',
+    },
+    PAYOUTS: {
+      title: 'የሽያጭ ሂሳብ እና ክፍያዎች',
+      subtitle: 'የኢትዮጵያ ባንክ፣ ቴሌብር ወይም Payo ሂሳብዎን ያስገቡ እና የተጣራ ገቢዎን ይከታተሉ።',
+      group: 'ንግድ እና ፋይናንስ',
+    },
+    REGISTER: {
+      title: 'ንግዶች እና ቦታዎች',
+      subtitle: 'የተረጋገጡ ንግዶችን ይመዝግቡ እና የOpenStreetMap GPS ቦታዎን ያስተዳድሩ።',
+      group: 'ንግድ እና ፋይናንስ',
+    },
+    PROVIDER_KYC: {
+      title: 'የአቅራቢ KYC ማረጋገጫ',
+      subtitle: 'የፋይዳ መታወቂያ፣ የቀጥታ ካሜራ እና አስፈላጊ የንግድ ሰነዶችን ያጠናቅቁ።',
+      group: 'እምነት እና ማረጋገጫ',
+    },
+    PEER_VOUCH: {
+      title: 'አዲስ አቅራቢ በQR አረጋግጥ',
+      subtitle: 'የአዲስ አቅራቢን የ10 ደቂቃ QR ኮድ በመቃኘት ምስክርነት ይስጡ።',
+      group: 'እምነት እና ማረጋገጫ',
+    },
+    APPROVALS: {
+      title: 'የአቅራቢዎች ማጽደቂያ ወረፋ',
+      subtitle: 'በQR የተመሰከረላቸውን የአቅራቢ ሰነዶች ገምግመው ፍቃድ ይስጡ ወይም ይሰርዙ።',
+      group: 'እምነት እና ማረጋገጫ',
+    },
   },
-  BOOKINGS: {
-    title: 'Service Requests & Bookings',
-    subtitle: 'Track scheduled services, send custom quotes, manage contracts, and settle milestones.',
-    group: 'Storefront & Operations',
+  om: {
+    CATALOG: {
+      title: 'Galmee fi Gatii',
+      subtitle: 'Tarreewwan hojii irra jiran, gatii ETB, suuraa, gibiraa fi imaammata deebisuu bulchi.',
+      group: 'Daldalaa fi Hojiiwwan',
+    },
+    ORDERS: {
+      title: 'Ajajoota fi Ergaa',
+      subtitle: 'Gaaffilee ajajaa ilaali, yeroo qophii mirkaneessi akkasumas maamiltoota waliin haasa’i.',
+      group: 'Daldalaa fi Hojiiwwan',
+    },
+    BOOKINGS: {
+      title: 'Gaaffii Tajaajilaa fi Qabannaa',
+      subtitle: 'Tajaajila sagantaa hordofi, gatii ergi akkasumas waliigaltee bulchi.',
+      group: 'Daldalaa fi Hojiiwwan',
+    },
+    MESSAGES: {
+      title: 'Ergaawwanii fi Haasa’aa Kallattii',
+      subtitle: 'Gaaffilee maamilaa deebisi, waliigaltee mari’adhu akkasumas faayila ergi.',
+      group: 'Daldalaa fi Hojiiwwan',
+    },
+    RECRUITMENT: {
+      title: 'Qacarrii Hojii',
+      subtitle: 'Iyyattoota hojii ilaali, filadhu akkasumas haala qacarrii haaromsi.',
+      group: 'Daldalaa fi Hojiiwwan',
+    },
+    PAYOUTS: {
+      title: 'Akkaawuntii Gurgurtaa fi Kaffaltii',
+      subtitle: 'Baankii Itoophiyaa, Telebirr ykn Payo kee hidhiitii galii qulqulluu hordofi.',
+      group: 'Daldalaa fi Maallaqa',
+    },
+    REGISTER: {
+      title: 'Daldalaa fi Iddoowwan',
+      subtitle: 'Daldala mirkanaa’e galmeessiitii iddoo OpenStreetMap kallattii bulchi.',
+      group: 'Daldalaa fi Maallaqa',
+    },
+    PROVIDER_KYC: {
+      title: 'Mirkaneessa KYC Kennituu',
+      subtitle: 'Eenyummaa Fayda, kaameeraa kallattii fi sanadoota daldalaa xumuri.',
+      group: 'Amantaa fi Mirkaneessa',
+    },
+    PEER_VOUCH: {
+      title: 'Hiriyaa QRn Mirkaneessi',
+      subtitle: 'Koodii QR daqiiqaa 10 kennituu haaraa sakatta’uun ragaa bahi.',
+      group: 'Amantaa fi Mirkaneessa',
+    },
+    APPROVALS: {
+      title: 'Tarree Hayyama Kennitootaa',
+      subtitle: 'Sanadoota KYC mirkanaa’an sakatta’iitii hayyama kenni ykn haqi.',
+      group: 'Amantaa fi Mirkaneessa',
+    },
   },
-  MESSAGES: {
-    title: 'Messages & Live Chat',
-    subtitle: 'Respond to client inquiries, negotiate service contracts, and share voice or file updates.',
-    group: 'Storefront & Operations',
+};
+
+const PORTAL_COPY: Record<
+  AppLanguage,
+  {
+    unauthTitle: string;
+    unauthDesc: string;
+    signIn: string;
+    signUpProvider: string;
+    workspaceMode: string;
+    portalMenu: string;
+    closeMenuAria: string;
+    discovererShort: string;
+    providerShort: string;
+    verificationLabel: string;
+    livePin: string;
+    updatedAt: string;
+    syncingGps: string;
+    refreshing: string;
+    newListingShort: string;
+    myBusinesses: string;
+    publishedListings: string;
+    activeWord: string;
+    grossVolume: string;
+    netSettlement: string;
+    loadingBody: string;
+    paymentDetailsBtn: string;
+    liveChatBtn: string;
+    liveChatContractsBtn: string;
+    vouchHeading: string;
+    vouchTenurePrefix: string;
+    vouchTenureSuffix: string;
+    eligibleEarly: string;
+    eligibleTenure: (days: number, min: number) => string;
+    notEligible: string;
+    stopQrCamera: string;
+    startQrCamera: string;
+    pasteQrHeading: string;
+    pasteQrDesc: string;
+    pasteQrPlaceholder: string;
+    verifyingQr: string;
+    authForwardBtn: string;
+    vouchRecorded: string;
+    approvalsHeading: (n: number) => string;
+    approvalsDesc: string;
+    refreshQueue: string;
+    loadingApprovals: string;
+    noApprovals: string;
+    approveBtn: string;
+    reApproveBtn: string;
+    revokeBtn: string;
+    rejectBtn: string;
+    approveNotePh: string;
+    revokeNotePh: string;
+    collapseForm: string;
+    publishEngineTitle: string;
+    publishEngineDesc: string;
+    businessProfileLabel: string;
+    noBizOption: string;
+    serviceNameLabel: string;
+    workflowModeLabel: string;
+    engagementTypeLabel: string;
+    pricingModelLabel: string;
+    listingTitleLabel: string;
+    listingTitlePh: string;
+    jobDescLabel: string;
+    workforceDescLabel: string;
+    productDescLabel: string;
+    basePriceLabel: string;
+    pricingUnitLabel: string;
+    discountLabel: string;
+    calloutFeeLabel: string;
+    depositLabel: string;
+    optionalPh: string;
+    forRentalsPh: string;
+    searchListingsPh: string;
+    filterAll: string;
+    filterAvailable: string;
+    filterPaused: string;
+    filterDrafts: string;
+    noListingsOwned: string;
+    noListingsMatch: string;
+    pauseBtn: string;
+    activateBtn: string;
+    searchOrdersPh: string;
+    allOrders: string;
+    pendingLabel: string;
+    inProgressLabel: string;
+    completedClosedLabel: string;
+    noOrdersMatch: string;
+    reviewOrderTitle: string;
+    readyInMin: string;
+    deliverableInMin: string;
+    rejectReasonPh: string;
+    acceptOrderBtn: string;
+    readyLabel: string;
+    deliveryLabel: string;
+    paymentLabel: string;
+    bookingsHeading: (n: number) => string;
+    pendingQuoted: string;
+    confirmedLabel: string;
+    completedLabel: string;
+    noBookingsMatch: string;
+    confirmBtn: string;
+    completeBtn: string;
+    clientThreadsHeading: (n: number) => string;
+    filterThreadsPh: string;
+    noThreadsDesc: string;
+    selectThreadHint: string;
+    jobApplicantsHeading: (n: number) => string;
+    noAppsYet: string;
+    completeKycFirstTitle: string;
+    completeKycFirstDesc: string;
+    goToKycBtn: string;
+    registerFormTitle: string;
+    registerFormDesc: string;
+    bizNameLabel: string;
+    primaryServiceLabel: string;
+    mappedDocsPrefix: string;
+    descLabel: string;
+    licenseLabel: string;
+    subCityLabel: string;
+    contactPhoneLabel: string;
+    landmarkLabel: string;
+    bizEmailLabel: string;
+    submittingBiz: string;
+    submitBizBtn: string;
+    registeredStorefronts: (n: number) => string;
+    linkedProfilesDesc: string;
+    noBizYet: string;
+    addListingBtn: string;
+    payoutAccountBtn: string;
+    listingsWord: string;
+    salesAccountTitle: string;
+    salesAccountDesc: string;
+    noBizPayoutHint: string;
+    selectBusinessLabel: string;
+    settlementBankLabel: string;
+    accountNumberLabel: string;
+    accountHolderLabel: string;
+    telebirrWalletLabel: string;
+    payoHandleLabel: string;
+    preferredGatewayLabel: string;
+    bothGateways: string;
+    chapaSplitPay: string;
+    payoDirect: string;
+    savingPayout: string;
+    saveBusinessAccountBtn: string;
+    ledgerHeading: (n: number) => string;
+    ledgerAdminDesc: string;
+    ledgerProviderDesc: string;
+    filterTxPh: string;
+    noTxYet: string;
+    openPaymentDetails: string;
+    detailsBtn: string;
+  }
+> = {
+  en: {
+    unauthTitle: 'Service Provider Workspace',
+    unauthDesc:
+      'Sign in or create an account to switch between Discoverer and Provider modes, complete Fayda ID verification, register your business, and manage orders & payouts.',
+    signIn: 'Sign In',
+    signUpProvider: 'Sign Up as Provider',
+    workspaceMode: 'Workspace Mode',
+    portalMenu: 'Portal Menu',
+    closeMenuAria: 'Close sidebar menu',
+    discovererShort: '1. Discoverer',
+    providerShort: '2. Provider',
+    verificationLabel: 'Verification',
+    livePin: 'Live Service Pin',
+    updatedAt: 'Updated',
+    syncingGps: 'Syncing GPS...',
+    refreshing: 'Refreshing...',
+    newListingShort: 'New Listing',
+    myBusinesses: 'My Businesses',
+    publishedListings: 'Published Listings',
+    activeWord: 'active',
+    grossVolume: 'Gross Merchant Volume',
+    netSettlement: 'Net Provider Settlement',
+    loadingBody: 'Loading your provider workspace, catalog, orders, and payouts...',
+    paymentDetailsBtn: 'Payment Details',
+    liveChatBtn: 'Live Chat',
+    liveChatContractsBtn: 'Live Chat & Contracts',
+    vouchHeading: 'Authenticate New Service Provider (Scan 10-Min QR)',
+    vouchTenurePrefix: 'Active users registered for at least',
+    vouchTenureSuffix:
+      'days (~1 month) (or holding an Admin-configured early voucher role) can vouch for a joining provider via their 10-minute QR voucher.',
+    eligibleEarly: 'Eligible (Admin Exceptional Early Voucher Role Active)',
+    eligibleTenure: (days, min) => `Eligible (${days} days tenure >= ${min} days)`,
+    notEligible: 'Not Yet Eligible to Vouch',
+    stopQrCamera: 'Stop QR Camera Scanner',
+    startQrCamera: 'Open Camera to Scan Provider QR',
+    pasteQrHeading: 'Or Paste Provider QR Token Directly',
+    pasteQrDesc:
+      'If scanning from another screen or without a camera, paste the applicant’s NY-VOUCH-... code before the 10-minute timer expires.',
+    pasteQrPlaceholder: 'Paste NY-VOUCH-... token or JSON QR payload',
+    verifyingQr: 'Verifying Eligibility & QR...',
+    authForwardBtn: 'Authenticate Provider & Forward for Final Approval',
+    vouchRecorded: 'Peer Authentication Recorded',
+    approvalsHeading: (n) => `Role-Gated Final Provider Approvals Queue (${n})`,
+    approvalsDesc:
+      'Final applicant KYC data is visible here only after peer QR authentication succeeds (or first-user Admin bootstrap).',
+    refreshQueue: 'Refresh Queue',
+    loadingApprovals: 'Loading peer-authenticated provider registrations...',
+    noApprovals: 'No provider registrations are currently awaiting final role approval.',
+    approveBtn: 'Approve Provider',
+    reApproveBtn: 'Re-Approve Provider',
+    revokeBtn: 'Revoke Authority',
+    rejectBtn: 'Reject',
+    approveNotePh: 'Optional approval note...',
+    revokeNotePh: 'Optional revocation reason...',
+    collapseForm: 'Collapse Form',
+    publishEngineTitle: 'Publish Listing (Mandatory Pricing Engine)',
+    publishEngineDesc: 'Only approved businesses with upfront ETB pricing can publish active services.',
+    businessProfileLabel: 'Business Profile',
+    noBizOption: 'No registered business yet — register in Businesses',
+    serviceNameLabel: 'Service Name (Dynamic)',
+    workflowModeLabel: 'Fulfillment / Workflow Mode',
+    engagementTypeLabel: 'Engagement Type',
+    pricingModelLabel: 'Pricing Model',
+    listingTitleLabel: 'Listing Title',
+    listingTitlePh: 'e.g., Commercial Plumbing Inspection',
+    jobDescLabel: 'Job Description & Requirements',
+    workforceDescLabel: 'Service / Workforce Description',
+    productDescLabel: 'Product Description',
+    basePriceLabel: 'Base Price (ETB)',
+    pricingUnitLabel: 'Pricing Unit',
+    discountLabel: 'Discount (ETB)',
+    calloutFeeLabel: 'Call-out Fee (ETB)',
+    depositLabel: 'Deposit (ETB)',
+    optionalPh: 'Optional',
+    forRentalsPh: 'For rentals',
+    searchListingsPh: 'Search listings by title, type, or business...',
+    filterAll: 'All',
+    filterAvailable: 'Available',
+    filterPaused: 'Paused',
+    filterDrafts: 'Drafts',
+    noListingsOwned: 'No listings published for your owned businesses yet.',
+    noListingsMatch: 'No listings match your current search or filter.',
+    pauseBtn: 'Pause',
+    activateBtn: 'Activate',
+    searchOrdersPh: 'Search order #, customer, or delivery address...',
+    allOrders: 'All Orders',
+    pendingLabel: 'Pending',
+    inProgressLabel: 'In Progress',
+    completedClosedLabel: 'Completed / Closed',
+    noOrdersMatch: 'No vendor orders match your filter.',
+    reviewOrderTitle: 'Review Order Request & Confirm Ready / Delivery Time',
+    readyInMin: 'Ready in (min)',
+    deliverableInMin: 'Deliverable in (min)',
+    rejectReasonPh: 'Optional rejection reason...',
+    acceptOrderBtn: 'Accept Order',
+    readyLabel: 'Ready',
+    deliveryLabel: 'Delivery',
+    paymentLabel: 'Payment',
+    bookingsHeading: (n) => `Scheduled Service Bookings (${n})`,
+    pendingQuoted: 'Pending / Quoted',
+    confirmedLabel: 'Confirmed',
+    completedLabel: 'Completed',
+    noBookingsMatch: 'No service requests or bookings match this filter.',
+    confirmBtn: 'Confirm',
+    completeBtn: 'Complete',
+    clientThreadsHeading: (n) => `Client Threads (${n})`,
+    filterThreadsPh: 'Filter client, order #, or message...',
+    noThreadsDesc:
+      'No client messages or order chats yet. Incoming messages from customers appear here automatically in real time.',
+    selectThreadHint: 'Select a client conversation on the left to write a reply.',
+    jobApplicantsHeading: (n) => `Job Applicants (${n})`,
+    noAppsYet: 'No job applications received yet.',
+    completeKycFirstTitle: 'Complete Provider Self-Registration First (Fayda ID + Alive Test + Required Docs)',
+    completeKycFirstDesc:
+      'Every user must self-register with their Fayda National ID, pass the live Alive camera check, and upload Admin-mapped category documents before owning a business.',
+    goToKycBtn: 'Go to Provider Self-Registration',
+    registerFormTitle: 'Register New Ethiopian Business & Real-Time Location',
+    registerFormDesc:
+      'Pin your exact storefront or service headquarters on OpenStreetMap so customers find you with real-time coordinates.',
+    bizNameLabel: 'Business Name',
+    primaryServiceLabel: 'Primary Service Name',
+    mappedDocsPrefix: 'Mapped Docs:',
+    descLabel: 'Description',
+    licenseLabel: 'License Number',
+    subCityLabel: 'Addis Sub-City',
+    contactPhoneLabel: 'Contact Phone',
+    landmarkLabel: 'Landmark',
+    bizEmailLabel: 'Business Email',
+    submittingBiz: 'Submitting Business...',
+    submitBizBtn: 'Submit Business for Verification',
+    registeredStorefronts: (n) => `Registered Storefronts (${n})`,
+    linkedProfilesDesc: 'Active business profiles linked to your provider account.',
+    noBizYet: 'No businesses registered yet. Fill out the form on the left to register your first business.',
+    addListingBtn: '+ Add Listing',
+    payoutAccountBtn: 'Payout Account',
+    listingsWord: 'listings',
+    salesAccountTitle: 'Service Provider Own Sales Account',
+    salesAccountDesc:
+      'Configure your business’s own Ethiopian bank, Telebirr, and Payo details so your sales settle directly to your account via Chapa & Payo.',
+    noBizPayoutHint:
+      'Register a business first to bind a storefront payout account, or set your personal driver/freelancer payout account under Account Profile → Payout Account.',
+    selectBusinessLabel: 'Select Business',
+    settlementBankLabel: 'Settlement Bank',
+    accountNumberLabel: 'Account Number',
+    accountHolderLabel: 'Account Holder Name',
+    telebirrWalletLabel: 'Telebirr Wallet Number',
+    payoHandleLabel: 'Payo Account Handle',
+    preferredGatewayLabel: 'Preferred Payout Gateway',
+    bothGateways: 'Both Chapa & Payo',
+    chapaSplitPay: 'Chapa Split Pay',
+    payoDirect: 'Payo Direct',
+    savingPayout: 'Saving & Provisioning Subaccount...',
+    saveBusinessAccountBtn: 'Save My Business Sales Account',
+    ledgerHeading: (n) => `Chapa & Payo Settlement Ledger (${n})`,
+    ledgerAdminDesc: 'Shows net sales routed to provider accounts and platform commission collected.',
+    ledgerProviderDesc: 'Shows verified payouts and net sales routed directly to your own account.',
+    filterTxPh: 'Filter Tx ref or gateway...',
+    noTxYet: 'No Chapa or Payo split payment transactions recorded yet.',
+    openPaymentDetails: 'Open Payment Details',
+    detailsBtn: 'Details',
   },
-  RECRUITMENT: {
-    title: 'Recruitment Pipeline',
-    subtitle: 'Review job applicants, shortlist candidates, and update hiring outcomes.',
-    group: 'Storefront & Operations',
+  am: {
+    unauthTitle: 'የአገልግሎት አቅራቢ መድረክ',
+    unauthDesc:
+      'በአሰሳ እና በአቅራቢ ሁነታ መካከል ለመቀያየር፣ የፋይዳ መታወቂያ ማረጋገጫ ለማጠናቀቅ፣ ንግድዎን ለመመዝገብ እና ትዕዛዞችን ለማስተዳደር ይግቡ ወይም ይመዝገቡ።',
+    signIn: 'ግባ',
+    signUpProvider: 'እንደ አቅራቢ ተመዝገብ',
+    workspaceMode: 'የመድረክ ሁነታ',
+    portalMenu: 'የፖርታል ዝርዝር',
+    closeMenuAria: 'ዝርዝሩን ዝጋ',
+    discovererShort: '1. ፈላጊ',
+    providerShort: '2. አቅራቢ',
+    verificationLabel: 'ማረጋገጫ',
+    livePin: 'ቀጥታ GPS ቦታ',
+    updatedAt: 'የታደሰው',
+    syncingGps: 'GPS በማዘመን ላይ...',
+    refreshing: 'በማደስ ላይ...',
+    newListingShort: 'አዲስ ዝርዝር',
+    myBusinesses: 'ንግዶቼ',
+    publishedListings: 'የታተሙ ዝርዝሮች',
+    activeWord: 'ንቁ',
+    grossVolume: 'ጠቅላላ የሽያጭ መጠን',
+    netSettlement: 'የተጣራ የአቅራቢ ገቢ',
+    loadingBody: 'የአቅራቢ ስራ ቦታዎን፣ ካታሎግዎን፣ ትዕዛዞችን እና ክፍያዎችን በመጫን ላይ...',
+    paymentDetailsBtn: 'የክፍያ ዝርዝር',
+    liveChatBtn: 'ቀጥታ ውይይት',
+    liveChatContractsBtn: 'ቀጥታ ውይይት እና ውል',
+    vouchHeading: 'አዲስ አቅራቢን አረጋግጥ (የ10 ደቂቃ QR ቃኝ)',
+    vouchTenurePrefix: 'ቢያንስ ለ',
+    vouchTenureSuffix:
+      'ቀናት (~1 ወር) የተመዘገቡ ንቁ ተጠቃሚዎች (ወይም በአስተዳዳሪ የተፈቀደ ልዩ ሚና ያላቸው) የ10 ደቂቃ QR በመቃኘት አዲስ አቅራቢን ማረጋገጥ ይችላሉ።',
+    eligibleEarly: 'ብቁ (በአስተዳዳሪ የተፈቀደ ልዩ መብት)',
+    eligibleTenure: (days, min) => `ብቁ (${days} ቀናት >= ${min} ቀናት)`,
+    notEligible: 'ለመመስከር ገና ብቁ አይደሉም',
+    stopQrCamera: 'QR ካሜራ አቁም',
+    startQrCamera: 'የአቅራቢ QR ለመቃኘት ካሜራ ክፈት',
+    pasteQrHeading: 'ወይም የአቅራቢ QR ኮድ በቀጥታ ያስገቡ',
+    pasteQrDesc:
+      'ካሜራ ከሌለዎት የ10 ደቂቃ ጊዜው ከማለቁ በፊት የአመልካቹን NY-VOUCH-... ኮድ እዚህ ይለጥፉ።',
+    pasteQrPlaceholder: 'NY-VOUCH-... ኮድ ይለጥፉ',
+    verifyingQr: 'ብቁነትን እና QR በማረጋገጥ ላይ...',
+    authForwardBtn: 'አቅራቢውን አረጋግጥና ለመጨረሻ ማጽደቂያ ላክ',
+    vouchRecorded: 'የአቻ ማረጋገጫ ተመዝግቧል',
+    approvalsHeading: (n) => `የአቅራቢዎች ማጽደቂያ ወረፋ (${n})`,
+    approvalsDesc: 'በQR የተመሰከረላቸው የአቅራቢ KYC ሰነዶች ለመጨረሻ ውሳኔ እዚህ ይታያሉ።',
+    refreshQueue: 'ወረፋ አድስ',
+    loadingApprovals: 'የአቅራቢ ምዝገባዎችን በመጫን ላይ...',
+    noApprovals: 'ለማጽደቅ በመጠባበቅ ላይ ያለ የአቅራቢ ምዝገባ የለም።',
+    approveBtn: 'አቅራቢውን አጽድቅ',
+    reApproveBtn: 'እንደገና አጽድቅ',
+    revokeBtn: 'ፍቃድ ሰርዝ',
+    rejectBtn: 'ውድቅ አድርግ',
+    approveNotePh: 'አማራጭ ማስታወሻ...',
+    revokeNotePh: 'የመሰረዣ ምክንያት...',
+    collapseForm: 'ቅጹን እጠፍ',
+    publishEngineTitle: 'አዲስ ዝርዝር አትም (ግዴታ ዋጋ መተመኛ)',
+    publishEngineDesc: 'ግልጽ የETB ዋጋ ያላቸው የተረጋገጡ ንግዶች ብቻ አገልግሎቶችን ማተም ይችላሉ።',
+    businessProfileLabel: 'የንግድ መገለጫ',
+    noBizOption: 'ገና የተመዘገበ ንግድ የለም — በንግዶች ክፍል ይመዝገቡ',
+    serviceNameLabel: 'የአገልግሎት አይነት',
+    workflowModeLabel: 'የስራ / አቅርቦት ሁነታ',
+    engagementTypeLabel: 'የስራ ስምምነት አይነት',
+    pricingModelLabel: 'የዋጋ አሰጣጥ ዘዴ',
+    listingTitleLabel: 'የዝርዝር ርዕስ',
+    listingTitlePh: 'ለምሳሌ፡ የንግድ ቧንቧ ጥገና',
+    jobDescLabel: 'የስራ ዝርዝር እና መስፈርቶች',
+    workforceDescLabel: 'የአገልግሎት / ባለሙያ መግለጫ',
+    productDescLabel: 'የምርት መግለጫ',
+    basePriceLabel: 'መነሻ ዋጋ (ETB)',
+    pricingUnitLabel: 'የዋጋ መለኪያ',
+    discountLabel: 'ቅናሽ (ETB)',
+    calloutFeeLabel: 'የጥሪ ክፍያ (ETB)',
+    depositLabel: 'ማስያዣ (ETB)',
+    optionalPh: 'አማራጭ',
+    forRentalsPh: 'ለኪራይ',
+    searchListingsPh: 'ዝርዝሮችን በርዕስ ወይም በንግድ ይፈልጉ...',
+    filterAll: 'ሁሉም',
+    filterAvailable: 'ይገኛል',
+    filterPaused: 'የቆመ',
+    filterDrafts: 'ረቂቆች',
+    noListingsOwned: 'ለንግድዎ ገና ምንም ዝርዝር አልታተመም።',
+    noListingsMatch: 'ከፍለጋዎ ጋር የሚዛመድ ዝርዝር የለም።',
+    pauseBtn: 'አቁም',
+    activateBtn: 'አንቃ',
+    searchOrdersPh: 'ትዕዛዝ #፣ ደንበኛ ወይም አድራሻ ይፈልጉ...',
+    allOrders: 'ሁሉም ትዕዛዞች',
+    pendingLabel: 'በመጠባበቅ ላይ',
+    inProgressLabel: 'በሂደት ላይ',
+    completedClosedLabel: 'የተጠናቀቁ',
+    noOrdersMatch: 'ምንም ትዕዛዝ አልተገኘም።',
+    reviewOrderTitle: 'ትዕዛዙን ይገምግሙ እና የዝግጅት / የማድረሻ ሰዓት ያረጋግጡ',
+    readyInMin: 'ዝግጁ የሚሆንበት (ደቂቃ)',
+    deliverableInMin: 'የሚደርስበት (ደቂቃ)',
+    rejectReasonPh: 'የውድቅ ምክንያት (አማራጭ)...',
+    acceptOrderBtn: 'ትዕዛዝ ተቀበል',
+    readyLabel: 'ዝግጁ',
+    deliveryLabel: 'ማድረስ',
+    paymentLabel: 'ክፍያ',
+    bookingsHeading: (n) => `የተያዙ አገልግሎቶች (${n})`,
+    pendingQuoted: 'በመጠባበቅ / ዋጋ የቀረበ',
+    confirmedLabel: 'የተረጋገጡ',
+    completedLabel: 'የተጠናቀቁ',
+    noBookingsMatch: 'ከማጣሪያው ጋር የሚዛመድ ቦታ ማስያዝ የለም።',
+    confirmBtn: 'አረጋግጥ',
+    completeBtn: 'አጠናቅቅ',
+    clientThreadsHeading: (n) => `የደንበኛ ውይይቶች (${n})`,
+    filterThreadsPh: 'ደንበኛ ወይም ትዕዛዝ # ይፈልጉ...',
+    noThreadsDesc: 'ገና የደንበኛ መልዕክቶች የሉም። ከደንበኞች የሚመጡ መልዕክቶች በቀጥታ እዚህ ይታያሉ።',
+    selectThreadHint: 'ምላሽ ለመጻፍ በግራ በኩል ያለውን ውይይት ይምረጡ።',
+    jobApplicantsHeading: (n) => `የስራ አመልካቾች (${n})`,
+    noAppsYet: 'ገና ምንም የስራ ማመልከቻ አልደረሰም።',
+    completeKycFirstTitle: 'መጀመሪያ የአቅራቢ ምዝገባን ያጠናቅቁ (ፋይዳ + የቀጥታ ካሜራ + ሰነዶች)',
+    completeKycFirstDesc:
+      'ንግድ ከመመዝገብዎ በፊት እያንዳንዱ አቅራቢ በፋይዳ መታወቂያ፣ በቀጥታ ካሜራ እና በተፈለጉ ሰነዶች መረጋገጥ አለበት።',
+    goToKycBtn: 'ወደ አቅራቢ KYC ምዝገባ ሂድ',
+    registerFormTitle: 'አዲስ የኢትዮጵያ ንግድ እና የቀጥታ ቦታ ይመዝግቡ',
+    registerFormDesc: 'ደንበኞች በቀላሉ እንዲያገኙዎት የሱቅዎን ወይም የቢሮዎን ትክክለኛ GPS ቦታ በካርታው ላይ ያስቀምጡ።',
+    bizNameLabel: 'የንግድ ስም',
+    primaryServiceLabel: 'ዋና የአገልግሎት ዘርፍ',
+    mappedDocsPrefix: 'የሚያስፈልጉ ሰነዶች:',
+    descLabel: 'መግለጫ',
+    licenseLabel: 'የንግድ ፍቃድ ቁጥር',
+    subCityLabel: 'ክፍለ ከተማ',
+    contactPhoneLabel: 'ስልክ ቁጥር',
+    landmarkLabel: 'ልዩ ምልክት / አድራሻ',
+    bizEmailLabel: 'የንግድ ኢሜይል',
+    submittingBiz: 'ንግዱን በመመዝገብ ላይ...',
+    submitBizBtn: 'ንግዱን ለማረጋገጫ አስገባ',
+    registeredStorefronts: (n) => `የተመዘገቡ ንግዶች (${n})`,
+    linkedProfilesDesc: 'ከአቅራቢ መለያዎ ጋር የተያያዙ ንቁ ንግዶች።',
+    noBizYet: 'ገና የተመዘገበ ንግድ የለም። በግራ በኩል ያለውን ቅጽ በመሙላት የመጀመሪያ ንግድዎን ይመዝግቡ።',
+    addListingBtn: '+ ዝርዝር ጨምር',
+    payoutAccountBtn: 'የክፍያ ሂሳብ',
+    listingsWord: 'ዝርዝሮች',
+    salesAccountTitle: 'የአቅራቢ የራሱ የሽያጭ ሂሳብ',
+    salesAccountDesc:
+      'ሽያጮችዎ በChapa እና Payo በቀጥታ ወደ ሂሳብዎ እንዲገቡ የባንክ፣ ቴሌብር ወይም Payo መረጃዎን ያስገቡ።',
+    noBizPayoutHint: 'መጀመሪያ ንግድ ይመዝግቡ ወይም በመገለጫ → የክፍያ ሂሳብ ስር የግል ሂሳብዎን ያዋቅሩ።',
+    selectBusinessLabel: 'ንግድ ይምረጡ',
+    settlementBankLabel: 'የክፍያ ባንክ',
+    accountNumberLabel: 'የሂሳብ ቁጥር',
+    accountHolderLabel: 'የሂሳብ ባለቤት ስም',
+    telebirrWalletLabel: 'የቴሌብር ቁጥር',
+    payoHandleLabel: 'የPayo መለያ',
+    preferredGatewayLabel: 'ተመራጭ የክፍያ መንገድ',
+    bothGateways: 'ሁለቱም Chapa እና Payo',
+    chapaSplitPay: 'Chapa ክፍያ',
+    payoDirect: 'Payo ቀጥታ',
+    savingPayout: 'ሂሳብ በማስቀመጥ ላይ...',
+    saveBusinessAccountBtn: 'የንግድ የሽያጭ ሂሳቤን አስቀምጥ',
+    ledgerHeading: (n) => `የChapa እና Payo ክፍያ መዝገብ (${n})`,
+    ledgerAdminDesc: 'ወደ አቅራቢዎች የተላከውን የተጣራ ገቢ እና የመድረኩን ኮሚሽን ያሳያል።',
+    ledgerProviderDesc: 'በቀጥታ ወደ እርስዎ ሂሳብ የተላለፉ የተረጋገጡ ክፍያዎችን ያሳያል።',
+    filterTxPh: 'የግብይት መለያ ወይም ጌትዌይ ይፈልጉ...',
+    noTxYet: 'ገና ምንም የChapa ወይም Payo ክፍያ አልተመዘገበም።',
+    openPaymentDetails: 'የክፍያ ዝርዝር ክፈት',
+    detailsBtn: 'ዝርዝር',
   },
-  PAYOUTS: {
-    title: 'Sales Account & Payout Ledger',
-    subtitle: 'Bind your Ethiopian bank, Telebirr, or Payo payout account and audit net settlements.',
-    group: 'Business & Finance',
-  },
-  REGISTER: {
-    title: 'Businesses & Locations',
-    subtitle: 'Register verified Ethiopian storefronts and manage live OpenStreetMap pins.',
-    group: 'Business & Finance',
-  },
-  PROVIDER_KYC: {
-    title: 'Provider KYC & Verification',
-    subtitle: 'Complete Fayda ID verification, live camera liveness, and category document uploads.',
-    group: 'Trust & Verification',
-  },
-  PEER_VOUCH: {
-    title: 'Authenticate Peer (QR)',
-    subtitle: 'Scan or paste a joining provider’s 10-minute QR token to vouch for onboarding.',
-    group: 'Trust & Verification',
-  },
-  APPROVALS: {
-    title: 'Provider Approvals Queue',
-    subtitle: 'Inspect peer-authenticated KYC packages and grant or revoke provider authority.',
-    group: 'Trust & Verification',
+  om: {
+    unauthTitle: 'Iddoo Hojii Tajaajila Kennituu',
+    unauthDesc:
+      'Haala Barbaadaa fi Kennituu gidduutti jijjiiruuf, mirkaneessa Fayda xumuruuf, daldala galmeessuu fi ajaja bulchuuf seeni ykn galmaa’i.',
+    signIn: 'Seeni',
+    signUpProvider: 'Akka Kennituutti Galmaa’i',
+    workspaceMode: 'Haala Iddoo Hojii',
+    portalMenu: 'Baafata Poortaalii',
+    closeMenuAria: 'Baafata cufi',
+    discovererShort: '1. Barbaadaa',
+    providerShort: '2. Kennituu',
+    verificationLabel: 'Mirkaneessa',
+    livePin: 'Iddoo GPS Kallattii',
+    updatedAt: 'Haaromsame',
+    syncingGps: 'GPS haaromsaa jira...',
+    refreshing: 'Haaromsaa jira...',
+    newListingShort: 'Tarree Haaraa',
+    myBusinesses: 'Daldala Koo',
+    publishedListings: 'Tarreewwan Maxxanfaman',
+    activeWord: 'hojiirra',
+    grossVolume: 'Ida’ama Gurgurtaa',
+    netSettlement: 'Galii Qulqulluu Kennituu',
+    loadingBody: 'Iddoo hojii, galmee, ajaja fi kaffaltii kee fe’aa jira...',
+    paymentDetailsBtn: 'Bal’ina Kaffaltii',
+    liveChatBtn: 'Haasa’aa Kallattii',
+    liveChatContractsBtn: 'Haasa’aa & Waliigaltee',
+    vouchHeading: 'Kennituu Haaraa Mirkaneessi (QR Daqiiqaa 10 Sakatta’i)',
+    vouchTenurePrefix: 'Fayyadamtoonni yoo xiqqaate guyyoota',
+    vouchTenureSuffix:
+      '(~ji’a 1) galmaa’an (ykn gahee addaa qaban) koodii QR daqiiqaa 10 sakatta’uun kennituu haaraaf ragaa bahuu danda’u.',
+    eligibleEarly: 'Hayyamame (Gahee Addaa Adminii)',
+    eligibleTenure: (days, min) => `Ni danda’ama (guyyaa ${days} >= ${min})`,
+    notEligible: 'Ragaa bahuuf ammallee hin geenye',
+    stopQrCamera: 'Kaameeraa QR Dhaabi',
+    startQrCamera: 'QR Sakatta’uuf Kaameeraa Bani',
+    pasteQrHeading: 'Ykn Koodii QR Kallattiin Galchi',
+    pasteQrDesc:
+      'Yoo kaameeraan hin jirre, yeroon daqiiqaa 10 osoo hin darbin koodii NY-VOUCH-... asitti maxxansi.',
+    pasteQrPlaceholder: 'Koodii NY-VOUCH-... maxxansi',
+    verifyingQr: 'Mirkaneessaa jira...',
+    authForwardBtn: 'Kennituu Mirkaneessiitii Hayyama Xumuraaf Ergi',
+    vouchRecorded: 'Mirkaneessi Hiriyaa Galmaa’eera',
+    approvalsHeading: (n) => `Tarree Hayyama Xumuraa (${n})`,
+    approvalsDesc: 'Sanadoonni KYC QRn mirkanaa’an murtoo xumuraaf asitti mul’atu.',
+    refreshQueue: 'Tarree Haaromsi',
+    loadingApprovals: 'Galmeewwan kennitootaa fe’aa jira...',
+    noApprovals: 'Galmeen hayyama eeggatu hin jiru.',
+    approveBtn: 'Kennituu Hayyami',
+    reApproveBtn: 'Irra Deebi’ii Hayyami',
+    revokeBtn: 'Hayyama Haqi',
+    rejectBtn: 'Kuffisi',
+    approveNotePh: 'Yaada dabalataa (dirqama miti)...',
+    revokeNotePh: 'Sababa haquu...',
+    collapseForm: 'Unka Cufi',
+    publishEngineTitle: 'Tarree Haaraa Maxxansi (Gatii Dirqamaa)',
+    publishEngineDesc: 'Daldalawwan mirkanaa’an gatii ETB ifaa qaban qofatu tajaajila maxxansuu danda’a.',
+    businessProfileLabel: 'Profaayila Daldalaa',
+    noBizOption: 'Daldalli galmaa’e hin jiru — jalqaba galmeessi',
+    serviceNameLabel: 'Gosa Tajaajilaa',
+    workflowModeLabel: 'Haala Hojii / Ergaa',
+    engagementTypeLabel: 'Gosa Waliigaltee Hojii',
+    pricingModelLabel: 'Akkaataa Gatii',
+    listingTitleLabel: 'Mata-duree Tarree',
+    listingTitlePh: 'Fkn: Suphaa Ujummoo Daldalaa',
+    jobDescLabel: 'Ibsa Hojii fi Ulaagaalee',
+    workforceDescLabel: 'Ibsa Tajaajilaa / Ogummaa',
+    productDescLabel: 'Ibsa Oomishaa',
+    basePriceLabel: 'Gatii Ka’umsaa (ETB)',
+    pricingUnitLabel: 'Safartuu Gatii',
+    discountLabel: 'Hir’ifama (ETB)',
+    calloutFeeLabel: 'Kaffaltii Waamichaa (ETB)',
+    depositLabel: 'Qabsiisa (ETB)',
+    optionalPh: 'Dirqama miti',
+    forRentalsPh: 'Kireessuuf',
+    searchListingsPh: 'Mata-duree, gosa ykn daldalaan barbaadi...',
+    filterAll: 'Hunda',
+    filterAvailable: 'Ni argama',
+    filterPaused: 'Dhaabbate',
+    filterDrafts: 'Wixinee',
+    noListingsOwned: 'Daldala keetiif tarreen maxxanfame hin jiru.',
+    noListingsMatch: 'Tarreen barbaacha keetiin wal-simu hin jiru.',
+    pauseBtn: 'Dhaabi',
+    activateBtn: 'Bani',
+    searchOrdersPh: 'Lakkoofsa ajajaa, maamila ykn teessoon barbaadi...',
+    allOrders: 'Ajaja Hunda',
+    pendingLabel: 'Eeggataa',
+    inProgressLabel: 'Adeemsarra',
+    completedClosedLabel: 'Xumurame',
+    noOrdersMatch: 'Ajajni calaltuu keetiin wal-simu hin jiru.',
+    reviewOrderTitle: 'Gaaffii Ajajaa Ilaaliitii Yeroo Qophii & Ergaa Mirkaneessi',
+    readyInMin: 'Yeroo qophii (daq)',
+    deliverableInMin: 'Yeroo gahumsaa (daq)',
+    rejectReasonPh: 'Sababa diduu (dirqama miti)...',
+    acceptOrderBtn: 'Ajaja Fudhadhu',
+    readyLabel: 'Qophaa’e',
+    deliveryLabel: 'Ergaa',
+    paymentLabel: 'Kaffaltii',
+    bookingsHeading: (n) => `Qabannaa Tajaajilaa Sagantaa (${n})`,
+    pendingQuoted: 'Eeggataa / Gatii Dhiyaate',
+    confirmedLabel: 'Mirkanaa’e',
+    completedLabel: 'Xumurame',
+    noBookingsMatch: 'Qabannaan calaltuu kanaan wal-simu hin jiru.',
+    confirmBtn: 'Mirkaneessi',
+    completeBtn: 'Xumuri',
+    clientThreadsHeading: (n) => `Haasa’aa Maamiltootaa (${n})`,
+    filterThreadsPh: 'Maamila ykn ajaja # calali...',
+    noThreadsDesc: 'Ergaan maamilaa hin jiru. Ergaawwan haaraan kallattiin asitti mul’atu.',
+    selectThreadHint: 'Deebisuuf haasa’aa bitaa irraa filadhu.',
+    jobApplicantsHeading: (n) => `Iyyattoota Hojii (${n})`,
+    noAppsYet: 'Iyyannoon hojii ammallee hin geenye.',
+    completeKycFirstTitle: 'Jalqaba Galmee Kennituu Xumuri (Fayda + Kaameeraa + Sanadoota)',
+    completeKycFirstDesc:
+      'Daldala qabaachuun dura fayyadamaan hundi Eenyummaa Fayda, kaameeraa kallattii fi sanadoota barbachisoo galchuu qaba.',
+    goToKycBtn: 'Gara Galmee Kennituu Deemi',
+    registerFormTitle: 'Daldala Itoophiyaa Haaraa fi Iddoo Kallattii Galmeessi',
+    registerFormDesc: 'Maamiltoonni salphaatti akka si argataniif iddoo sirrii OpenStreetMap irratti qabsiisi.',
+    bizNameLabel: 'Maqaa Daldalaa',
+    primaryServiceLabel: 'Tajaajila Ijoo',
+    mappedDocsPrefix: 'Sanadoota Barbaachisan:',
+    descLabel: 'Ibsa',
+    licenseLabel: 'Lakkoofsa Hayyamaa',
+    subCityLabel: 'Kutaa Magaalaa',
+    contactPhoneLabel: 'Lakkoofsa Bilbilaa',
+    landmarkLabel: 'Mallattoo Iddoo',
+    bizEmailLabel: 'Imeeyilii Daldalaa',
+    submittingBiz: 'Daldala galmeessaa jira...',
+    submitBizBtn: 'Mirkaneessaaf Daldala Galchi',
+    registeredStorefronts: (n) => `Daldalaawwan Galmaa’an (${n})`,
+    linkedProfilesDesc: 'Profaayiloota daldalaa akkaawuntii keetti hidhaman.',
+    noBizYet: 'Daldalli galmaa’e hin jiru. Daldala kee jalqabaa galmeessuuf unka bitaa guuti.',
+    addListingBtn: '+ Tarree Dabali',
+    payoutAccountBtn: 'Akkaawuntii Kaffaltii',
+    listingsWord: 'tarreewwan',
+    salesAccountTitle: 'Akkaawuntii Gurgurtaa Dhuunfaa Kennituu',
+    salesAccountDesc:
+      'Gurgurtaan kee karaa Chapa fi Payo kallattiin akka siif galu baankii, Telebirr ykn Payo kee qindeessi.',
+    noBizPayoutHint:
+      'Akkaawuntii kaffaltii hidhuuf jalqaba daldala galmeessi ykn Profaayila keessatti akkaawuntii dhuunfaa qindeessi.',
+    selectBusinessLabel: 'Daldala Filadhu',
+    settlementBankLabel: 'Baankii Kaffaltii',
+    accountNumberLabel: 'Lakkoofsa Herregaa',
+    accountHolderLabel: 'Maqaa Abbaa Herregaa',
+    telebirrWalletLabel: 'Lakkoofsa Telebirr',
+    payoHandleLabel: 'Handle Payo',
+    preferredGatewayLabel: 'Karaa Kaffaltii Filatamaa',
+    bothGateways: 'Lamaanuu Chapa & Payo',
+    chapaSplitPay: 'Chapa Split Pay',
+    payoDirect: 'Payo Kallattii',
+    savingPayout: 'Akkaawuntii olkaa’aa jira...',
+    saveBusinessAccountBtn: 'Akkaawuntii Gurgurtaa Daldala Koo Olkaa’i',
+    ledgerHeading: (n) => `Galmee Kaffaltii Chapa & Payo (${n})`,
+    ledgerAdminDesc: 'Gurgurtaa qulqulluu gara kennitootaa fi koomishinii sirnaa mul’isa.',
+    ledgerProviderDesc: 'Kaffaltiiwwan mirkanaa’oo kallattiin gara akkaawuntii keetii galan mul’isa.',
+    filterTxPh: 'Tx ref ykn gateway calali...',
+    noTxYet: 'Kaffaltiin Chapa ykn Payo galmaa’e ammallee hin jiru.',
+    openPaymentDetails: 'Bal’ina Kaffaltii Bani',
+    detailsBtn: 'Bal’ina',
   },
 };
 
@@ -201,6 +941,9 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
   onEditListing,
   onSwitchToDiscover,
 }) => {
+  const t = TRANSLATIONS[language].business;
+  const tc = TRANSLATIONS[language].common;
+  const copy = PORTAL_COPY[language];
   const { firebaseUser, dbUser, isAdmin, refreshProfile, openAuthModal, authFetch } = useAuth();
   const activeCategories = useMemo(
     () => categories.filter((c) => c.status === 'ACTIVE'),
@@ -217,7 +960,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
   const [paymentTransactions, setPaymentTransactions] = useState<PaymentTransactionRecord[]>([]);
   const [banks, setBanks] = useState<BankDirectoryItem[]>([]);
   const [payoutBizId, setPayoutBizId] = useState<number>(0);
-  const [payoutBankCode, setPayoutBankCode] = useState('130');
+  const [payoutBankCode, setPayoutBankCode] = useState('128');
   const [payoutBankName, setPayoutBankName] = useState('Commercial Bank of Ethiopia (CBE)');
   const [payoutAccountNumber, setPayoutAccountNumber] = useState('');
   const [payoutAccountName, setPayoutAccountName] = useState('');
@@ -523,7 +1266,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
     if (ownedBusinesses.length > 0 && !ownedBusinesses.some((b) => b.id === payoutBizId)) {
       const firstBiz = ownedBusinesses[0];
       setPayoutBizId(firstBiz.id);
-      setPayoutBankCode(firstBiz.payoutBankCode || '130');
+      setPayoutBankCode(firstBiz.payoutBankCode || '128');
       setPayoutBankName(firstBiz.payoutBankName || 'Commercial Bank of Ethiopia (CBE)');
       setPayoutAccountNumber(firstBiz.payoutAccountNumber || '');
       setPayoutAccountName(firstBiz.payoutAccountName || firstBiz.businessName);
@@ -1058,7 +1801,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
     setPayoutBizId(bizId);
     const biz = ownedBusinesses.find((b) => b.id === bizId);
     if (!biz) return;
-    setPayoutBankCode(biz.payoutBankCode || '130');
+    setPayoutBankCode(biz.payoutBankCode || '128');
     setPayoutBankName(biz.payoutBankName || 'Commercial Bank of Ethiopia (CBE)');
     setPayoutAccountNumber(biz.payoutAccountNumber || '');
     setPayoutAccountName(biz.payoutAccountName || biz.businessName);
@@ -1213,11 +1956,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
             <Briefcase className="h-6 w-6" />
           </div>
           <h1 className="mt-4 font-display text-2xl font-bold text-[#172B3A]">
-            Service Provider Workspace
+            {copy.unauthTitle}
           </h1>
           <p className="mt-2 text-sm text-[#172B3A]/70">
-            Sign in or create an account to switch between Discoverer and Provider modes, complete
-            Fayda ID verification, register your business, and manage orders &amp; payouts.
+            {copy.unauthDesc}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             {onSwitchToDiscover && (
@@ -1227,7 +1969,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[#172B3A]/20 bg-[#F4F6F5] px-4 py-2.5 text-xs font-semibold text-[#172B3A] hover:bg-white"
               >
                 <Compass className="h-4 w-4 text-[#176B52]" />
-                1. View as Discoverer
+                {t.viewAsDiscoverer}
               </button>
             )}
             <button
@@ -1235,14 +1977,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               onClick={() => openAuthModal('signin')}
               className="min-h-[42px] rounded-lg border border-[#172B3A]/20 bg-white px-5 py-2.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
             >
-              Sign In
+              {copy.signIn}
             </button>
             <button
               type="button"
               onClick={() => openAuthModal('signup')}
               className="min-h-[42px] rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641]"
             >
-              Sign Up as Provider
+              {copy.signUpProvider}
             </button>
           </div>
         </div>
@@ -1260,50 +2002,50 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
   const navGroups: Array<{ heading: string; items: NavItem[] }> = [
     {
-      heading: 'Storefront & Operations',
+      heading: t.sectionStorefront,
       items: [
-        { id: 'CATALOG', label: 'Catalog & Pricing', icon: Package, count: portalListings.length },
+        { id: 'CATALOG', label: t.tabCatalog, icon: Package, count: portalListings.length },
         {
           id: 'ORDERS',
-          label: 'Orders',
+          label: t.tabOrders,
           icon: ShoppingBag,
           count: orders.length,
           highlightCount: pendingOrdersCount > 0,
         },
-        { id: 'BOOKINGS', label: 'Bookings & Contracts', icon: CalendarCheck, count: bookings.length },
-        { id: 'MESSAGES', label: 'Messages & Live Chat', icon: MessageSquare, count: threads.length },
-        { id: 'RECRUITMENT', label: 'Recruitment', icon: Users, count: applications.length },
+        { id: 'BOOKINGS', label: t.tabBookings, icon: CalendarCheck, count: bookings.length },
+        { id: 'MESSAGES', label: t.tabMessages, icon: MessageSquare, count: threads.length },
+        { id: 'RECRUITMENT', label: t.tabRecruitment, icon: Users, count: applications.length },
       ],
     },
     {
-      heading: 'Business & Finance',
+      heading: t.sectionFinance,
       items: [
         {
           id: 'PAYOUTS',
-          label: 'Sales & Payout Ledger',
+          label: t.tabPayouts,
           icon: Wallet,
           count: paymentTransactions.length,
         },
         {
           id: 'REGISTER',
-          label: 'Businesses & Locations',
+          label: t.tabRegister,
           icon: Building2,
           count: ownedBusinesses.length,
         },
       ],
     },
     {
-      heading: 'Verification & Trust',
+      heading: t.sectionTrust,
       items: [
         ...(!isKycVerified
-          ? [{ id: 'PROVIDER_KYC' as BusinessPortalTab, label: 'Provider KYC & QR', icon: ShieldCheck }]
+          ? [{ id: 'PROVIDER_KYC' as BusinessPortalTab, label: t.tabKyc, icon: ShieldCheck }]
           : []),
-        { id: 'PEER_VOUCH', label: 'Authenticate Peer (QR)', icon: QrCode },
+        { id: 'PEER_VOUCH', label: t.tabPeerVouch, icon: QrCode },
         ...(canApproveProviders
           ? [
               {
                 id: 'APPROVALS' as BusinessPortalTab,
-                label: 'Provider Approvals',
+                label: t.tabApprovals,
                 icon: UserCheck,
                 count: approvalsQueue.length > 0 ? approvalsQueue.length : undefined,
               },
@@ -1313,7 +2055,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
     },
   ];
 
-  const activeMeta = SECTION_META[tab] || SECTION_META.CATALOG;
+  const activeMeta = SECTION_META_I18N[language][tab] || SECTION_META_I18N[language].CATALOG;
   const kycStatusLabel = providerReg?.status || dbUser?.providerVerificationStatus || 'UNREGISTERED';
 
   const selectTab = (next: BusinessPortalTab) => {
@@ -1323,10 +2065,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
   const renderSidebarBody = () => (
     <div className="flex h-full flex-col bg-white">
-      {/* Two-Option Workspace Switcher: 1. View as Discoverer | 2. View as a Provider */}
+      {/* Two-Option Workspace Switcher */}
       <div className="border-b border-[#172B3A]/10 p-4">
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#172B3A]/50">
-          Workspace Mode
+          {copy.workspaceMode}
         </p>
         <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-[#172B3A]/10 bg-[#F4F6F5] p-1">
           <button
@@ -1338,20 +2080,20 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
             className="flex min-h-[38px] items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-semibold text-[#172B3A]/80 transition-colors hover:bg-white hover:text-[#172B3A] whitespace-nowrap"
           >
             <Compass className="h-3.5 w-3.5 shrink-0 text-[#176B52]" />
-            <span>1. View as Discoverer</span>
+            <span>{t.viewAsDiscoverer}</span>
           </button>
           <button
             type="button"
             className="flex min-h-[38px] items-center gap-2 rounded-md bg-[#176B52] px-3 py-2 text-left text-xs font-semibold text-white whitespace-nowrap"
           >
             <Briefcase className="h-3.5 w-3.5 shrink-0" />
-            <span>2. View as a Provider</span>
+            <span>{t.viewAsProvider}</span>
           </button>
         </div>
       </div>
 
       {/* Grouped Navigation */}
-      <nav aria-label="Business Portal sections" className="flex-1 space-y-5 overflow-y-auto p-3">
+      <nav aria-label={t.portalTitle} className="flex-1 space-y-5 overflow-y-auto p-3">
         {navGroups.map((group) => (
           <div key={group.heading} className="space-y-1">
             <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#172B3A]/45">
@@ -1402,7 +2144,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       {/* Sidebar Footer: Live Provider Status & GPS Broadcast */}
       <div className="border-t border-[#172B3A]/10 bg-[#F4F6F5]/75 p-4 space-y-3 text-xs">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-medium text-[#172B3A]/70">Verification</span>
+          <span className="font-medium text-[#172B3A]/70">{copy.verificationLabel}</span>
           <span
             className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold ${statusToneClass(
               kycStatusLabel
@@ -1416,13 +2158,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
           <div className="space-y-0.5 font-mono text-[11px] text-[#172B3A]/70 tabular-nums">
             <p className="flex items-center gap-1.5 font-sans text-[11px] font-medium text-[#172B3A]/80">
               <Radio className="h-3.5 w-3.5 shrink-0 text-[#176B52]" />
-              Live Service Pin
+              {copy.livePin}
             </p>
             <p>
               {Number(providerReg.latitude).toFixed(5)}, {Number(providerReg.longitude).toFixed(5)}
             </p>
             <p className="text-[10px] text-[#172B3A]/55">
-              Updated {new Date(providerReg.lastLocationUpdatedAt).toLocaleTimeString()}
+              {copy.updatedAt} {new Date(providerReg.lastLocationUpdatedAt).toLocaleTimeString()}
             </p>
           </div>
         )}
@@ -1434,7 +2176,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
           className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#176B52] hover:bg-emerald-50/70 disabled:opacity-50 whitespace-nowrap"
         >
           <Navigation className="h-3.5 w-3.5 shrink-0" />
-          <span>{pingingLocation ? 'Syncing GPS...' : 'Broadcast GPS Now'}</span>
+          <span>{pingingLocation ? copy.syncingGps : t.broadcastGps}</span>
         </button>
       </div>
     </div>
@@ -1457,13 +2199,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
           <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#172B3A]/10 px-4 py-3">
               <span className="font-display text-sm font-bold text-[#172B3A]">
-                Business Portal Menu
+                {copy.portalMenu}
               </span>
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-[#172B3A]/70 hover:bg-[#F4F6F5]"
-                aria-label="Close sidebar menu"
+                aria-label={copy.closeMenuAria}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1484,7 +2226,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 py-1.5 text-xs font-semibold text-[#172B3A] whitespace-nowrap shrink-0"
             >
               <Menu className="h-4 w-4 text-[#176B52]" />
-              <span>Portal Menu</span>
+              <span>{copy.portalMenu}</span>
             </button>
             <button
               type="button"
@@ -1493,7 +2235,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#176B52] whitespace-nowrap shrink-0"
             >
               <Navigation className="h-3.5 w-3.5" />
-              <span>{pingingLocation ? 'Syncing...' : 'Broadcast GPS'}</span>
+              <span>{pingingLocation ? copy.syncingGps : t.broadcastGps}</span>
             </button>
           </div>
           <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#172B3A]/10 bg-[#F4F6F5] p-1">
@@ -1503,14 +2245,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               className="flex min-h-[34px] items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold text-[#172B3A]/80 hover:bg-white"
             >
               <Compass className="h-3.5 w-3.5 text-[#176B52]" />
-              <span>1. Discoverer</span>
+              <span>{copy.discovererShort}</span>
             </button>
             <button
               type="button"
               className="flex min-h-[34px] items-center justify-center gap-1.5 rounded-md bg-[#176B52] px-2 py-1 text-[11px] font-semibold text-white"
             >
               <Briefcase className="h-3.5 w-3.5" />
-              <span>2. Provider</span>
+              <span>{copy.providerShort}</span>
             </button>
           </div>
         </div>
@@ -1520,7 +2262,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#172B3A]/55">
-                Business Portal / {activeMeta.group} /{' '}
+                {t.portalTitle} / {activeMeta.group} /{' '}
                 <span className="font-semibold text-[#176B52]">{activeMeta.title}</span>
               </p>
               <h1 className="mt-0.5 font-display text-xl font-bold tracking-tight text-[#172B3A] sm:text-2xl">
@@ -1542,7 +2284,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 <RefreshCw
                   className={`h-3.5 w-3.5 text-[#172B3A]/70 ${refreshing ? 'animate-spin' : ''}`}
                 />
-                <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
+                <span>{refreshing ? copy.refreshing : tc.refresh}</span>
               </button>
 
               {tab === 'CATALOG' ? (
@@ -1558,12 +2300,12 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   {catalogComposerOpen ? (
                     <>
                       <X className="h-3.5 w-3.5" />
-                      <span>Hide Composer</span>
+                      <span>{t.closeComposer}</span>
                     </>
                   ) : (
                     <>
                       <Plus className="h-3.5 w-3.5" />
-                      <span>Publish New Listing</span>
+                      <span>{t.newListingBtn}</span>
                     </>
                   )}
                 </button>
@@ -1577,7 +2319,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] whitespace-nowrap shrink-0"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>New Listing</span>
+                  <span>{copy.newListingShort}</span>
                 </button>
               )}
             </div>
@@ -1586,32 +2328,32 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
         {/* Architectural 4-Column Metric Strip */}
         <section
-          aria-label="Business metrics summary"
+          aria-label={t.portalTitle}
           className="grid grid-cols-2 border-b border-[#172B3A]/10 bg-white xl:grid-cols-4 divide-y xl:divide-y-0 xl:divide-x divide-[#172B3A]/10"
         >
           <div className="px-3.5 py-3 sm:px-8">
-            <p className="text-[11px] font-medium text-[#172B3A]/60">My Businesses</p>
+            <p className="text-[11px] font-medium text-[#172B3A]/60">{copy.myBusinesses}</p>
             <p className="mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#172B3A]">
               {ownedBusinesses.length}
             </p>
           </div>
           <div className="px-3.5 py-3 sm:px-8">
-            <p className="text-[11px] font-medium text-[#172B3A]/60">Published Listings</p>
+            <p className="text-[11px] font-medium text-[#172B3A]/60">{copy.publishedListings}</p>
             <p className="mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#172B3A]">
               {portalListings.length}
               <span className="ml-1.5 font-sans text-[11px] font-medium text-[#176B52]">
-                · {availableListingsCount} active
+                · {availableListingsCount} {copy.activeWord}
               </span>
             </p>
           </div>
           <div className="px-3.5 py-3 sm:px-8">
-            <p className="text-[11px] font-medium text-[#172B3A]/60">Gross Merchant Volume</p>
+            <p className="text-[11px] font-medium text-[#172B3A]/60">{copy.grossVolume}</p>
             <p className="mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#172B3A]">
               {formatEtb(totalGross)}
             </p>
           </div>
           <div className="px-3.5 py-3 sm:px-8">
-            <p className="text-[11px] font-medium text-[#172B3A]/60">Net Provider Settlement</p>
+            <p className="text-[11px] font-medium text-[#172B3A]/60">{copy.netSettlement}</p>
             <p className="mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums text-[#176B52]">
               {formatEtb(totalNet)}
             </p>
@@ -1623,7 +2365,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
           {portalLoading && ownedBusinesses.length === 0 && (
             <div className="flex items-center gap-2.5 rounded-xl border border-[#172B3A]/10 bg-white px-4 py-3 text-xs text-[#172B3A]/75">
               <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
-              <span>Loading your provider workspace, catalog, orders, and payouts...</span>
+              <span>{copy.loadingBody}</span>
             </div>
           )}
           {tab === 'PROVIDER_KYC' && (
@@ -1648,13 +2390,12 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 <div className="border-b border-[#172B3A]/10 pb-3">
                   <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#172B3A]">
                     <QrCode className="h-5 w-5 text-[#176B52]" />
-                    Authenticate New Service Provider (Scan 10-Min QR)
+                    {copy.vouchHeading}
                   </h2>
                   <p className="mt-1 text-xs text-[#172B3A]/65">
-                    Active users registered for at least{' '}
-                    <strong>{governance.minAccountAgeDays} days (~1 month)</strong> (or holding an
-                    Admin-configured early voucher role) can vouch for a joining provider via their
-                    10-minute QR voucher.
+                    {copy.vouchTenurePrefix}{' '}
+                    <strong>{governance.minAccountAgeDays}</strong>{' '}
+                    {copy.vouchTenureSuffix}
                   </p>
                 </div>
 
@@ -1670,9 +2411,12 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       <Clock className="h-3.5 w-3.5 text-[#176B52]" />
                       {voucherEligibility.eligible
                         ? voucherEligibility.exceptional
-                          ? 'Eligible (Admin Exceptional Early Voucher Role Active)'
-                          : `Eligible (${voucherEligibility.accountAgeDays} days tenure >= ${governance.minAccountAgeDays} days)`
-                        : 'Not Yet Eligible to Vouch'}
+                          ? copy.eligibleEarly
+                          : copy.eligibleTenure(
+                              voucherEligibility.accountAgeDays,
+                              governance.minAccountAgeDays
+                            )
+                        : copy.notEligible}
                     </p>
                     {voucherEligibility.reason && (
                       <p className="text-[11px] opacity-85">{voucherEligibility.reason}</p>
@@ -1687,7 +2431,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#125641]"
                   >
                     <Camera className="h-4 w-4" />
-                    {scanningCamera ? 'Stop QR Camera Scanner' : 'Open Camera to Scan Provider QR'}
+                    {scanningCamera ? copy.stopQrCamera : copy.startQrCamera}
                   </button>
 
                   {scanningCamera && (
@@ -1702,12 +2446,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               <div className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-5 sm:p-6 lg:col-span-6">
                 <div className="border-b border-[#172B3A]/10 pb-3">
                   <h3 className="font-display text-base font-bold text-[#172B3A]">
-                    Or Paste Provider QR Token Directly
+                    {copy.pasteQrHeading}
                   </h3>
                   <p className="mt-1 text-xs text-[#172B3A]/65">
-                    If scanning from another screen or without a camera, paste the applicant&apos;s{' '}
-                    <span className="font-mono">NY-VOUCH-...</span> code before the 10-minute timer
-                    expires.
+                    {copy.pasteQrDesc}
                   </p>
                 </div>
 
@@ -1723,7 +2465,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     required
                     value={qrInputToken}
                     onChange={(e) => setQrInputToken(e.target.value)}
-                    placeholder="Paste NY-VOUCH-... token or JSON QR payload"
+                    placeholder={copy.pasteQrPlaceholder}
                     className="h-11 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 font-mono text-xs"
                   />
                   <button
@@ -1732,9 +2474,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#172B3A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#172B3A]/90 disabled:opacity-50"
                   >
                     {vouchSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {vouchSubmitting
-                      ? 'Verifying Eligibility & QR...'
-                      : 'Authenticate Provider & Forward for Final Approval'}
+                    {vouchSubmitting ? copy.verifyingQr : copy.authForwardBtn}
                   </button>
                 </form>
 
@@ -1749,12 +2489,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   <div className="flex items-start gap-2 rounded-lg border border-[#176B52]/30 bg-emerald-50 p-4 text-xs text-[#172B3A]">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#176B52]" />
                     <div>
-                      <p className="font-bold text-[#176B52]">Peer Authentication Recorded</p>
+                      <p className="font-bold text-[#176B52]">{copy.vouchRecorded}</p>
                       <p className="mt-1">
-                        <strong>{vouchResult.fullName}</strong> is now{' '}
-                        <span className="font-mono font-bold">{vouchResult.status}</span> (vouched
-                        by {vouchResult.vouchedByName}). Authorized Approvers can now inspect final
-                        data and approve activation.
+                        <strong>{vouchResult.fullName}</strong> ·{' '}
+                        <span className="font-mono font-bold">{vouchResult.status}</span> (
+                        {vouchResult.vouchedByName})
                       </p>
                     </div>
                   </div>
@@ -1768,11 +2507,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#172B3A]/10 bg-white p-4 text-xs">
                 <div>
                   <h2 className="font-display text-base font-bold text-[#172B3A]">
-                    Role-Gated Final Provider Approvals Queue ({approvalsQueue.length})
+                    {copy.approvalsHeading(approvalsQueue.length)}
                   </h2>
                   <p className="text-[#172B3A]/65">
-                    Final applicant KYC data is visible here only after peer QR authentication
-                    succeeds (or first-user Admin bootstrap).
+                    {copy.approvalsDesc}
                   </p>
                 </div>
                 <button
@@ -1782,18 +2520,18 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60 whitespace-nowrap"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loadingApprovals ? 'animate-spin' : ''}`} />
-                  {loadingApprovals ? 'Refreshing...' : 'Refresh Queue'}
+                  {loadingApprovals ? copy.refreshing : copy.refreshQueue}
                 </button>
               </div>
 
               {loadingApprovals ? (
                 <div className="flex items-center justify-center gap-2 rounded-xl border border-[#172B3A]/10 bg-white p-10 text-xs text-[#172B3A]/65">
                   <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
-                  <span>Loading peer-authenticated provider registrations...</span>
+                  <span>{copy.loadingApprovals}</span>
                 </div>
               ) : approvalsQueue.length === 0 ? (
                 <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-xs text-[#172B3A]/60">
-                  No provider registrations are currently awaiting final role approval.
+                  {copy.noApprovals}
                 </div>
               ) : (
                 approvalsQueue.map((reg) => {
@@ -1847,8 +2585,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             }
                             placeholder={
                               reg.status === 'VERIFIED'
-                                ? 'Optional revocation reason...'
-                                : 'Optional approval note...'
+                                ? copy.revokeNotePh
+                                : copy.approveNotePh
                             }
                             className="h-9 min-w-0 flex-1 sm:flex-none rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                           />
@@ -1864,7 +2602,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               ) : (
                                 <ShieldOff className="h-3.5 w-3.5" />
                               )}
-                              Revoke Authority
+                              {copy.revokeBtn}
                             </button>
                           ) : reg.status === 'REJECTED' || reg.status === 'REVOKED' ? (
                             <button
@@ -1878,7 +2616,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               ) : (
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                               )}
-                              Re-Approve Provider
+                              {copy.reApproveBtn}
                             </button>
                           ) : (
                             <>
@@ -1893,7 +2631,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 ) : (
                                   <CheckCircle2 className="h-3.5 w-3.5" />
                                 )}
-                                Approve Provider
+                                {copy.approveBtn}
                               </button>
                               <button
                                 type="button"
@@ -1904,7 +2642,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 {busyKey === `reg-${reg.id}-REJECTED` && (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 )}
-                                Reject
+                                {copy.rejectBtn}
                               </button>
                             </>
                           )}
@@ -1990,10 +2728,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     <div>
                       <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#172B3A]">
                         <Plus className="h-4 w-4 text-[#176B52]" />
-                        Publish Listing (Mandatory Pricing Engine)
+                        {copy.publishEngineTitle}
                       </h2>
                       <p className="mt-0.5 text-xs text-[#172B3A]/60">
-                        Only approved businesses with upfront ETB pricing can publish active services.
+                        {copy.publishEngineDesc}
                       </p>
                     </div>
                     {portalListings.length > 0 && (
@@ -2002,7 +2740,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         onClick={() => setCatalogComposerOpen(false)}
                         className="rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
                       >
-                        Collapse Form
+                        {copy.collapseForm}
                       </button>
                     )}
                   </div>
@@ -2010,7 +2748,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Business Profile
+                        {copy.businessProfileLabel}
                       </label>
                       <select
                         value={selectedBizId}
@@ -2030,7 +2768,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       >
                         {ownedBusinesses.length === 0 ? (
                           <option value={0}>
-                            No registered business yet — register in Businesses
+                            {copy.noBizOption}
                           </option>
                         ) : (
                           ownedBusinesses.map((b) => (
@@ -2044,7 +2782,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Service Name (Dynamic)
+                        {copy.serviceNameLabel}
                       </label>
                       <select
                         value={listingCategoryId}
@@ -2070,7 +2808,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Fulfillment / Workflow Mode
+                        {copy.workflowModeLabel}
                       </label>
                       <select
                         value={listingType}
@@ -2101,7 +2839,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        {isWorkforceMode ? 'Engagement Type' : 'Pricing Model'}
+                        {isWorkforceMode ? copy.engagementTypeLabel : copy.pricingModelLabel}
                       </label>
                       <select
                         value={pricingModel}
@@ -2118,15 +2856,15 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         }}
                         className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs"
                       >
-                        <option value="ONE_TIME_CONTRACT">One-Time Contract</option>
-                        <option value="FULL_TIME">Full-Time</option>
-                        <option value="PER_HOUR">Per Hour Payment</option>
-                        <option value="PER_DAY">Per Day</option>
-                        <option value="PER_MONTH">Per Month</option>
-                        <option value="PER_SESSION">Per Session</option>
-                        <option value="FIXED">Fixed Price</option>
-                        <option value="PER_UNIT">Per Unit</option>
-                        <option value="CALCULATED">Calculated Formula</option>
+                        <option value="ONE_TIME_CONTRACT">{formatPricingModelLabel('ONE_TIME_CONTRACT', language)}</option>
+                        <option value="FULL_TIME">{formatPricingModelLabel('FULL_TIME', language)}</option>
+                        <option value="PER_HOUR">{formatPricingModelLabel('PER_HOUR', language)}</option>
+                        <option value="PER_DAY">{formatPricingModelLabel('PER_DAY', language)}</option>
+                        <option value="PER_MONTH">{formatPricingModelLabel('PER_MONTH', language)}</option>
+                        <option value="PER_SESSION">{formatPricingModelLabel('PER_SESSION', language)}</option>
+                        <option value="FIXED">{formatPricingModelLabel('FIXED', language)}</option>
+                        <option value="PER_UNIT">{formatPricingModelLabel('PER_UNIT', language)}</option>
+                        <option value="CALCULATED">{formatPricingModelLabel('CALCULATED', language)}</option>
                       </select>
                     </div>
                   </div>
@@ -2135,14 +2873,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     <div className="space-y-3">
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Listing Title
+                          {copy.listingTitleLabel}
                         </label>
                         <input
                           required
                           type="text"
                           value={title}
                           onChange={(e) => setTitle(e.target.value)}
-                          placeholder="e.g., Commercial Plumbing Inspection"
+                          placeholder={copy.listingTitlePh}
                           className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                         />
                       </div>
@@ -2150,10 +2888,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
                           {isJobMode
-                            ? 'Job Description & Requirements'
+                            ? copy.jobDescLabel
                             : isWorkforceMode
-                              ? 'Service / Workforce Description'
-                              : 'Product Description'}
+                              ? copy.workforceDescLabel
+                              : copy.productDescLabel}
                         </label>
                         <textarea
                           required
@@ -2162,10 +2900,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           onChange={(e) => setDescription(e.target.value)}
                           placeholder={
                             isJobMode
-                              ? 'Role responsibilities, qualifications, schedule, and location...'
+                              ? copy.jobDescLabel
                               : isWorkforceMode
-                                ? 'Describe your skills, tools, availability, or what is included...'
-                                : 'Clear specifications, condition, and what is included...'
+                                ? copy.workforceDescLabel
+                                : copy.productDescLabel
                           }
                           className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs"
                         />
@@ -2174,7 +2912,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       <div className="grid gap-3 sm:grid-cols-3">
                         <div>
                           <label className="block text-xs font-medium text-[#172B3A]/75">
-                            Base Price (ETB)
+                            {copy.basePriceLabel}
                           </label>
                           <input
                             type="number"
@@ -2185,7 +2923,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-[#172B3A]/75">
-                            Pricing Unit
+                            {copy.pricingUnitLabel}
                           </label>
                           <input
                             type="text"
@@ -2197,13 +2935,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-[#172B3A]/75">
-                            Discount (ETB)
+                            {copy.discountLabel}
                           </label>
                           <input
                             type="number"
                             value={discountPrice}
                             onChange={(e) => setDiscountPrice(e.target.value)}
-                            placeholder="Optional"
+                            placeholder={copy.optionalPh}
                             className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
                           />
                         </div>
@@ -2212,25 +2950,25 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
                           <label className="block text-xs font-medium text-[#172B3A]/75">
-                            Call-out Fee (ETB)
+                            {copy.calloutFeeLabel}
                           </label>
                           <input
                             type="number"
                             value={calloutFee}
                             onChange={(e) => setCalloutFee(e.target.value)}
-                            placeholder="Optional"
+                            placeholder={copy.optionalPh}
                             className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
                           />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-[#172B3A]/75">
-                            Deposit (ETB)
+                            {copy.depositLabel}
                           </label>
                           <input
                             type="number"
                             value={depositAmount}
                             onChange={(e) => setDepositAmount(e.target.value)}
-                            placeholder="For rentals"
+                            placeholder={copy.forRentalsPh}
                             className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
                           />
                         </div>
@@ -2821,7 +3559,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       type="search"
                       value={catalogSearch}
                       onChange={(e) => setCatalogSearch(e.target.value)}
-                      placeholder="Search listings by title, type, or business..."
+                      placeholder={copy.searchListingsPh}
                       className="h-9 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] pl-8 pr-3 text-xs focus:border-[#176B52] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -2829,10 +3567,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {(
                       [
-                        ['ALL', 'All'],
-                        ['AVAILABLE', 'Available'],
-                        ['UNAVAILABLE', 'Paused'],
-                        ['DRAFT', 'Drafts'],
+                        ['ALL', copy.filterAll],
+                        ['AVAILABLE', copy.filterAvailable],
+                        ['UNAVAILABLE', copy.filterPaused],
+                        ['DRAFT', copy.filterDrafts],
                       ] as const
                     ).map(([key, label]) => (
                       <button
@@ -2857,8 +3595,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     <div className="p-8 text-center text-xs text-[#172B3A]/60">
                       <p>
                         {portalListings.length === 0
-                          ? 'No listings published for your owned businesses yet.'
-                          : 'No listings match your current search or filter.'}
+                          ? copy.noListingsOwned
+                          : copy.noListingsMatch}
                       </p>
                       {!catalogComposerOpen && (
                         <button
@@ -2867,7 +3605,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 font-semibold text-white"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          Publish New Listing
+                          {t.newListingBtn}
                         </button>
                       )}
                     </div>
@@ -2912,7 +3650,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#176B52]/30 bg-emerald-50 px-3 py-1 font-semibold text-[#176B52] hover:bg-emerald-100"
                                 >
                                   <Pencil className="h-3 w-3" />
-                                  Edit
+                                  {tc.edit}
                                 </button>
                               )}
                               <button
@@ -2926,7 +3664,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 {busyKey === `listing-${item.id}` && (
                                   <Loader2 className="h-3 w-3 animate-spin" />
                                 )}
-                                {item.availabilityStatus}
+                                {item.availabilityStatus === 'AVAILABLE' ? tc.available : tc.unavailable}
                               </button>
                             </div>
                           </div>
@@ -2941,11 +3679,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   <table className="w-full min-w-[680px] text-left text-xs">
                     <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                       <tr>
-                        <th className="px-4 py-3 font-semibold">Listing &amp; Storefront</th>
-                        <th className="px-4 py-3 font-semibold">Type &amp; Model</th>
-                        <th className="px-4 py-3 font-semibold">Price (ETB)</th>
-                        <th className="px-4 py-3 font-semibold">Status</th>
-                        <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                        <th className="px-4 py-3 font-semibold">{copy.listingTitleLabel}</th>
+                        <th className="px-4 py-3 font-semibold">{copy.pricingModelLabel}</th>
+                        <th className="px-4 py-3 font-semibold">{copy.basePriceLabel}</th>
+                        <th className="px-4 py-3 font-semibold">{copy.verificationLabel}</th>
+                        <th className="px-4 py-3 font-semibold text-right">{copy.detailsBtn}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#172B3A]/10">
@@ -2954,8 +3692,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           <td colSpan={5} className="px-4 py-12 text-center text-[#172B3A]/60">
                             <p>
                               {portalListings.length === 0
-                                ? 'No listings published for your owned businesses yet.'
-                                : 'No listings match your current search or filter.'}
+                                ? copy.noListingsOwned
+                                : copy.noListingsMatch}
                             </p>
                             {!catalogComposerOpen && (
                               <button
@@ -2964,7 +3702,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 font-semibold text-white"
                               >
                                 <Plus className="h-3.5 w-3.5" />
-                                Publish New Listing
+                                {t.newListingBtn}
                               </button>
                             )}
                           </td>
@@ -3008,7 +3746,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                     item.availabilityStatus
                                   )}`}
                                 >
-                                  {item.availabilityStatus}
+                                  {item.availabilityStatus === 'AVAILABLE' ? tc.available : tc.unavailable}
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-right">
@@ -3020,7 +3758,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                       className="inline-flex items-center gap-1 rounded-md border border-[#176B52]/30 bg-emerald-50 px-2.5 py-1 font-semibold text-[#176B52] hover:bg-emerald-100"
                                     >
                                       <Pencil className="h-3 w-3" />
-                                      Edit
+                                      {tc.edit}
                                     </button>
                                   )}
                                   <button
@@ -3032,7 +3770,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                     {busyKey === `listing-${item.id}` && (
                                       <Loader2 className="h-3 w-3 animate-spin" />
                                     )}
-                                    {item.availabilityStatus === 'AVAILABLE' ? 'Pause' : 'Activate'}
+                                    {item.availabilityStatus === 'AVAILABLE' ? copy.pauseBtn : copy.activateBtn}
                                   </button>
                                 </div>
                               </td>
@@ -3056,17 +3794,17 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     type="search"
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    placeholder="Search order #, customer, or delivery address..."
+                    placeholder={copy.searchOrdersPh}
                     className="h-9 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] pl-8 pr-3 text-xs focus:border-[#176B52] focus:bg-white focus:outline-none"
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
                     [
-                      ['ALL', 'All Orders'],
-                      ['PENDING_ACTION', `Pending (${pendingOrdersCount})`],
-                      ['IN_PROGRESS', 'In Progress'],
-                      ['COMPLETED', 'Completed / Closed'],
+                      ['ALL', copy.allOrders],
+                      ['PENDING_ACTION', `${copy.pendingLabel} (${pendingOrdersCount})`],
+                      ['IN_PROGRESS', copy.inProgressLabel],
+                      ['COMPLETED', copy.completedClosedLabel],
                     ] as const
                   ).map(([key, label]) => (
                     <button
@@ -3088,7 +3826,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               <div className="divide-y divide-[#172B3A]/10 md:hidden">
                 {filteredOrders.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[#172B3A]/60">
-                    No vendor orders match your filter.
+                    {copy.noOrdersMatch}
                   </div>
                 ) : (
                   filteredOrders.map((o) => {
@@ -3155,12 +3893,12 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         {isPendingRequest && (
                           <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3">
                             <p className="font-semibold text-amber-950">
-                              Review Order Request &amp; Confirm Ready / Delivery Time
+                              {copy.reviewOrderTitle}
                             </p>
                             <div className="grid grid-cols-2 gap-2">
                               <div>
                                 <label className="block text-[10px] font-medium text-[#172B3A]/75">
-                                  Ready in (min)
+                                  {copy.readyInMin}
                                 </label>
                                 <input
                                   type="number"
@@ -3174,7 +3912,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               </div>
                               <div>
                                 <label className="block text-[10px] font-medium text-[#172B3A]/75">
-                                  Deliverable in (min)
+                                  {copy.deliverableInMin}
                                 </label>
                                 <input
                                   type="number"
@@ -3193,7 +3931,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               onChange={(e) =>
                                 setOrderRejectReason((p) => ({ ...p, [o.id]: e.target.value }))
                               }
-                              placeholder="Optional rejection reason..."
+                              placeholder={copy.rejectReasonPh}
                               className="h-8 w-full rounded border border-[#172B3A]/20 bg-white px-2 text-xs"
                             />
                             <div className="flex flex-wrap gap-2">
@@ -3214,7 +3952,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 {busyKey === `order-${o.id}-ACCEPTED` && (
                                   <Loader2 className="h-3 w-3 animate-spin" />
                                 )}
-                                Accept Order
+                                {copy.acceptOrderBtn}
                               </button>
                               <button
                                 type="button"
@@ -3230,7 +3968,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 {busyKey === `order-${o.id}-REJECTED` && (
                                   <Loader2 className="h-3 w-3 animate-spin" />
                                 )}
-                                Reject
+                                {copy.rejectBtn}
                               </button>
                             </div>
                           </div>
@@ -3266,7 +4004,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[#176B52]/30 bg-emerald-50/70 px-3 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-100"
                               >
                                 <Receipt className="h-3.5 w-3.5" />
-                                Payment Details
+                                {copy.paymentDetailsBtn}
                               </button>
                             );
                           })()}
@@ -3278,14 +4016,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 orderId: o.id,
                                 businessId: o.businessId,
                                 recipientUid: o.customerUid,
-                                title: `Order ${o.orderNumber} · Live Chat`,
+                                title: `${o.orderNumber} · ${copy.liveChatBtn}`,
                                 subtitle: o.customerName,
                               })
                             }
                             className="inline-flex min-h-[36px] items-center gap-1.5 rounded bg-[#176B52] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#125641]"
                           >
                             <MessageSquare className="h-3.5 w-3.5" />
-                            Live Chat
+                            {copy.liveChatBtn}
                           </button>
                           {!isPendingRequest &&
                             o.orderStatus !== 'REJECTED' &&
@@ -3329,7 +4067,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     {filteredOrders.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-4 py-12 text-center text-[#172B3A]/60">
-                          No vendor orders match your filter.
+                          {copy.noOrdersMatch}
                         </td>
                       </tr>
                     ) : (
@@ -3450,7 +4188,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                           [o.id]: e.target.value,
                                         }))
                                       }
-                                      placeholder="Reject reason"
+                                      placeholder={copy.rejectReasonPh}
                                       className="h-7 w-28 rounded border border-[#172B3A]/20 bg-white px-2 text-[11px]"
                                     />
                                     <button
@@ -3473,7 +4211,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                       {busyKey === `order-${o.id}-ACCEPTED` && (
                                         <Loader2 className="h-3 w-3 animate-spin" />
                                       )}
-                                      Accept Order
+                                      {copy.acceptOrderBtn}
                                     </button>
                                     <button
                                       type="button"
@@ -3489,7 +4227,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                       {busyKey === `order-${o.id}-REJECTED` && (
                                         <Loader2 className="h-3 w-3 animate-spin" />
                                       )}
-                                      Reject
+                                      {copy.rejectBtn}
                                     </button>
                                   </div>
                                 )}
@@ -3525,7 +4263,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                         className="inline-flex items-center gap-1 rounded border border-[#176B52]/30 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-100"
                                       >
                                         <Receipt className="h-3 w-3" />
-                                        Payment Details
+                                        {copy.paymentDetailsBtn}
                                       </button>
                                     );
                                   })()}
@@ -3537,14 +4275,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                         orderId: o.id,
                                         businessId: o.businessId,
                                         recipientUid: o.customerUid,
-                                        title: `Order ${o.orderNumber} · Live Chat`,
+                                        title: `Order ${o.orderNumber} · ${copy.liveChatBtn}`,
                                         subtitle: o.customerName,
                                       })
                                     }
                                     className="inline-flex items-center gap-1 rounded bg-[#176B52] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#125641]"
                                   >
                                     <MessageSquare className="h-3 w-3" />
-                                    Live Chat
+                                    {copy.liveChatBtn}
                                   </button>
                                   {!isPendingRequest &&
                                     o.orderStatus !== 'REJECTED' &&
@@ -3593,15 +4331,15 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               <div className="rounded-xl border border-[#172B3A]/10 bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#172B3A]/10 p-4">
                   <h2 className="font-display text-sm font-bold text-[#172B3A]">
-                    Scheduled Service Bookings ({filteredBookings.length})
+                    {copy.bookingsHeading(filteredBookings.length)}
                   </h2>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {(
                       [
-                        ['ALL', 'All'],
-                        ['PENDING', 'Pending / Quoted'],
-                        ['ACTIVE', 'Confirmed'],
-                        ['COMPLETED', 'Completed'],
+                        ['ALL', copy.filterAll],
+                        ['PENDING', copy.pendingQuoted],
+                        ['ACTIVE', copy.confirmedLabel],
+                        ['COMPLETED', copy.completedLabel],
                       ] as const
                     ).map(([key, label]) => (
                       <button
@@ -3623,7 +4361,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 <div className="divide-y divide-[#172B3A]/10 md:hidden">
                   {filteredBookings.length === 0 ? (
                     <div className="p-8 text-center text-xs text-[#172B3A]/60">
-                      No bookings or rental reservations match this filter.
+                      {copy.noBookingsMatch}
                     </div>
                   ) : (
                     filteredBookings.map((b) => (
@@ -3682,7 +4420,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[#176B52]/30 bg-emerald-50/70 px-3 py-1.5 font-semibold text-[#176B52] hover:bg-emerald-100"
                               >
                                 <Receipt className="h-3.5 w-3.5" />
-                                Payment Details
+                                {copy.paymentDetailsBtn}
                               </button>
                             );
                           })()}
@@ -3695,7 +4433,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 businessId: b.businessId,
                                 listingId: b.listingId,
                                 recipientUid: b.customerUid,
-                                title: `${b.bookingReference} · Live Chat`,
+                                title: `${b.bookingReference} · ${copy.liveChatBtn}`,
                                 subtitle: b.customerName,
                                 enableContracts: true,
                                 isOwner: true,
@@ -3704,7 +4442,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             className="inline-flex min-h-[36px] items-center gap-1.5 rounded bg-[#176B52] px-3 py-1.5 font-semibold text-white hover:bg-[#125641]"
                           >
                             <MessageSquare className="h-3.5 w-3.5" />
-                            Live Chat &amp; Contracts
+                            {copy.liveChatContractsBtn}
                           </button>
                           <button
                             type="button"
@@ -3715,7 +4453,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             {busyKey === `booking-${b.id}-CONFIRMED` && (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             )}
-                            Confirm
+                            {copy.confirmBtn}
                           </button>
                           <button
                             type="button"
@@ -3732,7 +4470,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             {busyKey === `booking-${b.id}-QUOTED` && (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             )}
-                            +250 ETB Quote
+                            +250 ETB
                           </button>
                           <button
                             type="button"
@@ -3743,7 +4481,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             {busyKey === `booking-${b.id}-COMPLETED` && (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             )}
-                            Complete
+                            {copy.completeBtn}
                           </button>
                         </div>
                       </div>
@@ -3768,7 +4506,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       {filteredBookings.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="px-4 py-10 text-center text-[#172B3A]/60">
-                            No service requests or bookings match this filter.
+                            {copy.noBookingsMatch}
                           </td>
                         </tr>
                       ) : (
@@ -3833,7 +4571,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                       className="inline-flex items-center gap-1 rounded border border-[#176B52]/30 bg-emerald-50/70 px-2.5 py-1 font-semibold text-[#176B52] hover:bg-emerald-100"
                                     >
                                       <Receipt className="h-3 w-3" />
-                                      Payment Details
+                                      {copy.paymentDetailsBtn}
                                     </button>
                                   );
                                 })()}
@@ -3846,7 +4584,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                       businessId: b.businessId,
                                       listingId: b.listingId,
                                       recipientUid: b.customerUid,
-                                      title: `${b.bookingReference} · Live Chat`,
+                                      title: `${b.bookingReference} · ${copy.liveChatBtn}`,
                                       subtitle: b.customerName,
                                       enableContracts: true,
                                       isOwner: true,
@@ -3855,7 +4593,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   className="inline-flex items-center gap-1 rounded bg-[#176B52] px-2.5 py-1 font-semibold text-white hover:bg-[#125641]"
                                 >
                                   <MessageSquare className="h-3 w-3" />
-                                  Live Chat &amp; Contracts
+                                  {copy.liveChatContractsBtn}
                                 </button>
                                 <button
                                   type="button"
@@ -3868,7 +4606,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   {busyKey === `booking-${b.id}-CONFIRMED` && (
                                     <Loader2 className="h-3 w-3 animate-spin" />
                                   )}
-                                  Confirm
+                                  {copy.confirmBtn}
                                 </button>
                                 <button
                                   type="button"
@@ -3885,7 +4623,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   {busyKey === `booking-${b.id}-QUOTED` && (
                                     <Loader2 className="h-3 w-3 animate-spin" />
                                   )}
-                                  Send +250 ETB Quote
+                                  +250 ETB
                                 </button>
                                 <button
                                   type="button"
@@ -3898,7 +4636,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   {busyKey === `booking-${b.id}-COMPLETED` && (
                                     <Loader2 className="h-3 w-3 animate-spin" />
                                   )}
-                                  Complete
+                                  {copy.completeBtn}
                                 </button>
                               </div>
                             </td>
@@ -3917,14 +4655,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               <div className="min-w-0 space-y-3 rounded-xl border border-[#172B3A]/10 bg-white p-4 lg:col-span-4">
                 <div className="flex items-center justify-between border-b border-[#172B3A]/10 pb-2.5">
                   <h2 className="font-display text-sm font-bold text-[#172B3A]">
-                    Client Threads ({filteredThreads.length})
+                    {copy.clientThreadsHeading(filteredThreads.length)}
                   </h2>
                   <button
                     type="button"
                     onClick={loadThreadsOnly}
                     className="text-xs font-semibold text-[#176B52] hover:underline"
                   >
-                    Refresh
+                    {tc.refresh}
                   </button>
                 </div>
 
@@ -3934,15 +4672,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     type="search"
                     value={threadSearch}
                     onChange={(e) => setThreadSearch(e.target.value)}
-                    placeholder="Filter client, order #, or message..."
+                    placeholder={copy.filterThreadsPh}
                     className="h-9 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] pl-8 pr-3 text-xs focus:border-[#176B52] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 {filteredThreads.length === 0 ? (
                   <p className="py-10 text-center text-xs text-[#172B3A]/60">
-                    No client messages or order chats yet. Incoming messages from customers appear
-                    here automatically in real time.
+                    {copy.noThreadsDesc}
                   </p>
                 ) : (
                   <div className="max-h-[480px] space-y-2 overflow-y-auto overflow-x-hidden pr-1">
@@ -4013,7 +4750,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   if (!activeThreadKey) {
                     return (
                       <div className="flex h-72 items-center justify-center rounded-xl border border-[#172B3A]/10 bg-white p-8 text-center text-xs text-[#172B3A]/60">
-                        Select a client conversation on the left to write a reply.
+                        {copy.selectThreadHint}
                       </div>
                     );
                   }
@@ -4070,13 +4807,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
             <div className="rounded-xl border border-[#172B3A]/10 bg-white">
               <div className="border-b border-[#172B3A]/10 px-4 py-3">
                 <h2 className="font-display text-sm font-bold text-[#172B3A]">
-                  Job Applicants ({applications.length})
+                  {copy.jobApplicantsHeading(applications.length)}
                 </h2>
               </div>
               <div className="divide-y divide-[#172B3A]/10 md:hidden">
                 {applications.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[#172B3A]/60">
-                    No job applications received yet.
+                    {copy.noAppsYet}
                   </div>
                 ) : (
                   applications.map((a) => (
@@ -4129,7 +4866,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     {applications.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-4 py-10 text-center text-[#172B3A]/60">
-                          No job applications received yet.
+                          {copy.noAppsYet}
                         </td>
                       </tr>
                     ) : (
@@ -4183,22 +4920,15 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               {!isProviderVerified && (
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
                   <div>
-                    <p className="font-semibold">
-                      Complete Provider Self-Registration First (Fayda ID + Alive Test + Required
-                      Docs)
-                    </p>
-                    <p className="mt-1 opacity-85">
-                      Every user must self-register with their Fayda National ID, pass the live
-                      Alive camera check, and upload Admin-mapped category documents before owning a
-                      business.
-                    </p>
+                    <p className="font-semibold">{copy.completeKycFirstTitle}</p>
+                    <p className="mt-1 opacity-85">{copy.completeKycFirstDesc}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setTab('PROVIDER_KYC')}
                     className="rounded-lg bg-[#176B52] px-4 py-2 font-semibold text-white hover:bg-[#125641] whitespace-nowrap"
                   >
-                    Go to Provider Self-Registration
+                    {copy.goToKycBtn}
                   </button>
                 </div>
               )}
@@ -4210,18 +4940,15 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 >
                   <div className="border-b border-[#172B3A]/10 pb-3">
                     <h2 className="font-display text-base font-bold text-[#172B3A]">
-                      Register New Ethiopian Business &amp; Real-Time Location
+                      {copy.registerFormTitle}
                     </h2>
-                    <p className="mt-0.5 text-xs text-[#172B3A]/65">
-                      Pin your exact storefront or service headquarters on OpenStreetMap so
-                      customers find you with real-time coordinates.
-                    </p>
+                    <p className="mt-0.5 text-xs text-[#172B3A]/65">{copy.registerFormDesc}</p>
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Business Name
+                        {copy.bizNameLabel}
                       </label>
                       <input
                         required
@@ -4234,7 +4961,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Primary Service Name
+                        {copy.primaryServiceLabel}
                       </label>
                       <select
                         value={bizCatId}
@@ -4249,7 +4976,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       </select>
                       {portalReqs.some((r) => r.categoryId === bizCatId) && (
                         <p className="mt-1 text-[11px] text-[#176B52]">
-                          Mapped Docs:{' '}
+                          {copy.mappedDocsPrefix}{' '}
                           {portalReqs
                             .filter((r) => r.categoryId === bizCatId)
                             .map((r) => getDocumentLabel(r, language))
@@ -4261,7 +4988,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
                   <div>
                     <label className="block text-xs font-medium text-[#172B3A]/75">
-                      Description
+                      {copy.descLabel}
                     </label>
                     <textarea
                       required
@@ -4275,7 +5002,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   <div className="grid gap-4 sm:grid-cols-3">
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        License Number
+                        {copy.licenseLabel}
                       </label>
                       <input
                         required
@@ -4288,7 +5015,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Addis Sub-City
+                        {copy.subCityLabel}
                       </label>
                       <select
                         value={subCity}
@@ -4311,7 +5038,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Contact Phone
+                        {copy.contactPhoneLabel}
                       </label>
                       <input
                         required
@@ -4327,7 +5054,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Landmark
+                        {copy.landmarkLabel}
                       </label>
                       <input
                         required
@@ -4340,7 +5067,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Business Email
+                        {copy.bizEmailLabel}
                       </label>
                       <input
                         type="email"
@@ -4370,24 +5097,21 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
                   >
                     {submittingBiz && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {submittingBiz ? 'Submitting Business...' : 'Submit Business for Verification'}
+                    {submittingBiz ? copy.submittingBiz : copy.submitBizBtn}
                   </button>
                 </form>
 
                 <div className="space-y-4 rounded-xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-5">
                   <div className="border-b border-[#172B3A]/10 pb-3">
                     <h3 className="font-display text-base font-bold text-[#172B3A]">
-                      Registered Storefronts ({ownedBusinesses.length})
+                      {copy.registeredStorefronts(ownedBusinesses.length)}
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#172B3A]/65">
-                      Active business profiles linked to your provider account.
-                    </p>
+                    <p className="mt-0.5 text-xs text-[#172B3A]/65">{copy.linkedProfilesDesc}</p>
                   </div>
 
                   {ownedBusinesses.length === 0 ? (
                     <div className="py-10 text-center text-xs text-[#172B3A]/60">
-                      No businesses registered yet. Fill out the form on the left to register your
-                      first business.
+                      {copy.noBizYet}
                     </div>
                   ) : (
                     <div className="divide-y divide-[#172B3A]/10">
@@ -4417,7 +5141,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
                             <p className="font-mono text-[11px] tabular-nums text-[#172B3A]/65">
                               {Number(biz.latitude).toFixed(4)}, {Number(biz.longitude).toFixed(4)}{' '}
-                              · {bizListingsCount} listings
+                              · {bizListingsCount} {copy.listingsWord}
                             </p>
 
                             <div className="flex flex-wrap gap-2 pt-1">
@@ -4430,7 +5154,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 }}
                                 className="rounded-md border border-[#176B52]/30 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-100"
                               >
-                                + Add Listing
+                                {copy.addListingBtn}
                               </button>
                               <button
                                 type="button"
@@ -4440,7 +5164,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 }}
                                 className="rounded-md border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-medium text-[#172B3A] hover:bg-[#F4F6F5]"
                               >
-                                Payout Account
+                                {copy.payoutAccountBtn}
                               </button>
                             </div>
                           </div>
@@ -4462,24 +5186,20 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 <div className="border-b border-[#172B3A]/10 pb-3">
                   <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#172B3A]">
                     <Landmark className="h-5 w-5 text-[#176B52]" />
-                    Service Provider Own Sales Account
+                    {copy.salesAccountTitle}
                   </h2>
-                  <p className="mt-1 text-xs text-[#172B3A]/65">
-                    Configure your business&apos;s own Ethiopian bank, Telebirr, and Payo details so
-                    your sales settle directly to your account via Chapa &amp; Payo.
-                  </p>
+                  <p className="mt-1 text-xs text-[#172B3A]/65">{copy.salesAccountDesc}</p>
                 </div>
 
                 {ownedBusinesses.length === 0 ? (
                   <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
-                    Register a business first to bind a storefront payout account, or set your
-                    personal driver/freelancer payout account under Account Profile → Payout Account.
+                    {copy.noBizPayoutHint}
                   </div>
                 ) : (
                   <>
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Select Business
+                        {copy.selectBusinessLabel}
                       </label>
                       <select
                         value={payoutBizId}
@@ -4507,7 +5227,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Settlement Bank
+                          {copy.settlementBankLabel}
                         </label>
                         <select
                           value={payoutBankCode}
@@ -4523,7 +5243,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             ? banks
                             : [
                                 {
-                                  code: '130',
+                                  code: '128',
                                   name: 'Commercial Bank of Ethiopia (CBE)',
                                   currency: 'ETB',
                                 },
@@ -4538,7 +5258,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Account Number
+                          {copy.accountNumberLabel}
                         </label>
                         <input
                           type="text"
@@ -4553,7 +5273,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Account Holder Name
+                          {copy.accountHolderLabel}
                         </label>
                         <input
                           type="text"
@@ -4565,7 +5285,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Telebirr Wallet Number
+                          {copy.telebirrWalletLabel}
                         </label>
                         <input
                           type="tel"
@@ -4580,7 +5300,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Payo Account Handle
+                          {copy.payoHandleLabel}
                         </label>
                         <input
                           type="text"
@@ -4592,7 +5312,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Preferred Payout Gateway
+                          {copy.preferredGatewayLabel}
                         </label>
                         <select
                           value={preferredPayoutGateway}
@@ -4601,9 +5321,9 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           }
                           className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-semibold"
                         >
-                          <option value="BOTH">Both Chapa &amp; Payo</option>
-                          <option value="CHAPA">Chapa Split Pay</option>
-                          <option value="PAYO">Payo Direct</option>
+                          <option value="BOTH">{copy.bothGateways}</option>
+                          <option value="CHAPA">{copy.chapaSplitPay}</option>
+                          <option value="PAYO">{copy.payoDirect}</option>
                         </select>
                       </div>
                     </div>
@@ -4614,9 +5334,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
                     >
                       {savingPayout && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      {savingPayout
-                        ? 'Saving & Provisioning Subaccount...'
-                        : 'Save My Business Sales Account'}
+                      {savingPayout ? copy.savingPayout : copy.saveBusinessAccountBtn}
                     </button>
                   </>
                 )}
@@ -4627,12 +5345,12 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   <div>
                     <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#172B3A]">
                       <Wallet className="h-5 w-5 text-[#176B52]" />
-                      Chapa &amp; Payo Settlement Ledger ({filteredTransactions.length})
+                      {copy.ledgerHeading(filteredTransactions.length)}
                     </h2>
                     <p className="mt-0.5 text-xs text-[#172B3A]/65">
                       {isAdmin || dbUser?.isAdmin
-                        ? 'Shows net sales routed to provider accounts and platform commission collected.'
-                        : 'Shows verified payouts and net sales routed directly to your own account.'}
+                        ? copy.ledgerAdminDesc
+                        : copy.ledgerProviderDesc}
                     </p>
                   </div>
                   <div className="relative w-full sm:w-56">
@@ -4641,16 +5359,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       type="search"
                       value={payoutSearch}
                       onChange={(e) => setPayoutSearch(e.target.value)}
-                      placeholder="Filter Tx ref or gateway..."
+                      placeholder={copy.filterTxPh}
                       className="h-9 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] pl-8 pr-3 text-xs focus:border-[#176B52] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
                 {filteredTransactions.length === 0 ? (
-                  <p className="py-12 text-center text-xs text-[#172B3A]/60">
-                    No Chapa or Payo split payment transactions recorded yet.
-                  </p>
+                  <p className="py-12 text-center text-xs text-[#172B3A]/60">{copy.noTxYet}</p>
                 ) : (
                   <>
                     <div className="divide-y divide-[#172B3A]/10 md:hidden">
@@ -4685,7 +5401,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-white px-3 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-50"
                             >
                               <Receipt className="h-3.5 w-3.5" />
-                              Open Payment Details
+                              {copy.openPaymentDetails}
                             </button>
                           </div>
                         </div>
@@ -4759,7 +5475,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   className="inline-flex items-center gap-1 rounded border border-[#176B52]/30 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-100"
                                 >
                                   <Receipt className="h-3 w-3" />
-                                  Details
+                                  {copy.detailsBtn}
                                 </button>
                               </td>
                             </tr>
@@ -4813,6 +5529,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
         transaction={paymentDetailsModal?.transaction}
         lookup={paymentDetailsModal?.lookup}
         viewerRole={isAdmin || dbUser?.isAdmin ? 'ADMIN' : 'RECEIVER'}
+        language={language}
         onClose={() => setPaymentDetailsModal(null)}
       />
     </div>

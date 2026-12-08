@@ -53,7 +53,7 @@ const PaymentGatewayModal = lazy(() =>
 );
 import { useLiveChatInboxListener } from './hooks/useLiveChat.ts';
 import { formatEtb } from './utils/geo.ts';
-import type { AppLanguage } from './utils/i18n.ts';
+import { TRANSLATIONS, type AppLanguage } from './utils/i18n.ts';
 import { catalogApi, engagementApi, mapsApi, paymentApi, userApi } from './api/index.ts';
 import type {
   BookingRecord,
@@ -244,6 +244,17 @@ function NearestYouWorkspace() {
     const saved = typeof window !== 'undefined' ? window.localStorage.getItem('ny_lang') : null;
     return saved === 'am' || saved === 'om' ? saved : 'en';
   });
+  useEffect(() => {
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem('ny_lang') : null;
+    if (
+      !saved &&
+      (dbUser?.preferredLanguage === 'am' ||
+        dbUser?.preferredLanguage === 'om' ||
+        dbUser?.preferredLanguage === 'en')
+    ) {
+      setLanguage(dbUser.preferredLanguage);
+    }
+  }, [dbUser?.preferredLanguage]);
   const handleChangeLanguage = useCallback(
     (nextLang: AppLanguage) => {
       setLanguage(nextLang);
@@ -775,6 +786,14 @@ function NearestYouWorkspace() {
     detectExactLocation(false);
   }, [loadCatalog, detectExactLocation]);
 
+  const prevCatalogUidRef = useRef<string | null>(null);
+  useEffect(() => {
+    const currentUid = dbUser?.uid ?? null;
+    if (prevCatalogUidRef.current === currentUid) return;
+    prevCatalogUidRef.current = currentUid;
+    void loadCatalog();
+  }, [dbUser?.uid, loadCatalog]);
+
   useEffect(() => {
     if (firebaseUser) {
       userApi
@@ -1280,7 +1299,7 @@ function NearestYouWorkspace() {
               onClick={() => loadCatalog()}
               className="font-semibold underline"
             >
-              Retry
+              {TRANSLATIONS[language].common.retry}
             </button>
           </div>
         </div>
@@ -1332,7 +1351,7 @@ function NearestYouWorkspace() {
           fallback={
             <div className="flex min-h-[45vh] items-center justify-center gap-2.5 px-4 text-xs font-semibold text-[#172B3A]/75">
               <Loader2 className="h-5 w-5 animate-spin text-[#176B52]" />
-              <span>Loading workspace...</span>
+              <span>{TRANSLATIONS[language].common.loadingWorkspace}</span>
             </div>
           }
         >
@@ -1408,8 +1427,8 @@ function NearestYouWorkspace() {
 
       <footer className="border-t border-[#172B3A]/10 bg-white">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-6 py-6 text-xs text-[#172B3A]/60 sm:flex-row sm:items-center sm:justify-between">
-          <p>Nearest You — Everything You Need, Just Around You · Addis Ababa, Ethiopia</p>
-          <p>Fayda ID Verified · Real-Time Service Locations · ETB Currency</p>
+          <p>{TRANSLATIONS[language].common.footerLeft}</p>
+          <p>{TRANSLATIONS[language].common.footerRight}</p>
         </div>
       </footer>
 
@@ -1429,11 +1448,11 @@ function NearestYouWorkspace() {
             <div className="min-w-0">
               <p className="text-xs font-bold text-[#F4A62A]">
                 {cartAddedNotice
-                  ? `Added: ${cartAddedNotice.length > 22 ? `${cartAddedNotice.slice(0, 20)}...` : cartAddedNotice}`
-                  : `${cartCount} ${cartCount === 1 ? 'item' : 'items'} in Cart`}
+                  ? `${TRANSLATIONS[language].common.addedPrefix}: ${cartAddedNotice.length > 22 ? `${cartAddedNotice.slice(0, 20)}...` : cartAddedNotice}`
+                  : `${cartCount} ${cartCount === 1 ? TRANSLATIONS[language].common.itemSingular : TRANSLATIONS[language].common.itemPlural} ${TRANSLATIONS[language].common.inCart}`}
               </p>
               <p className="font-mono text-xs font-semibold tabular-nums text-white">
-                {formatEtb(cartSubtotal)} · Tap to Checkout
+                {formatEtb(cartSubtotal)} · {TRANSLATIONS[language].common.tapToCheckout}
               </p>
             </div>
           </button>
@@ -1454,6 +1473,7 @@ function NearestYouWorkspace() {
             subCityName={activeLocationLabel}
             policy={policy}
             groupDeliveryPolicy={groupDeliveryPolicy}
+            language={language}
             onOrderSuccess={(createdOrders: OrderRecord[]) => {
               createdOrders.forEach((order) => {
                 pushNotification({
@@ -1504,6 +1524,7 @@ function NearestYouWorkspace() {
             businessesMap={businessMap}
             userLat={detectedLocation.lat}
             userLng={detectedLocation.lng}
+            language={language}
             onRemove={(id) => setCompareIds((p) => p.filter((x) => x !== id))}
             onSelectListing={(listing) => {
               setListingInitialEditMode(false);

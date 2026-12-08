@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { BookingRecord, Business, Listing, ListingMetadata, ReviewItem } from '../types/nearestyou.ts';
 import { calculateDistanceKm, formatEtb } from '../utils/geo.ts';
-import { formatPricingModelLabel } from '../utils/i18n.ts';
+import { formatPricingModelLabel, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 import {
   compressImageFile,
   extractYouTubeVideoId,
@@ -49,6 +49,7 @@ interface ListingDetailModalProps {
   reviews: ReviewItem[];
   userLat: number;
   userLng: number;
+  language?: AppLanguage;
   initialEditMode?: boolean;
   onClose: () => void;
   onAddToCart: (listing: Listing, business: Business, variant?: string) => void;
@@ -62,12 +63,981 @@ interface ListingDetailModalProps {
   onBookingCreated?: (booking: BookingRecord) => void;
 }
 
+const LISTING_MODAL_COPY: Record<
+  AppLanguage,
+  {
+    ownAdBookingError: string;
+    ownAdJobError: string;
+    requestFailed: string;
+    unableComplete: string;
+    appFailed: string;
+    failedSubmitApp: string;
+    maxImagesError: (max: number) => string;
+    failedProcessImage: string;
+    failedReadCv: string;
+    failedReadLogo: string;
+    titleDescRequired: string;
+    invalidYoutube: string;
+    basePricePositive: string;
+    confirmTaxBeforeSaving: string;
+    unableSaveChanges: string;
+    serviceRequestSent: (ref: string, price: string) => string;
+    bookingConfirmed: (ref: string, price: string) => string;
+    appOfferSubmitted: (title: string) => string;
+    savedChanges: (title: string) => string;
+    defaultApplicant: string;
+    defaultSkillsNote: string;
+    defaultCoverLetter: string;
+    kmAway: string;
+    previewAd: string;
+    editAd: string;
+    closeAria: string;
+    youtubeIntroTitle: string;
+    openOnYoutube: string;
+    cvTitle: string;
+    cvFallback: string;
+    downloadViewCv: string;
+    individualJobSeeker: string;
+    verifiedServiceGiver: string;
+    licenseLabel: string;
+    skillsLabel: string;
+    experienceLabel: string;
+    locationLabel: string;
+    contactLabel: string;
+    hoursLabel: string;
+    sellerIdentityHiddenHint: string;
+    pricingFormulaTitle: string;
+    verifiedReviewsTitle: string;
+    currencyLabel: string;
+    negotiable: string;
+    calloutFeeLine: (amt: string) => string;
+    depositLine: (amt: string) => string;
+    editTitleHeading: string;
+    nonSensitiveFields: string;
+    adTitleLabel: string;
+    descriptionLabel: string;
+    pricingTypeLabel: string;
+    pricingUnitLabel: string;
+    negotiableCheck: string;
+    priceEtbLabel: string;
+    discountPriceLabel: string;
+    optionalPlaceholder: string;
+    calloutFeeLabel: string;
+    depositLabel: string;
+    optOneTime: string;
+    optFullTime: string;
+    optPerHour: string;
+    optPerDay: string;
+    optPerMonth: string;
+    optPerSession: string;
+    optFixed: string;
+    optPerUnit: string;
+    optCalculated: string;
+    optQuote: string;
+    skillsSearchableLabel: string;
+    skillsPlaceholder: string;
+    experienceSummaryLabel: string;
+    experiencePlaceholder: string;
+    cvDocumentLabel: string;
+    replaceCv: string;
+    uploadCv: string;
+    removeCv: string;
+    youtubeLinkLabel: string;
+    companyLogoLabel: string;
+    uploadLogo: string;
+    pasteLogoUrl: string;
+    photosLabel: string;
+    addPhotos: string;
+    pasteImageUrl: string;
+    addBtn: string;
+    policySectionTitle: string;
+    deliveryAvailLabel: string;
+    withDeliveryOption: string;
+    pickupOnlyOption: string;
+    orderAcceptLabel: string;
+    foodOrderRequestNote: string;
+    immediateAcceptOption: string;
+    requestAcceptOption: string;
+    readyTimeLabel: string;
+    deliveryTimeLabel: string;
+    providerRadiusLabel: string;
+    radiusFreeNote: (km: number) => string;
+    radiusBuyerPaysNote: string;
+    taxRespTitle: string;
+    taxSellerTitle: string;
+    taxSellerDesc: string;
+    taxBuyerTitle: string;
+    taxBuyerDesc: string;
+    taxConfirmSeller: string;
+    taxConfirmBuyer: string;
+    unsatisfiedTitle: string;
+    returnableOption: string;
+    nonReturnableOption: string;
+    windowDaysLabel: string;
+    buyerLossPctLabel: string;
+    fixedDeductionLabel: string;
+    buyerLosesDeliveryCheck: string;
+    conditionNotePlaceholder: string;
+    previewReturnSummary: (item: string, freeKm: number, deliv: string, lost: string, refund: string) => string;
+    availabilityLabel: string;
+    availAvailable: string;
+    availUnavailable: string;
+    availOutOfStock: string;
+    listingVisibilityLabel: string;
+    visActive: string;
+    visDraft: string;
+    protectedFieldsTitle: string;
+    protectedFieldsHint: string;
+    profileField: string;
+    typeField: string;
+    currencyField: string;
+    verificationField: string;
+    licenseField: string;
+    savingChanges: string;
+    saveAdChanges: string;
+    cancel: string;
+    yourAdTitle: string;
+    yourAdDesc: string;
+    statusLabel: string;
+    deliveryLabel: string;
+    taxVatLabel: string;
+    returnIfUnsatisfiedLabel: string;
+    nonReturnable: string;
+    verificationLockedLabel: string;
+    editAdNonSensitiveBtn: string;
+    taxSellerShort: string;
+    taxBuyerShort: string;
+    withDeliveryShort: (mins: number, freeKm: number) => string;
+    pickupOnlyShort: string;
+    returnSummaryShort: (days: number, pct: number, fixed: string) => string;
+    disclosureTitle: string;
+    deliveryBold: string;
+    taxVatBold: string;
+    orderAcceptBold: string;
+    ifUnsatisfiedBold: string;
+    withDeliveryDisclosure: (ready: number, deliv: number, freeKm: number) => string;
+    pickupOnlyDisclosure: (landmark: string, subCity: string, ready: number) => string;
+    taxSellerDisclosure: string;
+    taxBuyerDisclosure: string;
+    foodOrderDisclosure: string;
+    immediateAcceptDisclosure: (ready: number, deliv: number) => string;
+    requestAcceptDisclosure: string;
+    returnableDisclosure: (days: number, pct: number, fixed: string, delivAvailable: boolean, nonRefundable: boolean) => string;
+    nonReturnableDisclosure: string;
+    sampleBuyerLoss: (item: string, delivAvailable: boolean, freeKm: number, estDeliv: string, lost: string, refund: string) => string;
+    sellerNotePrefix: string;
+    selectVariant: string;
+    addToCartPrefix: string;
+    noExtraTax: string;
+    plusVat: string;
+    contactLiveChat: (name: string) => string;
+    contactWriteMessage: (name: string) => string;
+    maskedMessageTitle: string;
+    wsRepliesSubtitle: (model: string) => string;
+    writeMessagePlaceholder: string;
+    scheduleVisitBtn: string;
+    scheduleServiceBtn: string;
+    calculatorTitle: string;
+    distanceLabel: string;
+    crewWorkersLabel: string;
+    workersUnit: string;
+    surfaceAreaLabel: string;
+    durationQtyLabel: (unit: string) => string;
+    startDateLabel: string;
+    preferredDateLabel: string;
+    endDateLabel: string;
+    preferredTimeLabel: string;
+    notesLabel: string;
+    notesPlaceholder: string;
+    itemizedEstimateTitle: string;
+    totalPayableLabel: string;
+    baseMovingFee: string;
+    distanceLine: (km: number, rate: number) => string;
+    crewLine: (workers: number, rate: number) => string;
+    dedicatedVehicleFee: string;
+    surfaceAreaLine: (sqm: number, rate: number) => string;
+    monthlyRentalLine: (months: number, base: string) => string;
+    dailyRentalLine: (days: number, base: string) => string;
+    refundableDepositLine: string;
+    calloutInspectionLine: string;
+    cashLabel: string;
+    sending: string;
+    sendHireProposalNeg: string;
+    sendHireProposal: (amt: string) => string;
+    sendQuoteRequest: (amt: string) => string;
+    sendServiceRequest: (amt: string) => string;
+    reserveDates: (amt: string) => string;
+    confirmBooking: (amt: string) => string;
+    employmentTypeLabel: string;
+    verifiedVacancyFallback: string;
+    fullNamePlaceholder: string;
+    phonePlaceholder: string;
+    keySkillsPlaceholder: string;
+    yearsExpPlaceholder: string;
+    expectedCompPlaceholder: string;
+    coverLetterPlaceholder: string;
+    submittingApp: string;
+    submitJobApp: string;
+    liveChatTitle: (name: string) => string;
+    messageEmployer: string;
+    messageSeller: string;
+    sellerRevealedSubtitle: string;
+    writeMessageBelowSubtitle: string;
+  }
+> = {
+  en: {
+    ownAdBookingError: 'You cannot send a service request or booking to your own advertisement.',
+    ownAdJobError: 'You cannot apply to your own job advertisement.',
+    requestFailed: 'Request failed.',
+    unableComplete: 'Unable to complete request.',
+    appFailed: 'Application failed.',
+    failedSubmitApp: 'Failed to submit application.',
+    maxImagesError: (max) => `Maximum ${max} images allowed.`,
+    failedProcessImage: 'Failed to process selected image(s).',
+    failedReadCv: 'Failed to read CV document.',
+    failedReadLogo: 'Failed to read company logo.',
+    titleDescRequired: 'Title and description are required.',
+    invalidYoutube: 'Please enter a valid YouTube video URL (youtube.com or youtu.be).',
+    basePricePositive: 'Base price must be greater than 0 ETB.',
+    confirmTaxBeforeSaving:
+      'Please confirm whether tax is covered by the seller or added for the buyer before saving.',
+    unableSaveChanges: 'Unable to save advertisement changes.',
+    serviceRequestSent: (ref, price) => `Service request ${ref} sent (${price}).`,
+    bookingConfirmed: (ref, price) => `Booking ${ref} confirmed for ${price}.`,
+    appOfferSubmitted: (title) => `Application offer submitted for "${title}".`,
+    savedChanges: (title) => `Saved changes to "${title}".`,
+    defaultApplicant: 'Applicant',
+    defaultSkillsNote: 'Verified local experience',
+    defaultCoverLetter: 'Interested in this position via Nearest You.',
+    kmAway: 'km away',
+    previewAd: 'Preview Ad',
+    editAd: 'Edit Ad',
+    closeAria: 'Close listing details',
+    youtubeIntroTitle: 'Workforce Intro Video (YouTube)',
+    openOnYoutube: 'Open on YouTube',
+    cvTitle: 'Workforce CV / Portfolio',
+    cvFallback: 'Candidate CV document',
+    downloadViewCv: 'Download / View CV',
+    individualJobSeeker: 'Individual Job Seeker',
+    verifiedServiceGiver: 'Verified Service Giver',
+    licenseLabel: 'License',
+    skillsLabel: 'Skills:',
+    experienceLabel: 'Experience:',
+    locationLabel: 'Location:',
+    contactLabel: 'Contact:',
+    hoursLabel: 'Hours:',
+    sellerIdentityHiddenHint: 'Seller identity is revealed when you start a message or place an order.',
+    pricingFormulaTitle: 'Disclosed Pricing Formula (Mandatory Transparency)',
+    verifiedReviewsTitle: 'Verified Customer Reviews',
+    currencyLabel: 'Currency:',
+    negotiable: 'Negotiable',
+    calloutFeeLine: (amt) => `+ Call-out fee: ${amt}`,
+    depositLine: (amt) => `Refundable security deposit: ${amt}`,
+    editTitleHeading: 'Edit Advertisement Details',
+    nonSensitiveFields: 'Non-sensitive fields',
+    adTitleLabel: 'Advertisement Title',
+    descriptionLabel: 'Description',
+    pricingTypeLabel: 'Pricing / Engagement Type',
+    pricingUnitLabel: 'Pricing Unit',
+    negotiableCheck: 'Negotiable / Quote on contact',
+    priceEtbLabel: 'Price (ETB)',
+    discountPriceLabel: 'Discount Price (Optional)',
+    optionalPlaceholder: 'Optional',
+    calloutFeeLabel: 'Call-out Fee (ETB)',
+    depositLabel: 'Deposit (ETB)',
+    optOneTime: 'One-Time Contract',
+    optFullTime: 'Full-Time',
+    optPerHour: 'Per Hour Payment',
+    optPerDay: 'Per Day',
+    optPerMonth: 'Per Month',
+    optPerSession: 'Per Session',
+    optFixed: 'Fixed Price',
+    optPerUnit: 'Per Unit',
+    optCalculated: 'Calculated Rate',
+    optQuote: 'Quote / Negotiable',
+    skillsSearchableLabel: 'Skills (Searchable)',
+    skillsPlaceholder: 'e.g., Electrical, Plumbing',
+    experienceSummaryLabel: 'Experience Summary',
+    experiencePlaceholder: 'Years & shift preference',
+    cvDocumentLabel: 'CV Document',
+    replaceCv: 'Replace CV',
+    uploadCv: 'Upload CV',
+    removeCv: 'Remove CV',
+    youtubeLinkLabel: 'YouTube Intro Link',
+    companyLogoLabel: 'Company Logo',
+    uploadLogo: 'Upload Logo',
+    pasteLogoUrl: 'Or paste logo URL...',
+    photosLabel: 'Photos',
+    addPhotos: 'Add Photos',
+    pasteImageUrl: 'Or paste image URL...',
+    addBtn: 'Add',
+    policySectionTitle: 'Delivery, Order Acceptance & Unsatisfied Return Policy',
+    deliveryAvailLabel: 'Delivery Availability',
+    withDeliveryOption: 'With Delivery Available',
+    pickupOnlyOption: 'Without Delivery (Store Pickup Only)',
+    orderAcceptLabel: 'Order Acceptance Mode',
+    foodOrderRequestNote: 'Food Order Request (Seller reviews & confirms ready/delivery time)',
+    immediateAcceptOption: 'Immediate Acceptance on Checkout',
+    requestAcceptOption: 'Order Request (Seller Accepts First)',
+    readyTimeLabel: 'Approx. Ready Time (minutes)',
+    deliveryTimeLabel: 'Approx. Delivery Time (minutes)',
+    providerRadiusLabel: 'Provider-Covered Delivery Radius (0 to X km)',
+    radiusFreeNote: (km) =>
+      `0 to ${km} km delivery is from you (0 ETB for buyer); beyond ${km} km buyer pays.`,
+    radiusBuyerPaysNote: 'When 0 km, buyer pays distance delivery (no extra flat fee needed).',
+    taxRespTitle: 'Tax Responsibility (Seller Must Confirm First)',
+    taxSellerTitle: 'Tax from Seller (Included)',
+    taxSellerDesc: 'Buyer pays only the visible amount; no tax added.',
+    taxBuyerTitle: 'Tax from Buyer (Added)',
+    taxBuyerDesc: 'VAT added on top of visible price at checkout.',
+    taxConfirmSeller: 'I confirm tax is from the seller (buyer pays only visible amount, no tax added).',
+    taxConfirmBuyer: 'I confirm tax is from the buyer (VAT added at checkout).',
+    unsatisfiedTitle: 'If Buyer Is Unsatisfied (Returnability)',
+    returnableOption: 'Returnable within Return Window',
+    nonReturnableOption: 'Cannot Be Returned (Final Sale — 100% Loss)',
+    windowDaysLabel: 'Window (Days)',
+    buyerLossPctLabel: 'Buyer Loss (%)',
+    fixedDeductionLabel: 'Fixed Deduction (ETB)',
+    buyerLosesDeliveryCheck: 'Buyer loses delivery fee if returned unsatisfied',
+    conditionNotePlaceholder: 'Condition note (e.g., original seal/packaging required)',
+    previewReturnSummary: (item, freeKm, deliv, lost, refund) =>
+      `Preview (1 unit @ ${item}${freeKm > 0 ? ` + 0 ETB delivery within 0–${freeKm} km` : ` + ${deliv} delivery`}): Buyer loses ${lost} · Refund ${refund}`,
+    availabilityLabel: 'Availability',
+    availAvailable: 'AVAILABLE',
+    availUnavailable: 'UNAVAILABLE',
+    availOutOfStock: 'OUT_OF_STOCK',
+    listingVisibilityLabel: 'Listing Visibility',
+    visActive: 'ACTIVE (Visible in Search)',
+    visDraft: 'DRAFT (Hidden)',
+    protectedFieldsTitle: 'Protected Fields (Cannot Be Edited)',
+    protectedFieldsHint:
+      'Identity, verification status, category, license, and currency are locked for marketplace safety.',
+    profileField: 'Profile',
+    typeField: 'Type',
+    currencyField: 'Currency',
+    verificationField: 'Verification',
+    licenseField: 'License',
+    savingChanges: 'Saving Changes...',
+    saveAdChanges: 'Save Advertisement Changes',
+    cancel: 'Cancel',
+    yourAdTitle: 'This is your advertisement',
+    yourAdDesc:
+      'You cannot send messages, orders, or service requests to yourself. Clients who contact you appear in your Messages & Live Chat inbox.',
+    statusLabel: 'Status',
+    deliveryLabel: 'Delivery',
+    taxVatLabel: 'Tax / VAT',
+    returnIfUnsatisfiedLabel: 'Return if Unsatisfied',
+    nonReturnable: 'Non-Returnable',
+    verificationLockedLabel: 'Verification (Locked)',
+    editAdNonSensitiveBtn: 'Edit Advertisement (Non-Sensitive Fields)',
+    taxSellerShort: 'From Seller (Buyer pays visible amount only)',
+    taxBuyerShort: 'From Buyer (+VAT added at checkout)',
+    withDeliveryShort: (mins, freeKm) =>
+      `With Delivery (~${mins} min${freeKm > 0 ? ` · Free 0–${freeKm} km` : ' · Buyer pays delivery'})`,
+    pickupOnlyShort: 'Without Delivery (Pickup Only)',
+    returnSummaryShort: (days, pct, fixed) => `${days}d · ${pct}% + ${fixed} loss`,
+    disclosureTitle: 'Delivery, Tax, Acceptance & Unsatisfied Return Disclosure',
+    deliveryBold: 'Delivery:',
+    taxVatBold: 'Tax / VAT:',
+    orderAcceptBold: 'Order Acceptance:',
+    ifUnsatisfiedBold: 'If Unsatisfied (Returns):',
+    withDeliveryDisclosure: (ready, deliv, freeKm) =>
+      `With Delivery · Ready in ~${ready} min · Deliverable in ~${deliv} min · ${
+        freeKm > 0
+          ? `Free from 0–${freeKm} km (covered by provider); buyer pays beyond ${freeKm} km`
+          : 'Buyer pays distance delivery fee'
+      }`,
+    pickupOnlyDisclosure: (landmark, subCity, ready) =>
+      `Without Delivery (Store Pickup Only at ${landmark}, ${subCity}) · Ready in ~${ready} min`,
+    taxSellerDisclosure:
+      'Tax is covered by Seller — Buyer pays only the visible price (no extra tax added at checkout).',
+    taxBuyerDisclosure:
+      'Tax is paid by Buyer — Platform VAT is added on top of the visible price at checkout.',
+    foodOrderDisclosure:
+      'Order Request — Seller reviews your order and confirms exact prep & delivery time.',
+    immediateAcceptDisclosure: (ready, deliv) =>
+      `Immediate Acceptance — Confirmed on checkout with ~${ready} min ready / ~${deliv} min delivery.`,
+    requestAcceptDisclosure:
+      'Order Request — Seller accepts/rejects and confirms ready & delivery time.',
+    returnableDisclosure: (days, pct, fixed, delivAvailable, nonRefundable) =>
+      `Returnable within ${days} day(s). Deduction: ${pct}% item fee${fixed ? ` + ${fixed}` : ''}. ${
+        delivAvailable
+          ? nonRefundable
+            ? 'Buyer loses the delivery fee upon return.'
+            : 'Delivery fee is refunded on return.'
+          : ''
+      }`,
+    nonReturnableDisclosure:
+      'Non-Returnable (Final Sale). Buyer bears 100% of item and delivery cost if unsatisfied.',
+    sampleBuyerLoss: (item, delivAvailable, freeKm, estDeliv, lost, refund) =>
+      `Sample buyer loss (1 unit @ ${item}${
+        delivAvailable
+          ? freeKm > 0
+            ? ` + 0 ETB delivery within 0–${freeKm} km`
+            : ` + ${estDeliv} est. delivery`
+          : ''
+      }): ${lost} lost (Refund: ${refund})`,
+    sellerNotePrefix: 'Seller note:',
+    selectVariant: 'Select Variant / Option',
+    addToCartPrefix: 'Add to Cart',
+    noExtraTax: '(No extra tax)',
+    plusVat: '(+VAT)',
+    contactLiveChat: (name) => `Contact & Live Chat · ${name}`,
+    contactWriteMessage: (name) => `Contact & Write Message · ${name}`,
+    maskedMessageTitle: 'Contact & Write Message',
+    wsRepliesSubtitle: (model) => `${model} · Instant WebSocket replies`,
+    writeMessagePlaceholder: 'Write a message to contact or reply...',
+    scheduleVisitBtn: 'Schedule Visit / Dated Engagement Request (Optional)',
+    scheduleServiceBtn: 'Schedule Service Date & Estimate Request (Optional)',
+    calculatorTitle: 'Interactive Price Calculator',
+    distanceLabel: 'Distance',
+    crewWorkersLabel: 'Crew / Workers',
+    workersUnit: 'workers',
+    surfaceAreaLabel: 'Surface Area',
+    durationQtyLabel: (unit) => `Duration / Quantity (${unit}s)`,
+    startDateLabel: 'Start Date',
+    preferredDateLabel: 'Preferred Date',
+    endDateLabel: 'End Date (Overlap Protected)',
+    preferredTimeLabel: 'Preferred Time',
+    notesLabel: 'Service / Reservation Notes',
+    notesPlaceholder: 'Floor level, gate instructions, or special needs',
+    itemizedEstimateTitle: 'Itemized Estimate Before Confirmation',
+    totalPayableLabel: 'Total Payable',
+    baseMovingFee: 'Base moving / setup fee',
+    distanceLine: (km, rate) => `Distance (${km} km × ${rate} ETB)`,
+    crewLine: (workers, rate) => `Crew (${workers} workers × ${rate} ETB)`,
+    dedicatedVehicleFee: 'Dedicated vehicle fee',
+    surfaceAreaLine: (sqm, rate) => `Surface area (${sqm} m² × ${rate} ETB)`,
+    monthlyRentalLine: (months, base) => `Monthly rental (${months} mo × ${base})`,
+    dailyRentalLine: (days, base) => `Daily rental (${days} days × ${base})`,
+    refundableDepositLine: 'Refundable security deposit',
+    calloutInspectionLine: 'Call-out / inspection fee',
+    cashLabel: 'Cash',
+    sending: 'Sending...',
+    sendHireProposalNeg: 'Send Hire Proposal (Negotiable)',
+    sendHireProposal: (amt) => `Send Hire Proposal · ${amt}`,
+    sendQuoteRequest: (amt) => `Send Service Quote Request · Est. ${amt}`,
+    sendServiceRequest: (amt) => `Send Service Request · ${amt}`,
+    reserveDates: (amt) => `Reserve Dates · ${amt}`,
+    confirmBooking: (amt) => `Confirm Booking · ${amt}`,
+    employmentTypeLabel: 'Employment Type:',
+    verifiedVacancyFallback: 'Verified Vacancy',
+    fullNamePlaceholder: 'Full name',
+    phonePlaceholder: 'Phone (+251...)',
+    keySkillsPlaceholder: 'Key skills (e.g., Java, Electrical)',
+    yearsExpPlaceholder: 'Years experience',
+    expectedCompPlaceholder: 'Expected compensation (ETB)',
+    coverLetterPlaceholder: 'Brief experience summary and availability...',
+    submittingApp: 'Submitting Application...',
+    submitJobApp: 'Submit Job Application',
+    liveChatTitle: (name) => `Live Chat · ${name}`,
+    messageEmployer: 'Message Employer',
+    messageSeller: 'Message Seller',
+    sellerRevealedSubtitle: 'Seller name is revealed when you send a message',
+    writeMessageBelowSubtitle: 'Write a message below for instant replies',
+  },
+  am: {
+    ownAdBookingError: 'ለራስዎ ማስታወቂያ የአገልግሎት ጥያቄ ወይም ቦታ ማስያዝ መላክ አይችሉም።',
+    ownAdJobError: 'ለራስዎ የስራ ማስታወቂያ ማመልከት አይችሉም።',
+    requestFailed: 'ጥያቄው አልተሳካም።',
+    unableComplete: 'ጥያቄውን ማጠናቀቅ አልተቻለም።',
+    appFailed: 'ማመልከቻው አልተሳካም።',
+    failedSubmitApp: 'ማመልከቻውን መላክ አልተቻለም።',
+    maxImagesError: (max) => `ቢበዛ ${max} ምስሎች ብቻ ይፈቀዳሉ።`,
+    failedProcessImage: 'የተመረጠውን ምስል ማዘጋጀት አልተቻለም።',
+    failedReadCv: 'የሲቪ ሰነዱን ማንበብ አልተቻለም።',
+    failedReadLogo: 'የድርጅቱን ሎጎ ማንበብ አልተቻለም።',
+    titleDescRequired: 'ርዕስ እና መግለጫ ያስፈልጋሉ።',
+    invalidYoutube: 'እባክዎ ትክክለኛ የYouTube ቪዲዮ ሊንክ ያስገቡ (youtube.com ወይም youtu.be)።',
+    basePricePositive: 'መነሻ ዋጋ ከ0 ብር በላይ መሆን አለበት።',
+    confirmTaxBeforeSaving: 'እባክዎ ከማስቀመጥዎ በፊት ግብር በሻጭ ወይም በገዢ እንደሚሸፈን ያረጋግጡ።',
+    unableSaveChanges: 'የማስታወቂያ ለውጦችን ማስቀመጥ አልተቻለም።',
+    serviceRequestSent: (ref, price) => `የአገልግሎት ጥያቄ ${ref} ተልኳል (${price})።`,
+    bookingConfirmed: (ref, price) => `ቦታ ማስያዝ ${ref} በ${price} ተረጋግጧል።`,
+    appOfferSubmitted: (title) => `ለ"${title}" የስራ ማመልከቻ ቀርቧል።`,
+    savedChanges: (title) => `በ"${title}" ላይ የተደረጉ ለውጦች ተቀምጠዋል።`,
+    defaultApplicant: 'አመልካች',
+    defaultSkillsNote: 'የተረጋገጠ አካባቢያዊ ልምድ',
+    defaultCoverLetter: 'በNearest You በኩል ለዚህ ስራ ፍላጎት አለኝ።',
+    kmAway: 'ኪ.ሜ ርቀት',
+    previewAd: 'ማስታወቂያ እይ',
+    editAd: 'ማስታወቂያ አርትዕ',
+    closeAria: 'የዝርዝር መስኮቱን ዝጋ',
+    youtubeIntroTitle: 'የሰራተኛ መግቢያ ቪዲዮ (YouTube)',
+    openOnYoutube: 'በYouTube ክፈት',
+    cvTitle: 'የሰራተኛ ሲቪ / ፖርትፎሊዮ',
+    cvFallback: 'የእጩ ሲቪ ሰነድ',
+    downloadViewCv: 'ሲቪ አውርድ / እይ',
+    individualJobSeeker: 'ግለሰብ ስራ ፈላጊ',
+    verifiedServiceGiver: 'የተረጋገጠ አገልግሎት ሰጪ',
+    licenseLabel: 'ፈቃድ',
+    skillsLabel: 'ክህሎቶች:',
+    experienceLabel: 'ልምድ:',
+    locationLabel: 'አድራሻ:',
+    contactLabel: 'ስልክ:',
+    hoursLabel: 'የስራ ሰዓት:',
+    sellerIdentityHiddenHint: 'መልዕክት ሲጀምሩ ወይም ትዕዛዝ ሲያስገቡ የሻጩ ማንነት ይታያል።',
+    pricingFormulaTitle: 'ግልጽ የዋጋ ስሌት ቀመር',
+    verifiedReviewsTitle: 'የተረጋገጡ የደንበኛ ግምገማዎች',
+    currencyLabel: 'ምንዛሬ:',
+    negotiable: 'በድርድር',
+    calloutFeeLine: (amt) => `+ የመነሻ/ጥሪ ክፍያ: ${amt}`,
+    depositLine: (amt) => `ተመላሽ የዋስትና ተቀማጭ: ${amt}`,
+    editTitleHeading: 'የማስታወቂያ ዝርዝሮችን አርትዕ',
+    nonSensitiveFields: 'ሊስተካከሉ የሚችሉ መረጃዎች',
+    adTitleLabel: 'የማስታወቂያ ርዕስ',
+    descriptionLabel: 'መግለጫ',
+    pricingTypeLabel: 'የዋጋ / የውል አይነት',
+    pricingUnitLabel: 'የዋጋ መለኪያ',
+    negotiableCheck: 'በድርድር / ሲገናኙ የሚወሰን',
+    priceEtbLabel: 'ዋጋ (ብር)',
+    discountPriceLabel: 'የቅናሽ ዋጋ (አማራጭ)',
+    optionalPlaceholder: 'አማራጭ',
+    calloutFeeLabel: 'የጥሪ ክፍያ (ብር)',
+    depositLabel: 'ተቀማጭ ገንዘብ (ብር)',
+    optOneTime: 'የአንድ ጊዜ ውል',
+    optFullTime: 'ሙሉ ጊዜ',
+    optPerHour: 'በሰዓት ክፍያ',
+    optPerDay: 'በቀን',
+    optPerMonth: 'በወር',
+    optPerSession: 'በክፍለ ጊዜ',
+    optFixed: 'ቋሚ ዋጋ',
+    optPerUnit: 'በእቃ',
+    optCalculated: 'የተሰላ ዋጋ',
+    optQuote: 'በድርድር / ጥያቄ',
+    skillsSearchableLabel: 'ክህሎቶች (ለፍለጋ)',
+    skillsPlaceholder: 'ለምሳሌ፡ ኤሌክትሪክ፣ ቧንቧ',
+    experienceSummaryLabel: 'የልምድ ማጠቃለያ',
+    experiencePlaceholder: 'ዓመታት እና የስራ ሰዓት ምርጫ',
+    cvDocumentLabel: 'የሲቪ ሰነድ',
+    replaceCv: 'ሲቪ ቀይር',
+    uploadCv: 'ሲቪ ጫን',
+    removeCv: 'ሲቪ አስወግድ',
+    youtubeLinkLabel: 'የYouTube መግቢያ ሊንክ',
+    companyLogoLabel: 'የድርጅት ሎጎ',
+    uploadLogo: 'ሎጎ ጫን',
+    pasteLogoUrl: 'ወይም የሎጎ ሊንክ ይለጥፉ...',
+    photosLabel: 'ፎቶዎች',
+    addPhotos: 'ፎቶ ጨምር',
+    pasteImageUrl: 'ወይም የምስል ሊንክ ይለጥፉ...',
+    addBtn: 'ጨምር',
+    policySectionTitle: 'የማድረስ፣ የትዕዛዝ መቀበያ እና የመመለሻ ፖሊሲ',
+    deliveryAvailLabel: 'የማድረስ አገልግሎት',
+    withDeliveryOption: 'ማድረስ አለ',
+    pickupOnlyOption: 'ማድረስ የለም (ከሱቅ ብቻ መውሰድ)',
+    orderAcceptLabel: 'የትዕዛዝ መቀበያ ሁኔታ',
+    foodOrderRequestNote: 'የምግብ ትዕዛዝ ጥያቄ (ሻጩ አይቶ የዝግጅት እና የማድረሻ ጊዜን ያረጋግጣል)',
+    immediateAcceptOption: 'ሲከፈል ወዲያውኑ መቀበል',
+    requestAcceptOption: 'የትዕዛዝ ጥያቄ (ሻጩ በመጀመሪያ ያጸድቃል)',
+    readyTimeLabel: 'ግምታዊ የዝግጅት ጊዜ (ደቂቃ)',
+    deliveryTimeLabel: 'ግምታዊ የማድረሻ ጊዜ (ደቂቃ)',
+    providerRadiusLabel: 'በሻጩ የሚሸፈን የነጻ ማድረሻ ርቀት (0 እስከ X ኪ.ሜ)',
+    radiusFreeNote: (km) =>
+      `ከ0 እስከ ${km} ኪ.ሜ ማድረስ በእርስዎ ይሸፈናል (ለገዢው 0 ብር)፤ ከ${km} ኪ.ሜ በላይ ገዢው ይከፍላል።`,
+    radiusBuyerPaysNote: '0 ኪ.ሜ ሲሆን ገዢው የርቀት ማድረሻ ክፍያ ይከፍላል።',
+    taxRespTitle: 'የግብር / ቫት ኃላፊነት (ሻጩ መጀመሪያ ማረጋገጥ አለበት)',
+    taxSellerTitle: 'ግብር ከሻጭ (ተካቷል)',
+    taxSellerDesc: 'ገዢው የሚታየውን ዋጋ ብቻ ይከፍላል፤ ተጨማሪ ግብር አይታከልም።',
+    taxBuyerTitle: 'ግብር ከገዢ (ይጨመራል)',
+    taxBuyerDesc: 'በክፍያ ወቅት በሚታየው ዋጋ ላይ ቫት ይጨመራል።',
+    taxConfirmSeller: 'ግብሩ በሻጩ እንደሚሸፈን አረጋግጣለሁ (ተጨማሪ ግብር አይታከልም)።',
+    taxConfirmBuyer: 'ግብሩ በገዢው እንደሚከፈል አረጋግጣለሁ (በክፍያ ወቅት ቫት ይታከላል)።',
+    unsatisfiedTitle: 'ገዢው ካልረካ (የመመለስ መብት)',
+    returnableOption: 'በመመለሻ ጊዜ ውስጥ ሊመለስ ይችላል',
+    nonReturnableOption: 'ሊመለስ አይችልም (የመጨረሻ ሽያጭ — 100% ኪሳራ)',
+    windowDaysLabel: 'የጊዜ ገደብ (ቀናት)',
+    buyerLossPctLabel: 'የገዢ ቅናሽ / ኪሳራ (%)',
+    fixedDeductionLabel: 'ቋሚ ተቀናሽ (ብር)',
+    buyerLosesDeliveryCheck: 'እቃው ከተመለሰ ገዢው የማድረሻ ክፍያውን አይመለስለትም',
+    conditionNotePlaceholder: 'የመመለሻ ሁኔታ ማስታወሻ (ለምሳሌ፡ ማሸጊያው ሳይከፈት)',
+    previewReturnSummary: (item, freeKm, deliv, lost, refund) =>
+      `ቅድመ እይታ (1 እቃ @ ${item}${freeKm > 0 ? ` + 0–${freeKm} ኪ.ሜ ነጻ` : ` + ${deliv} ማድረሻ`}): ገዢው ${lost} ያጣል · ተመላሽ ${refund}`,
+    availabilityLabel: 'ተገኝነት',
+    availAvailable: 'ይገኛል',
+    availUnavailable: 'አይገኝም',
+    availOutOfStock: 'አልቋል',
+    listingVisibilityLabel: 'የማስታወቂያ እይታ',
+    visActive: 'ንቁ (በፍለጋ ይታያል)',
+    visDraft: 'ረቂቅ (ተደብቋል)',
+    protectedFieldsTitle: 'የተጠበቁ መረጃዎች (ሊስተካከሉ አይችሉም)',
+    protectedFieldsHint: 'ለገበያ ደህንነት ማንነት፣ የማረጋገጫ ሁኔታ፣ ዘርፍ፣ ፈቃድ እና ምንዛሬ ተቆልፈዋል።',
+    profileField: 'መገለጫ',
+    typeField: 'አይነት',
+    currencyField: 'ምንዛሬ',
+    verificationField: 'ማረጋገጫ',
+    licenseField: 'ፈቃድ',
+    savingChanges: 'ለውጦችን በማስቀመጥ ላይ...',
+    saveAdChanges: 'የማስታወቂያ ለውጦችን አስቀምጥ',
+    cancel: 'ሰርዝ',
+    yourAdTitle: 'ይህ የራስዎ ማስታወቂያ ነው',
+    yourAdDesc:
+      'ለራስዎ መልዕክት፣ ትዕዛዝ ወይም የአገልግሎት ጥያቄ መላክ አይችሉም። ደንበኞች ሲያገኙዎት በመልዕክት ሳጥንዎ ውስጥ ይታያሉ።',
+    statusLabel: 'ሁኔታ',
+    deliveryLabel: 'ማድረስ',
+    taxVatLabel: 'ግብር / ቫት',
+    returnIfUnsatisfiedLabel: 'ካልረኩ መመለስ',
+    nonReturnable: 'አይመለስም',
+    verificationLockedLabel: 'ማረጋገጫ (የተቆለፈ)',
+    editAdNonSensitiveBtn: 'ማስታወቂያ አርትዕ (የሚፈቀዱ መረጃዎች)',
+    taxSellerShort: 'ከሻጭ (ገዢው የሚታየውን ዋጋ ብቻ ይከፍላል)',
+    taxBuyerShort: 'ከገዢ (+ቫት በክፍያ ወቅት ይታከላል)',
+    withDeliveryShort: (mins, freeKm) =>
+      `ማድረስ አለ (~${mins} ደቂቃ${freeKm > 0 ? ` · 0–${freeKm} ኪ.ሜ ነጻ` : ' · ገዢው ይከፍላል'})`,
+    pickupOnlyShort: 'ማድረስ የለም (ከሱቅ ብቻ)',
+    returnSummaryShort: (days, pct, fixed) => `${days}ቀ · ${pct}% + ${fixed} ቅናሽ`,
+    disclosureTitle: 'የማድረስ፣ ግብር፣ መቀበያ እና የመመለሻ ግልጽ መረጃ',
+    deliveryBold: 'ማድረስ:',
+    taxVatBold: 'ግብር / ቫት:',
+    orderAcceptBold: 'ትዕዛዝ መቀበል:',
+    ifUnsatisfiedBold: 'ካልረኩ (መመለስ):',
+    withDeliveryDisclosure: (ready, deliv, freeKm) =>
+      `ማድረስ አለ · በ~${ready} ደቂቃ ይዘጋጃል · በ~${deliv} ደቂቃ ይደርሳል · ${
+        freeKm > 0
+          ? `ከ0–${freeKm} ኪ.ሜ ነጻ (በአቅራቢው ይሸፈናል)፤ ከ${freeKm} ኪ.ሜ በላይ ገዢው ይከፍላል`
+          : 'ገዢው የርቀት ማድረሻ ክፍያ ይከፍላል'
+      }`,
+    pickupOnlyDisclosure: (landmark, subCity, ready) =>
+      `ማድረስ የለም (ከ${landmark}, ${subCity} መውሰድ ብቻ) · በ~${ready} ደቂቃ ይዘጋጃል`,
+    taxSellerDisclosure: 'ግብሩ በሻጩ ይሸፈናል — ገዢው የሚታየውን ዋጋ ብቻ ይከፍላል (ተጨማሪ ግብር የለም)።',
+    taxBuyerDisclosure: 'ግብሩ በገዢው ይከፈላል — በክፍያ ወቅት የመድረኩ ቫት ይጨመራል።',
+    foodOrderDisclosure: 'የትዕዛዝ ጥያቄ — ሻጩ ትዕዛዝዎን አይቶ የዝግጅትና የማድረሻ ጊዜን ያረጋግጣል።',
+    immediateAcceptDisclosure: (ready, deliv) =>
+      `ወዲያውኑ መቀበል — ሲከፍሉ በ~${ready} ደቂቃ ዝግጁ / በ~${deliv} ደቂቃ ማድረስ ይረጋገጣል።`,
+    requestAcceptDisclosure: 'የትዕዛዝ ጥያቄ — ሻጩ አይቶ ይቀበላል ወይም ሰዓቱን ያረጋግጣል።',
+    returnableDisclosure: (days, pct, fixed, delivAvailable, nonRefundable) =>
+      `በ${days} ቀን ውስጥ መመለስ ይቻላል። ተቀናሽ: ${pct}%${fixed ? ` + ${fixed}` : ''}። ${
+        delivAvailable
+          ? nonRefundable
+            ? 'ሲመለስ የማድረሻ ክፍያ አይመለስም።'
+            : 'ሲመለስ የማድረሻ ክፍያም ይመለሳል።'
+          : ''
+      }`,
+    nonReturnableDisclosure: 'አይመለስም (የመጨረሻ ሽያጭ)። ገዢው ካልረካ 100% ወጪውን ይሸፍናል።',
+    sampleBuyerLoss: (item, delivAvailable, freeKm, estDeliv, lost, refund) =>
+      `ምሳሌ የገዢ ኪሳራ (1 እቃ @ ${item}${
+        delivAvailable
+          ? freeKm > 0
+            ? ` + 0–${freeKm} ኪ.ሜ ነጻ ማድረስ`
+            : ` + ${estDeliv} ግምታዊ ማድረሻ`
+          : ''
+      }): ${lost} ይቀነሳል (ተመላሽ: ${refund})`,
+    sellerNotePrefix: 'የሻጭ ማስታወሻ:',
+    selectVariant: 'አይነት / አማራጭ ይምረጡ',
+    addToCartPrefix: 'ወደ ቅርጫት ጨምር',
+    noExtraTax: '(ተጨማሪ ግብር የለም)',
+    plusVat: '(+ቫት)',
+    contactLiveChat: (name) => `ያግኙና በቀጥታ ያውሩ · ${name}`,
+    contactWriteMessage: (name) => `ያግኙና መልዕክት ይጻፉ · ${name}`,
+    maskedMessageTitle: 'ያግኙና መልዕክት ይጻፉ',
+    wsRepliesSubtitle: (model) => `${model} · ፈጣን የቀጥታ መልስ`,
+    writeMessagePlaceholder: 'ለመገናኘት ወይም ለመመለስ መልዕክት ይጻፉ...',
+    scheduleVisitBtn: 'ቀጠሮ / ቀን የተወሰነለት ጥያቄ ያስይዙ (አማራጭ)',
+    scheduleServiceBtn: 'የአገልግሎት ቀን እና ግምት ጥያቄ ያስይዙ (አማራጭ)',
+    calculatorTitle: 'ቀጥተኛ የዋጋ ማስያ',
+    distanceLabel: 'ርቀት',
+    crewWorkersLabel: 'ሰራተኞች',
+    workersUnit: 'ሰራተኞች',
+    surfaceAreaLabel: 'የቦታ ስፋት',
+    durationQtyLabel: (unit) => `ቆይታ / ብዛት (${unit})`,
+    startDateLabel: 'መጀመሪያ ቀን',
+    preferredDateLabel: 'የሚፈለግ ቀን',
+    endDateLabel: 'መጨረሻ ቀን (ግጭት የሌለው)',
+    preferredTimeLabel: 'የሚፈለግ ሰዓት',
+    notesLabel: 'የአገልግሎት / የቦታ ማስያዝ ማስታወሻ',
+    notesPlaceholder: 'የፎቅ ደረጃ፣ የበር መመሪያ ወይም ልዩ ፍላጎት',
+    itemizedEstimateTitle: 'ከማረጋገጥ በፊት ዝርዝር የዋጋ ግምት',
+    totalPayableLabel: 'ጠቅላላ የሚከፈል',
+    baseMovingFee: 'መነሻ / የዝግጅት ክፍያ',
+    distanceLine: (km, rate) => `ርቀት (${km} ኪ.ሜ × ${rate} ብር)`,
+    crewLine: (workers, rate) => `ሰራተኞች (${workers} × ${rate} ብር)`,
+    dedicatedVehicleFee: 'የተለየ ተሽከርካሪ ክፍያ',
+    surfaceAreaLine: (sqm, rate) => `የቦታ ስፋት (${sqm} ካ.ሜ × ${rate} ብር)`,
+    monthlyRentalLine: (months, base) => `ወርሃዊ ኪራይ (${months} ወር × ${base})`,
+    dailyRentalLine: (days, base) => `ዕለታዊ ኪራይ (${days} ቀን × ${base})`,
+    refundableDepositLine: 'ተመላሽ የዋስትና ተቀማጭ',
+    calloutInspectionLine: 'የጥሪ / የፍተሻ ክፍያ',
+    cashLabel: 'ጥሬ ገንዘብ',
+    sending: 'በመላክ ላይ...',
+    sendHireProposalNeg: 'የቅጥር ጥያቄ ላክ (በድርድር)',
+    sendHireProposal: (amt) => `የቅጥር ጥያቄ ላክ · ${amt}`,
+    sendQuoteRequest: (amt) => `የዋጋ ግምት ጥያቄ ላክ · ግምት ${amt}`,
+    sendServiceRequest: (amt) => `የአገልግሎት ጥያቄ ላክ · ${amt}`,
+    reserveDates: (amt) => `ቀናትን አስይዝ · ${amt}`,
+    confirmBooking: (amt) => `ቦታ ማስያዝን አረጋግጥ · ${amt}`,
+    employmentTypeLabel: 'የቅጥር አይነት:',
+    verifiedVacancyFallback: 'የተረጋገጠ ክፍት የስራ ቦታ',
+    fullNamePlaceholder: 'ሙሉ ስም',
+    phonePlaceholder: 'ስልክ (+251...)',
+    keySkillsPlaceholder: 'ዋና ክህሎቶች (ለምሳሌ፡ ጃቫ፣ ኤሌክትሪክ)',
+    yearsExpPlaceholder: 'የልምድ ዓመታት',
+    expectedCompPlaceholder: 'የሚጠበቅ ደመወዝ (ብር)',
+    coverLetterPlaceholder: 'አጭር የልምድ ማጠቃለያ እና የሚገኙበት ጊዜ...',
+    submittingApp: 'ማመልከቻ በመላክ ላይ...',
+    submitJobApp: 'የስራ ማመልከቻ ላክ',
+    liveChatTitle: (name) => `ቀጥታ ውይይት · ${name}`,
+    messageEmployer: 'ለቀጣሪው መልዕክት ላክ',
+    messageSeller: 'ለሻጩ መልዕክት ላክ',
+    sellerRevealedSubtitle: 'መልዕክት ሲልኩ የሻጩ ስም ይታያል',
+    writeMessageBelowSubtitle: 'ፈጣን መልስ ለማግኘት ከታች መልዕክት ይጻፉ',
+  },
+  om: {
+    ownAdBookingError: 'Beeksisa kee irratti gaaffii tajaajilaa ykn qabannaa erguu hin dandeessu.',
+    ownAdJobError: 'Beeksisa hojii kee irratti iyyachuu hin dandeessu.',
+    requestFailed: 'Gaaffichi hin milkoofne.',
+    unableComplete: 'Gaafficha xumuruun hin danda’amne.',
+    appFailed: 'Iyyannoon hin milkoofne.',
+    failedSubmitApp: 'Iyyannoo erguun hin danda’amne.',
+    maxImagesError: (max) => `Yeroo tokkotti suuraawwan hanga ${max} qofa hayyamama.`,
+    failedProcessImage: 'Suuraa filatame qopheessuun hin danda’amne.',
+    failedReadCv: 'Sanada CV dubbisuun hin danda’amne.',
+    failedReadLogo: 'Mallattoo dhaabbataa dubbisuun hin danda’amne.',
+    titleDescRequired: 'Mata-duree fi ibsi ni barbaachisu.',
+    invalidYoutube: 'Maaloo liinkii viidiyoo YouTube sirrii galchaa (youtube.com ykn youtu.be).',
+    basePricePositive: 'Gatiin ka’umsaa ETB 0 ol ta’uu qaba.',
+    confirmTaxBeforeSaving:
+      'Olkaa’uun dura gibirri gurgurtaan moo bitataan akka kaffalamu mirkaneessaa.',
+    unableSaveChanges: 'Jijjiirama beeksisa olkaa’uun hin danda’amne.',
+    serviceRequestSent: (ref, price) => `Gaaffiin tajaajilaa ${ref} ergameera (${price}).`,
+    bookingConfirmed: (ref, price) => `Qabannaan ${ref} (${price}) mirkanaa’eera.`,
+    appOfferSubmitted: (title) => `Iyyannoon hojii "${title}"f ergameera.`,
+    savedChanges: (title) => `Jijjiiramni "${title}" olkaa’ameera.`,
+    defaultApplicant: 'Iyyataa',
+    defaultSkillsNote: 'Muuxannoo naannoo mirkanaa’e',
+    defaultCoverLetter: 'Karaa Nearest You hojii kanaaf fedhii qaba.',
+    kmAway: 'km fageenya',
+    previewAd: 'Beeksisa Ilaali',
+    editAd: 'Beeksisa Gulaali',
+    closeAria: 'Bal’ina beeksisaa cufi',
+    youtubeIntroTitle: 'Viidiyoo Seensaa Hojjetaa (YouTube)',
+    openOnYoutube: 'YouTube Irratti Bani',
+    cvTitle: 'CV / Poortifooliyoo Hojjetaa',
+    cvFallback: 'Sanada CV dorgomaa',
+    downloadViewCv: 'CV Buufadhu / Ilaali',
+    individualJobSeeker: 'Barbaadaa Hojii Dhuunfaa',
+    verifiedServiceGiver: 'Kennituu Tajaajilaa Mirkanaa’e',
+    licenseLabel: 'Hayyama',
+    skillsLabel: 'Ogummaa:',
+    experienceLabel: 'Muuxannoo:',
+    locationLabel: 'Bakka:',
+    contactLabel: 'Bilbila:',
+    hoursLabel: 'Sa’aatii Hojii:',
+    sellerIdentityHiddenHint: 'Yeroo ergaa jalqabdu ykn ajajju eenyummaan gurgurtaa ni mul’ata.',
+    pricingFormulaTitle: 'Foormulaa Gatii Ifa Ta’e',
+    verifiedReviewsTitle: 'Yaada Maamiltoota Mirkanaa’an',
+    currencyLabel: 'Maallaqa:',
+    negotiable: 'Mariidhaan',
+    calloutFeeLine: (amt) => `+ Kaffaltii waamichaa: ${amt}`,
+    depositLine: (amt) => `Qabsiisa wabii deebi’u: ${amt}`,
+    editTitleHeading: 'Bal’ina Beeksisa Gulaali',
+    nonSensitiveFields: 'Odeeffannoo gulaalamuu danda’u',
+    adTitleLabel: 'Mata-duree Beeksisaa',
+    descriptionLabel: 'Ibsa',
+    pricingTypeLabel: 'Gosa Gatii / Waliigaltee',
+    pricingUnitLabel: 'Safartuu Gatii',
+    negotiableCheck: 'Mariidhaan / Yeroo qunnamtii murtaa’u',
+    priceEtbLabel: 'Gatii (ETB)',
+    discountPriceLabel: 'Gatii Hir’ifame (Filannoo)',
+    optionalPlaceholder: 'Filannoo',
+    calloutFeeLabel: 'Kaffaltii Waamichaa (ETB)',
+    depositLabel: 'Qabsiisa (ETB)',
+    optOneTime: 'Waliigaltee Yeroo Tokkoo',
+    optFullTime: 'Yeroo Guutuu',
+    optPerHour: 'Kaffaltii Sa’aatiin',
+    optPerDay: 'Guyyaan',
+    optPerMonth: 'Ji’aan',
+    optPerSession: 'Marsaan',
+    optFixed: 'Gatii Dhaabbataa',
+    optPerUnit: 'Tokkoon',
+    optCalculated: 'Gatii Shallagame',
+    optQuote: 'Mariidhaan / Tilmaama',
+    skillsSearchableLabel: 'Ogummaawwan (Barbaachaaf)',
+    skillsPlaceholder: 'fkn: Elektiriika, Ujummoo bishaanii',
+    experienceSummaryLabel: 'Cuunfaa Muuxannoo',
+    experiencePlaceholder: 'Waggaa fi filannoo sa’aatii',
+    cvDocumentLabel: 'Sanada CV',
+    replaceCv: 'CV Jijjiiri',
+    uploadCv: 'CV Olkaa’i',
+    removeCv: 'CV Haqi',
+    youtubeLinkLabel: 'Liinkii Seensaa YouTube',
+    companyLogoLabel: 'Mallattoo Dhaabbataa',
+    uploadLogo: 'Mallattoo Olkaa’i',
+    pasteLogoUrl: 'Ykn URL mallattoo maxxansi...',
+    photosLabel: 'Suuraawwan',
+    addPhotos: 'Suuraa Dabali',
+    pasteImageUrl: 'Ykn URL suuraa maxxansi...',
+    addBtn: 'Dabali',
+    policySectionTitle: 'Imaammata Geejjibaa, Fudhannaa Ajajaa fi Deebisuu',
+    deliveryAvailLabel: 'Tajaajila Geejjibaa',
+    withDeliveryOption: 'Geejjibni Ni Jira',
+    pickupOnlyOption: 'Geejjiba Malee (Suuqiidhaa Fudhachuu Qofa)',
+    orderAcceptLabel: 'Haala Fudhannaa Ajajaa',
+    foodOrderRequestNote: 'Gaaffii Ajaja Nyaataa (Gurgurtaan ilaalee yeroo qophii fi geejjibaa mirkaneessa)',
+    immediateAcceptOption: 'Yeroo Kaffaltii Battalumatti Fudhachuu',
+    requestAcceptOption: 'Gaaffii Ajajaa (Gurgurtaan Dura Mirkaneessa)',
+    readyTimeLabel: 'Tilmaama Yeroo Qophii (daqiiqaa)',
+    deliveryTimeLabel: 'Tilmaama Yeroo Geejjibaa (daqiiqaa)',
+    providerRadiusLabel: 'Fageenya Geejjibaa Bilisaa Kennituun Haguugamu (0 hanga X km)',
+    radiusFreeNote: (km) =>
+      `Geejjibni 0 hanga ${km} km siin haguugama (bitataaf ETB 0); ${km} km ol bitataan kaffala.`,
+    radiusBuyerPaysNote: 'Yoo 0 km ta’e, bitataan kaffaltii fageenyaa kaffala.',
+    taxRespTitle: 'Itti Gaafatamummaa Gibiraa (Gurgurtaan Dura Mirkaneessuu Qaba)',
+    taxSellerTitle: 'Gibira Gurgurtaa Irraa (Keessatti Hammatame)',
+    taxSellerDesc: 'Bitataan gatii mul’atu qofa kaffala; gibirri dabalataa hin jiru.',
+    taxBuyerTitle: 'Gibira Bitataa Irraa (Ni Dabalama)',
+    taxBuyerDesc: 'Yeroo kaffaltii gatii mul’atu irratti VAT ni dabalama.',
+    taxConfirmSeller: 'Gibirri gurgurtaan akka haguugamu nan mirkaneessa (gibirri dabalataa hin jiru).',
+    taxConfirmBuyer: 'Gibirri bitataan akka kaffalamu nan mirkaneessa (VAT ni dabalama).',
+    unsatisfiedTitle: 'Yoo Bitataan Hin Quufne (Deebisuu)',
+    returnableOption: 'Yeroo Deebisuu Keessatti Ni Deebi’a',
+    nonReturnableOption: 'Hin Deebi’u (Gurgurtaa Dhumaa — Kisaaraa 100%)',
+    windowDaysLabel: 'Yeroo (Guyyoota)',
+    buyerLossPctLabel: 'Kisaaraa Bitataa (%)',
+    fixedDeductionLabel: 'Hir’ifama Dhaabbataa (ETB)',
+    buyerLosesDeliveryCheck: 'Yoo deebi’e bitataan kaffaltii geejjibaa hin argatu',
+    conditionNotePlaceholder: 'Yaada haalaa (fkn: saamsaan jalqabaa cufamuu qaba)',
+    previewReturnSummary: (item, freeKm, deliv, lost, refund) =>
+      `Dur-argii (1 @ ${item}${freeKm > 0 ? ` + 0–${freeKm} km bilisa` : ` + ${deliv} geejjiba`}): Bitataan ${lost} dhaba · Deebi’u ${refund}`,
+    availabilityLabel: 'Argamuu',
+    availAvailable: 'NI ARGAMA',
+    availUnavailable: 'HIN ARGAMU',
+    availOutOfStock: 'DHUMEERA',
+    listingVisibilityLabel: 'Mul’ina Beeksisaa',
+    visActive: 'HOJJETAA (Barbaacha Keessatti Mul’ata)',
+    visDraft: 'WIXINEE (Dhokataa)',
+    protectedFieldsTitle: 'Odeeffannoo Eegamaa (Hin Gulaalamu)',
+    protectedFieldsHint:
+      'Eenyummaa, mirkaneessi, gosa, hayyamni fi maallaqni nageenya gabaaaf cufamaniiru.',
+    profileField: 'Profaayila',
+    typeField: 'Gosa',
+    currencyField: 'Maallaqa',
+    verificationField: 'Mirkaneessa',
+    licenseField: 'Hayyama',
+    savingChanges: 'Jijjiirama Olkaa’aa jira...',
+    saveAdChanges: 'Jijjiirama Beeksisa Olkaa’i',
+    cancel: 'Haqi',
+    yourAdTitle: 'Kun beeksisa keeti',
+    yourAdDesc:
+      'Ofii keetiif ergaa, ajaja ykn gaaffii tajaajilaa erguu hin dandeessu. Maamiltoonni si qunnaman sanduuqa ergaa kee keessatti mul’atu.',
+    statusLabel: 'Haala',
+    deliveryLabel: 'Geejjiba',
+    taxVatLabel: 'Gibira / VAT',
+    returnIfUnsatisfiedLabel: 'Yoo Hin Quufne Deebisuu',
+    nonReturnable: 'Hin Deebi’u',
+    verificationLockedLabel: 'Mirkaneessa (Cufame)',
+    editAdNonSensitiveBtn: 'Beeksisa Gulaali (Odeeffannoo Hayyamamu)',
+    taxSellerShort: 'Gurgurtaa Irraa (Bitataan gatii mul’atu qofa kaffala)',
+    taxBuyerShort: 'Bitataa Irraa (+VAT yeroo kaffaltii ni dabalama)',
+    withDeliveryShort: (mins, freeKm) =>
+      `Geejjiba Waliin (~${mins} daq${freeKm > 0 ? ` · 0–${freeKm} km Bilisa` : ' · Bitataan kaffala'})`,
+    pickupOnlyShort: 'Geejjiba Malee (Suuqiidhaa Qofa)',
+    returnSummaryShort: (days, pct, fixed) => `${days}g · ${pct}% + ${fixed} hir’ifama`,
+    disclosureTitle: 'Ibsa Ifaa Geejjibaa, Gibiraa, Fudhannaa fi Deebisuu',
+    deliveryBold: 'Geejjiba:',
+    taxVatBold: 'Gibira / VAT:',
+    orderAcceptBold: 'Fudhannaa Ajajaa:',
+    ifUnsatisfiedBold: 'Yoo Hin Quufne (Deebisuu):',
+    withDeliveryDisclosure: (ready, deliv, freeKm) =>
+      `Geejjiba Waliin · ~${ready} daq keessatti qophaa’a · ~${deliv} daq keessatti ga’a · ${
+        freeKm > 0
+          ? `0–${freeKm} km bilisa (kennituun haguugama); ${freeKm} km ol bitataan kaffala`
+          : 'Bitataan kaffaltii geejjibaa fageenyaa kaffala'
+      }`,
+    pickupOnlyDisclosure: (landmark, subCity, ready) =>
+      `Geejjiba Malee (${landmark}, ${subCity} irraa fudhachuu qofa) · ~${ready} daq keessatti qophaa’a`,
+    taxSellerDisclosure:
+      'Gibirri gurgurtaan haguugama — Bitataan gatii mul’atu qofa kaffala (gibirri dabalataa hin jiru).',
+    taxBuyerDisclosure: 'Gibirri bitataan kaffalama — Yeroo kaffaltii VAT sirnaa ni dabalama.',
+    foodOrderDisclosure:
+      'Gaaffii Ajajaa — Gurgurtaan ajaja kee ilaalee yeroo qophii fi geejjibaa mirkaneessa.',
+    immediateAcceptDisclosure: (ready, deliv) =>
+      `Battalumatti Fudhachuu — Yeroo kaffaltii qophii ~${ready} daq / geejjiba ~${deliv} daq waliin mirkanaa’a.`,
+    requestAcceptDisclosure: 'Gaaffii Ajajaa — Gurgurtaan ilaalee fudhata ykn yeroo mirkaneessa.',
+    returnableDisclosure: (days, pct, fixed, delivAvailable, nonRefundable) =>
+      `Guyyoota ${days} keessatti deebi’uu danda’a. Hir’ifama: ${pct}%${fixed ? ` + ${fixed}` : ''}. ${
+        delivAvailable
+          ? nonRefundable
+            ? 'Yeroo deebi’u kaffaltiin geejjibaa hin deebi’u.'
+            : 'Yeroo deebi’u kaffaltiin geejjibaas ni deebi’a.'
+          : ''
+      }`,
+    nonReturnableDisclosure:
+      'Hin Deebi’u (Gurgurtaa Dhumaa). Yoo hin quufne bitataan baasii 100% baata.',
+    sampleBuyerLoss: (item, delivAvailable, freeKm, estDeliv, lost, refund) =>
+      `Fakkeenya kisaaraa bitataa (1 @ ${item}${
+        delivAvailable
+          ? freeKm > 0
+            ? ` + 0–${freeKm} km geejjiba bilisaa`
+            : ` + tilmaama geejjibaa ${estDeliv}`
+          : ''
+      }): ${lost} hir’ifama (Deebi’u: ${refund})`,
+    sellerNotePrefix: 'Yaada gurgurtaa:',
+    selectVariant: 'Filannoo Filadhu',
+    addToCartPrefix: 'Gara Kuusaatti Dabali',
+    noExtraTax: '(Gibira dabalataa malee)',
+    plusVat: '(+VAT)',
+    contactLiveChat: (name) => `Qunnamtii & Haasa’a Kallattii · ${name}`,
+    contactWriteMessage: (name) => `Qunnamii & Ergaa Barreessi · ${name}`,
+    maskedMessageTitle: 'Qunnamii & Ergaa Barreessi',
+    wsRepliesSubtitle: (model) => `${model} · Deebii saffisaa kallattii`,
+    writeMessagePlaceholder: 'Qunnamuuf ykn deebisuuf ergaa barreessi...',
+    scheduleVisitBtn: 'Guyyaa Daawwannaa / Gaaffii Tajaajilaa Qabsiisi (Filannoo)',
+    scheduleServiceBtn: 'Guyyaa Tajaajilaa fi Tilmaama Qabsiisi (Filannoo)',
+    calculatorTitle: 'Herrega Gatii Kallattii',
+    distanceLabel: 'Fageenya',
+    crewWorkersLabel: 'Hojjettoota',
+    workersUnit: 'hojjettoota',
+    surfaceAreaLabel: 'Bal’ina Bakkaa',
+    durationQtyLabel: (unit) => `Turtii / Baay’ina (${unit})`,
+    startDateLabel: 'Guyyaa Jalqabaa',
+    preferredDateLabel: 'Guyyaa Filatame',
+    endDateLabel: 'Guyyaa Xumuraa (Walitti hin bu’u)',
+    preferredTimeLabel: 'Sa’aatii Filatame',
+    notesLabel: 'Yaada Tajaajilaa / Qabannaa',
+    notesPlaceholder: 'Sadarkaa fooqii, qajeelfama karraa ykn fedhii addaa',
+    itemizedEstimateTitle: 'Tilmaama Bal’aa Mirkaneessa Duraa',
+    totalPayableLabel: 'Ida’ama Kaffalamu',
+    baseMovingFee: 'Kaffaltii ka’umsaa / qophii',
+    distanceLine: (km, rate) => `Fageenya (${km} km × ${rate} ETB)`,
+    crewLine: (workers, rate) => `Hojjettoota (${workers} × ${rate} ETB)`,
+    dedicatedVehicleFee: 'Kaffaltii konkolaataa addaa',
+    surfaceAreaLine: (sqm, rate) => `Bal’ina (${sqm} m² × ${rate} ETB)`,
+    monthlyRentalLine: (months, base) => `Kireessuu ji’aa (ji’a ${months} × ${base})`,
+    dailyRentalLine: (days, base) => `Kireessuu guyyaa (guyyaa ${days} × ${base})`,
+    refundableDepositLine: 'Qabsiisa wabii deebi’u',
+    calloutInspectionLine: 'Kaffaltii waamichaa / sakatta’insaa',
+    cashLabel: 'Maallaqa Callaa',
+    sending: 'Ergamaa jira...',
+    sendHireProposalNeg: 'Gaaffii Qacarrii Ergi (Mariidhaan)',
+    sendHireProposal: (amt) => `Gaaffii Qacarrii Ergi · ${amt}`,
+    sendQuoteRequest: (amt) => `Gaaffii Tilmaama Gatii Ergi · Tilm. ${amt}`,
+    sendServiceRequest: (amt) => `Gaaffii Tajaajilaa Ergi · ${amt}`,
+    reserveDates: (amt) => `Guyyoota Qabadhu · ${amt}`,
+    confirmBooking: (amt) => `Qabannaa Mirkaneessi · ${amt}`,
+    employmentTypeLabel: 'Gosa Qacarrii:',
+    verifiedVacancyFallback: 'Bakka Duwwaa Mirkanaa’e',
+    fullNamePlaceholder: 'Maqaa guutuu',
+    phonePlaceholder: 'Bilbila (+251...)',
+    keySkillsPlaceholder: 'Ogummaawwan ijoo (fkn: Java, Elektiriika)',
+    yearsExpPlaceholder: 'Waggaa muuxannoo',
+    expectedCompPlaceholder: 'Mindaa eegamu (ETB)',
+    coverLetterPlaceholder: 'Cuunfaa muuxannoo fi yeroo hojiif qophii taatan...',
+    submittingApp: 'Iyyannoon ergamaa jira...',
+    submitJobApp: 'Iyyannoo Hojii Ergi',
+    liveChatTitle: (name) => `Haasa’a Kallattii · ${name}`,
+    messageEmployer: 'Hojjechiisaaf Ergaa Ergi',
+    messageSeller: 'Gurgurtaaf Ergaa Ergi',
+    sellerRevealedSubtitle: 'Yeroo ergaa ergitu maqaan gurgurtaa ni mul’ata',
+    writeMessageBelowSubtitle: 'Deebii saffisaaf armaan gaditti ergaa barreessi',
+  },
+};
+
 export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
   listing,
   business,
   reviews,
   userLat,
   userLng,
+  language = 'en',
   initialEditMode = false,
   onClose,
   onAddToCart,
@@ -76,6 +1046,8 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
   onListingUpdated,
   onBookingCreated,
 }) => {
+  const copy = LISTING_MODAL_COPY[language];
+  const commonT = TRANSLATIONS[language].common;
   const { firebaseUser, dbUser, openAuthModal, authFetch } = useAuth();
   const todayIso = new Date().toISOString().slice(0, 10);
   const twoDaysLaterIso = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
@@ -212,26 +1184,26 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
     if (listing.pricingModel === 'CALCULATED' && listing.pricingFormula) {
       const f = listing.pricingFormula;
       if (f.baseFee) {
-        breakdown.push({ label: 'Base moving / setup fee', amount: f.baseFee });
+        breakdown.push({ label: copy.baseMovingFee, amount: f.baseFee });
         total += f.baseFee;
       }
       if (f.perKmRate) {
         const dAmt = distanceKm * f.perKmRate;
-        breakdown.push({ label: `Distance (${distanceKm} km × ${f.perKmRate} ETB)`, amount: dAmt });
+        breakdown.push({ label: copy.distanceLine(distanceKm, f.perKmRate), amount: dAmt });
         total += dAmt;
       }
       if (f.perWorkerRate) {
         const wAmt = workers * f.perWorkerRate;
-        breakdown.push({ label: `Crew (${workers} workers × ${f.perWorkerRate} ETB)`, amount: wAmt });
+        breakdown.push({ label: copy.crewLine(workers, f.perWorkerRate), amount: wAmt });
         total += wAmt;
       }
       if (f.vehicleFee) {
-        breakdown.push({ label: 'Dedicated vehicle fee', amount: f.vehicleFee });
+        breakdown.push({ label: copy.dedicatedVehicleFee, amount: f.vehicleFee });
         total += f.vehicleFee;
       }
       if (f.perSqmRate) {
         const areaAmt = areaSqm * f.perSqmRate;
-        breakdown.push({ label: `Surface area (${areaSqm} m² × ${f.perSqmRate} ETB)`, amount: areaAmt });
+        breakdown.push({ label: copy.surfaceAreaLine(areaSqm, f.perSqmRate), amount: areaAmt });
         total += areaAmt;
       }
     } else if (listing.listingType === 'RENTAL') {
@@ -241,15 +1213,15 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
       if (listing.pricingModel === 'PER_MONTH') {
         const months = Math.max(1, Math.ceil(days / 30));
         const rent = months * base;
-        breakdown.push({ label: `Monthly rental (${months} mo × ${formatEtb(base)})`, amount: rent });
+        breakdown.push({ label: copy.monthlyRentalLine(months, formatEtb(base)), amount: rent });
         total += rent;
       } else {
         const rent = days * base;
-        breakdown.push({ label: `Daily rental (${days} days × ${formatEtb(base)})`, amount: rent });
+        breakdown.push({ label: copy.dailyRentalLine(days, formatEtb(base)), amount: rent });
         total += rent;
       }
       if (deposit > 0) {
-        breakdown.push({ label: 'Refundable security deposit', amount: deposit });
+        breakdown.push({ label: copy.refundableDepositLine, amount: deposit });
         total += deposit;
       }
     } else {
@@ -257,13 +1229,13 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
       breakdown.push({ label: `${units} ${listing.pricingUnit} × ${formatEtb(base)}`, amount: svcAmt });
       total += svcAmt;
       if (callout > 0) {
-        breakdown.push({ label: 'Call-out / inspection fee', amount: callout });
+        breakdown.push({ label: copy.calloutInspectionLine, amount: callout });
         total += callout;
       }
     }
 
     return { breakdown, total };
-  }, [listing, distanceKm, workers, areaSqm, units, scheduledDate, endDate]);
+  }, [listing, distanceKm, workers, areaSqm, units, scheduledDate, endDate, copy]);
 
   if (!listing || !business) return null;
 
@@ -299,7 +1271,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
 
   const handleBookOrReserve = async () => {
     if (isOwner) {
-      setErrorMsg('You cannot send a service request or booking to your own advertisement.');
+      setErrorMsg(copy.ownAdBookingError);
       return;
     }
     setErrorMsg(null);
@@ -319,16 +1291,16 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request failed.');
+      if (!res.ok) throw new Error(data.error || copy.requestFailed);
       onBookingCreated?.(data as BookingRecord);
       onActionSuccess(
         isServiceDelivering
-          ? `Service request ${data.bookingReference} sent (${formatEtb(data.agreedPrice)}).`
-          : `Booking ${data.bookingReference} confirmed for ${formatEtb(data.agreedPrice)}.`
+          ? copy.serviceRequestSent(data.bookingReference, formatEtb(data.agreedPrice))
+          : copy.bookingConfirmed(data.bookingReference, formatEtb(data.agreedPrice))
       );
       onClose();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to complete request.');
+      setErrorMsg(err instanceof Error ? err.message : copy.unableComplete);
     } finally {
       setSubmitting(false);
     }
@@ -336,7 +1308,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
 
   const handleApplyJob = async () => {
     if (isOwner) {
-      setErrorMsg('You cannot apply to your own job advertisement.');
+      setErrorMsg(copy.ownAdJobError);
       return;
     }
     setErrorMsg(null);
@@ -346,20 +1318,20 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
       const res = await authFetch(`/api/v1/jobs/${listing.id}/applications`, {
         method: 'POST',
         body: JSON.stringify({
-          applicantName: applicantName || dbUser?.fullName || firebaseUser?.displayName || 'Applicant',
+          applicantName: applicantName || dbUser?.fullName || firebaseUser?.displayName || copy.defaultApplicant,
           applicantPhone,
-          skills: skills || 'Verified local experience',
+          skills: skills || copy.defaultSkillsNote,
           experienceYears,
           expectedCompensation: expectedComp || Number(listing.basePrice),
-          coverLetter: coverLetter || 'Interested in this position via Nearest You.',
+          coverLetter: coverLetter || copy.defaultCoverLetter,
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Application failed.');
-      onActionSuccess(`Application offer submitted for "${listing.title}".`);
+      if (!res.ok) throw new Error(data.error || copy.appFailed);
+      onActionSuccess(copy.appOfferSubmitted(listing.title));
       onClose();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to submit application.');
+      setErrorMsg(err instanceof Error ? err.message : copy.failedSubmitApp);
     } finally {
       setSubmitting(false);
     }
@@ -370,7 +1342,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
     setEditError(null);
     const remaining = MAX_PRODUCT_IMAGES - editImages.length;
     if (remaining <= 0) {
-      setEditError(`Maximum ${MAX_PRODUCT_IMAGES} images allowed.`);
+      setEditError(copy.maxImagesError(MAX_PRODUCT_IMAGES));
       return;
     }
     setEditMediaBusy(true);
@@ -387,7 +1359,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
         return next;
       });
     } catch (err: unknown) {
-      setEditError(err instanceof Error ? err.message : 'Failed to process selected image(s).');
+      setEditError(err instanceof Error ? err.message : copy.failedProcessImage);
     } finally {
       setEditMediaBusy(false);
     }
@@ -398,7 +1370,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
     const trimmed = editImageUrlInput.trim();
     if (!trimmed) return;
     if (editImages.length >= MAX_PRODUCT_IMAGES) {
-      setEditError(`Maximum ${MAX_PRODUCT_IMAGES} images allowed.`);
+      setEditError(copy.maxImagesError(MAX_PRODUCT_IMAGES));
       return;
     }
     if (!editImages.includes(trimmed)) {
@@ -417,7 +1389,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
       setEditCvUrl(dataUrl);
       setEditCvFileName(file.name);
     } catch (err: unknown) {
-      setEditError(err instanceof Error ? err.message : 'Failed to read CV document.');
+      setEditError(err instanceof Error ? err.message : copy.failedReadCv);
     } finally {
       setEditMediaBusy(false);
     }
@@ -431,7 +1403,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
       const compressed = await compressImageFile(files[0], 600, 0.85);
       setEditCompanyLogoUrl(compressed);
     } catch (err: unknown) {
-      setEditError(err instanceof Error ? err.message : 'Failed to read company logo.');
+      setEditError(err instanceof Error ? err.message : copy.failedReadLogo);
     } finally {
       setEditMediaBusy(false);
     }
@@ -442,21 +1414,21 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
     setEditError(null);
 
     if (!editTitle.trim() || !editDescription.trim()) {
-      setEditError('Title and description are required.');
+      setEditError(copy.titleDescRequired);
       return;
     }
     if (editIntroVideoUrl.trim() && !extractYouTubeVideoId(editIntroVideoUrl.trim())) {
-      setEditError('Please enter a valid YouTube video URL (youtube.com or youtu.be).');
+      setEditError(copy.invalidYoutube);
       return;
     }
     if (editImages.length > MAX_PRODUCT_IMAGES) {
-      setEditError(`Maximum ${MAX_PRODUCT_IMAGES} images allowed per advertisement.`);
+      setEditError(copy.maxImagesError(MAX_PRODUCT_IMAGES));
       return;
     }
 
     const numericBase = editNegotiable && isJobSeeker ? 0 : Number(editBasePrice);
     if ((!editNegotiable || !isJobSeeker) && (Number.isNaN(numericBase) || numericBase <= 0)) {
-      setEditError('Base price must be greater than 0 ETB.');
+      setEditError(copy.basePricePositive);
       return;
     }
 
@@ -466,7 +1438,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
     }
     if (isCartItem) {
       if (!editTaxConfirmed) {
-        setEditError('Please confirm whether tax is covered by the seller or added for the buyer before saving.');
+        setEditError(copy.confirmTaxBeforeSaving);
         return;
       }
       const readyMin = Math.max(5, Math.round(Number(editEstimatedReadyMinutes) || 15));
@@ -527,12 +1499,12 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
       });
       const updated: Listing = res.data;
       onListingUpdated?.(updated);
-      onActionSuccess(`Saved changes to "${updated.title}".`);
+      onActionSuccess(copy.savedChanges(updated.title));
       setEditMode(false);
     } catch (err: unknown) {
       const serverErr =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        (err instanceof Error ? err.message : 'Unable to save advertisement changes.');
+        (err instanceof Error ? err.message : copy.unableSaveChanges);
       setEditError(serverErr);
     } finally {
       setEditSaving(false);
@@ -568,7 +1540,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
               <span>·</span>
               <span>{business.subCity}</span>
               <span>·</span>
-              <span className="font-mono tabular-nums">{distKm} km away</span>
+              <span className="font-mono tabular-nums">{distKm} {copy.kmAway}</span>
             </div>
             <h2 className="mt-0.5 truncate font-display text-base font-bold text-[#172B3A] sm:text-xl">
               {listing.title}
@@ -586,13 +1558,13 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                 }`}
               >
                 <Pencil className="h-3.5 w-3.5" />
-                <span>{editMode ? 'Preview Ad' : 'Edit Ad'}</span>
+                <span>{editMode ? copy.previewAd : copy.editAd}</span>
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close listing details"
+              aria-label={copy.closeAria}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#172B3A]/10 text-[#172B3A]/70 hover:bg-[#F4F6F5] sm:h-10 sm:w-10"
             >
               <X className="h-5 w-5" />
@@ -652,7 +1624,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#172B3A]/10 px-3.5 py-2 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-[#172B3A]">
                           <Play className="h-3.5 w-3.5 text-[#176B52]" />
-                          Workforce Intro Video (YouTube)
+                          {copy.youtubeIntroTitle}
                         </span>
                         <a
                           href={listing.metadata?.introVideoUrl}
@@ -660,7 +1632,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 font-medium text-[#176B52] hover:underline"
                         >
-                          Open on YouTube
+                          {copy.openOnYoutube}
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </div>
@@ -681,9 +1653,9 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                       <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         <FileText className="h-4 w-4 shrink-0 text-[#176B52]" />
                         <div className="min-w-0">
-                          <p className="font-semibold text-[#172B3A]">Workforce CV / Portfolio</p>
+                          <p className="font-semibold text-[#172B3A]">{copy.cvTitle}</p>
                           <p className="truncate text-[11px] text-[#172B3A]/65">
-                            {listing.metadata.cvFileName || 'Candidate CV document'}
+                            {listing.metadata.cvFileName || copy.cvFallback}
                           </p>
                         </div>
                       </div>
@@ -692,7 +1664,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         download={listing.metadata.cvFileName || `cv-${listing.id}`}
                         className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 font-semibold text-white hover:bg-[#125641]"
                       >
-                        Download / View CV
+                        {copy.downloadViewCv}
                       </a>
                     </div>
                   )}
@@ -705,10 +1677,10 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                 <span className="inline-flex items-center gap-1 font-medium text-[#176B52]">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   {isJobSeeker
-                    ? 'Individual Job Seeker'
+                    ? copy.individualJobSeeker
                     : showProviderName
                       ? business.verificationStatus === 'APPROVED'
-                        ? 'Verified Service Giver'
+                        ? copy.verifiedServiceGiver
                         : business.verificationStatus
                       : business.verificationStatus === 'APPROVED'
                         ? providerLabel
@@ -730,7 +1702,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                 {!isJobSeeker && (showProviderName || isOwner) && (
                   <>
                     <span>·</span>
-                    <span className="break-words">License {business.licenseNumber}</span>
+                    <span className="break-words">{copy.licenseLabel} {business.licenseNumber}</span>
                   </>
                 )}
                 <span>·</span>
@@ -746,25 +1718,25 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                 <div className="mt-3 space-y-1 rounded-lg border border-[#172B3A]/10 bg-[#F4F6F5] p-3 text-xs text-[#172B3A]/80">
                   {listing.metadata.skills && (
                     <p className="break-words">
-                      <strong className="text-[#172B3A]">Skills:</strong> {listing.metadata.skills}
+                      <strong className="text-[#172B3A]">{copy.skillsLabel}</strong> {listing.metadata.skills}
                     </p>
                   )}
                   {listing.metadata.experienceSummary && (
                     <p className="break-words">
-                      <strong className="text-[#172B3A]">Experience:</strong>{' '}
+                      <strong className="text-[#172B3A]">{copy.experienceLabel}</strong>{' '}
                       {listing.metadata.experienceSummary}
                     </p>
                   )}
                 </div>
               )}
               <p className="mt-2 break-words text-xs text-[#172B3A]/60">
-                Location: {business.landmark}, {business.subCity}
-                {(showProviderName || isOwner) && ` · Contact: ${business.contactPhone}`} · Hours:{' '}
+                {copy.locationLabel} {business.landmark}, {business.subCity}
+                {(showProviderName || isOwner) && ` · ${copy.contactLabel} ${business.contactPhone}`} · {copy.hoursLabel}{' '}
                 {business.openingHours}
               </p>
               {!showProviderName && !isOwner && (
                 <p className="mt-1.5 text-[11px] font-medium text-[#176B52]">
-                  Seller identity is revealed when you start a message or place an order.
+                  {copy.sellerIdentityHiddenHint}
                 </p>
               )}
             </div>
@@ -772,7 +1744,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
             {listing.pricingFormula?.factors && (
               <div className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5] p-4">
                 <h3 className="text-xs font-semibold text-[#172B3A]">
-                  Disclosed Pricing Formula (Mandatory Transparency)
+                  {copy.pricingFormulaTitle}
                 </h3>
                 <ul className="mt-2 space-y-1 text-xs text-[#172B3A]/75">
                   {listing.pricingFormula.factors.map((f, idx) => (
@@ -786,7 +1758,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
 
             {listingReviews.length > 0 && (
               <div className="border-t border-[#172B3A]/10 pt-4">
-                <h3 className="text-xs font-semibold text-[#172B3A]">Verified Customer Reviews</h3>
+                <h3 className="text-xs font-semibold text-[#172B3A]">{copy.verifiedReviewsTitle}</h3>
                 <div className="mt-2 space-y-3">
                   {listingReviews.slice(0, 3).map((r) => (
                     <div key={r.id} className="text-xs">
@@ -807,12 +1779,12 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
             <div className="min-w-0 space-y-4 rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/60 p-3.5 sm:space-y-5 sm:p-5">
               <div className="border-b border-[#172B3A]/10 pb-4">
                 <p className="text-xs font-medium text-[#172B3A]/60">
-                  {formatPricingModelLabel(listing.pricingModel)} · Currency: {listing.currency}
+                  {formatPricingModelLabel(listing.pricingModel, language)} · {copy.currencyLabel} {listing.currency}
                 </p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span className="font-mono text-2xl font-bold tabular-nums text-[#176B52]">
                     {isNegotiable
-                      ? 'Negotiable'
+                      ? copy.negotiable
                       : formatEtb(listing.discountPrice || listing.basePrice)}
                   </span>
                   {!isNegotiable && (
@@ -831,12 +1803,12 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                 </div>
                 {listing.calloutFee && (
                   <p className="mt-1 font-mono text-xs tabular-nums text-[#172B3A]/70">
-                    + Call-out fee: {formatEtb(listing.calloutFee)}
+                    {copy.calloutFeeLine(formatEtb(listing.calloutFee))}
                   </p>
                 )}
                 {listing.depositAmount && (
                   <p className="mt-1 font-mono text-xs tabular-nums text-[#172B3A]/70">
-                    Refundable security deposit: {formatEtb(listing.depositAmount)}
+                    {copy.depositLine(formatEtb(listing.depositAmount))}
                   </p>
                 )}
               </div>
@@ -846,16 +1818,16 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                   <form onSubmit={handleSaveEdit} className="space-y-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-sm font-bold text-[#172B3A]">
-                        Edit Advertisement Details
+                        {copy.editTitleHeading}
                       </h3>
                       <span className="text-[11px] font-medium text-[#176B52]">
-                        Non-sensitive fields
+                        {copy.nonSensitiveFields}
                       </span>
                     </div>
 
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Advertisement Title
+                        {copy.adTitleLabel}
                       </label>
                       <input
                         required
@@ -868,7 +1840,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
 
                     <div>
                       <label className="block text-xs font-medium text-[#172B3A]/75">
-                        Description
+                        {copy.descriptionLabel}
                       </label>
                       <textarea
                         required
@@ -882,7 +1854,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Pricing / Engagement Type
+                          {copy.pricingTypeLabel}
                         </label>
                         <select
                           value={editPricingModel}
@@ -899,21 +1871,21 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           }}
                           className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 text-xs font-medium"
                         >
-                          <option value="ONE_TIME_CONTRACT">One-Time Contract</option>
-                          <option value="FULL_TIME">Full-Time</option>
-                          <option value="PER_HOUR">Per Hour Payment</option>
-                          <option value="PER_DAY">Per Day</option>
-                          <option value="PER_MONTH">Per Month</option>
-                          <option value="PER_SESSION">Per Session</option>
-                          <option value="FIXED">Fixed Price</option>
-                          <option value="PER_UNIT">Per Unit</option>
-                          <option value="CALCULATED">Calculated Rate</option>
-                          <option value="QUOTE">Quote / Negotiable</option>
+                          <option value="ONE_TIME_CONTRACT">{copy.optOneTime}</option>
+                          <option value="FULL_TIME">{copy.optFullTime}</option>
+                          <option value="PER_HOUR">{copy.optPerHour}</option>
+                          <option value="PER_DAY">{copy.optPerDay}</option>
+                          <option value="PER_MONTH">{copy.optPerMonth}</option>
+                          <option value="PER_SESSION">{copy.optPerSession}</option>
+                          <option value="FIXED">{copy.optFixed}</option>
+                          <option value="PER_UNIT">{copy.optPerUnit}</option>
+                          <option value="CALCULATED">{copy.optCalculated}</option>
+                          <option value="QUOTE">{copy.optQuote}</option>
                         </select>
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Pricing Unit
+                          {copy.pricingUnitLabel}
                         </label>
                         <input
                           required
@@ -933,7 +1905,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           onChange={(e) => setEditNegotiable(e.target.checked)}
                           className="h-4 w-4 accent-[#176B52]"
                         />
-                        Negotiable / Quote on contact
+                        {copy.negotiableCheck}
                       </label>
                     )}
 
@@ -941,7 +1913,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                       {(!editNegotiable || !isJobSeeker) && (
                         <div>
                           <label className="block text-xs font-medium text-[#172B3A]/75">
-                            Price (ETB)
+                            {copy.priceEtbLabel}
                           </label>
                           <input
                             type="number"
@@ -956,7 +1928,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                       {!isJobSeeker && (
                         <div>
                           <label className="block text-xs font-medium text-[#172B3A]/75">
-                            Discount Price (Optional)
+                            {copy.discountPriceLabel}
                           </label>
                           <input
                             type="number"
@@ -964,7 +1936,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             step="any"
                             value={editDiscountPrice}
                             onChange={(e) => setEditDiscountPrice(e.target.value)}
-                            placeholder="Optional"
+                            placeholder={copy.optionalPlaceholder}
                             className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 font-mono text-xs"
                           />
                         </div>
@@ -975,7 +1947,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
                           <label className="block text-xs font-medium text-[#172B3A]/75">
-                            Call-out Fee (ETB)
+                            {copy.calloutFeeLabel}
                           </label>
                           <input
                             type="number"
@@ -983,13 +1955,13 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             step="any"
                             value={editCalloutFee}
                             onChange={(e) => setEditCalloutFee(e.target.value)}
-                            placeholder="Optional"
+                            placeholder={copy.optionalPlaceholder}
                             className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 font-mono text-xs"
                           />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-[#172B3A]/75">
-                            Deposit (ETB)
+                            {copy.depositLabel}
                           </label>
                           <input
                             type="number"
@@ -997,7 +1969,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             step="any"
                             value={editDepositAmount}
                             onChange={(e) => setEditDepositAmount(e.target.value)}
-                            placeholder="Optional"
+                            placeholder={copy.optionalPlaceholder}
                             className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 font-mono text-xs"
                           />
                         </div>

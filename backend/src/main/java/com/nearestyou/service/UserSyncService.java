@@ -75,23 +75,35 @@ public class UserSyncService {
                 mergedRoles.add("ADMIN");
             }
             boolean nextIsAdmin = existing.isAdmin() || bootstrapAdmin || mergedRoles.contains("ADMIN") || mergedRoles.contains("SUPER_ADMIN");
+            List<String> nextRoles = new ArrayList<>(mergedRoles);
 
-            if (existing.getUid() == null || existing.getUid().isBlank()) {
+            boolean dirty = false;
+            if ((existing.getUid() == null || existing.getUid().isBlank()) && externalUid != null && !externalUid.isBlank()) {
                 existing.setUid(externalUid);
+                dirty = true;
             }
-            if (externalUid != null && !externalUid.isBlank()) {
+            if (externalUid != null && !externalUid.isBlank() && !externalUid.equals(existing.getFirebaseUid())) {
                 existing.setFirebaseUid(externalUid);
+                dirty = true;
             }
-            if (!normalizedEmail.isEmpty()) {
+            if (!normalizedEmail.isEmpty() && !normalizedEmail.equalsIgnoreCase(existing.getEmail())) {
                 existing.setEmail(normalizedEmail);
+                dirty = true;
             }
-            if ((existing.getFullName() == null || existing.getFullName().isBlank()) && fullName != null) {
+            if ((existing.getFullName() == null || existing.getFullName().isBlank()) && fullName != null && !fullName.isBlank()) {
                 existing.setFullName(fullName);
+                dirty = true;
             }
-            existing.setAdmin(nextIsAdmin);
-            existing.setRoles(new ArrayList<>(mergedRoles));
-            existing.setLastSeenAt(Instant.now());
-            return userRepo.save(existing);
+            if (existing.isAdmin() != nextIsAdmin) {
+                existing.setAdmin(nextIsAdmin);
+                dirty = true;
+            }
+            List<String> currentRoles = existing.getRoles() != null ? existing.getRoles() : List.of();
+            if (!new HashSet<>(currentRoles).equals(new HashSet<>(nextRoles)) || currentRoles.size() != nextRoles.size()) {
+                existing.setRoles(nextRoles);
+                dirty = true;
+            }
+            return dirty ? userRepo.save(existing) : existing;
         }
 
         UserAccount created = new UserAccount();
@@ -283,7 +295,7 @@ public class UserSyncService {
         Instant now = Instant.now();
         if (!force) {
             Instant previous = lastPresenceTouchMap.get(uid);
-            if (previous != null && Duration.between(previous, now).getSeconds() < 12) {
+            if (previous != null && Duration.between(previous, now).getSeconds() < 60) {
                 return;
             }
         }

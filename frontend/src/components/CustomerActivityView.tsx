@@ -62,6 +62,423 @@ interface CustomerActivityViewProps {
   paymentRefreshSignal?: number;
 }
 
+const ACTIVITY_COPY: Record<
+  AppLanguage,
+  {
+    loadingActivity: string;
+    noOrdersYet: string;
+    vendorFallback: string;
+    providerFallback: string;
+    paymentPrefix: string;
+    deliveryWord: string;
+    taxFromSeller: string;
+    vatLabel: string;
+    paidViaPrefix: string;
+    totalWord: string;
+    acceptanceTimeLabel: string;
+    orderSentWaiting: string;
+    orderRejected: string;
+    immediateAcceptance: string;
+    acceptedBySeller: string;
+    readyPrefix: string;
+    ifUnsatisfied: string;
+    returnableWithin: (days: number) => string;
+    itemDeduction: string;
+    losesDeliveryFee: string;
+    deliveryRefunded: string;
+    storePickup: string;
+    totalBuyerLoss: string;
+    nonReturnableLoss: string;
+    groupedRoute: string;
+    savedPrefix: string;
+    roadLabel: string;
+    sharedCorridor: string;
+    stopPrefix: string;
+    stopsWord: string;
+    standardWord: string;
+    sharedWord: string;
+    extraGroupCredit: string;
+    completeWord: string;
+    paymentWord: string;
+    paymentDetailsBtn: string;
+    cancelling: string;
+    cancelOrderBtn: string;
+    submitReviewBtn: string;
+    noBookingsYet: string;
+    providerLabel: string;
+    dateLabel: string;
+    atWord: string;
+    toWord: string;
+    liveChatContractsBtn: string;
+    approving: string;
+    approveRevisedQuote: string;
+    noDeliveriesYet: string;
+    receiverLabel: string;
+    declaredValueLabel: string;
+    pendingAdminReview: string;
+    counterStatementPrefix: string;
+    submitSenderCounterBtn: string;
+    verifiedWord: string;
+    adminResolutionPrefix: string;
+    hideLiveMap: string;
+    trackDriverLive: string;
+    serviceChatBadge: string;
+    noConversationsYet: string;
+    selectConversationHint: string;
+    orderLiveChat: string;
+    bookingLiveChat: string;
+    directMessage: string;
+    loadingConversation: string;
+    serviceRequestDefault: string;
+    myJobAdsHeading: (n: number) => string;
+    myJobAdsDesc: string;
+    advertiseYourselfBtn: string;
+    negotiableWord: string;
+    viewEditBtn: string;
+    submittedAppsHeading: (n: number) => string;
+    noAppsYet: string;
+    vacancyFallback: string;
+    skillsPrefix: string;
+    expectedPrefix: string;
+    emptySavedDesc: string;
+    reviewModalTitle: string;
+    referencePrefix: string;
+    ratingLabel: string;
+    starsWord: string;
+    writtenFeedbackLabel: string;
+    reviewPlaceholder: string;
+    publishing: string;
+    publishReviewBtn: string;
+    disputeDescPrefix: string;
+    disputeDescSuffix: string;
+    conflictCatLabel: string;
+    catMissing: string;
+    catDamaged: string;
+    catOtp: string;
+    catUnreachable: string;
+    catRoute: string;
+    disputePlaceholder: string;
+    freezingEscrow: string;
+    freezeEscrowBtn: string;
+    counterModalTitle: string;
+    driverReportedPrefix: string;
+    counterPlaceholder: string;
+    submittingText: string;
+    submitCounterBtn: string;
+  }
+> = {
+  en: {
+    loadingActivity: 'Loading your activity and transaction history...',
+    noOrdersYet: 'No product or restaurant orders yet.',
+    vendorFallback: 'Vendor',
+    providerFallback: 'Provider',
+    paymentPrefix: 'Payment:',
+    deliveryWord: 'Delivery',
+    taxFromSeller: 'Tax from seller (0 ETB added)',
+    vatLabel: 'VAT',
+    paidViaPrefix: 'Paid via',
+    totalWord: 'Total:',
+    acceptanceTimeLabel: 'Acceptance & Time:',
+    orderSentWaiting: 'Order Request sent — waiting for seller acceptance & confirmed ready/delivery time.',
+    orderRejected: 'Order Rejected',
+    immediateAcceptance: 'Immediate Acceptance',
+    acceptedBySeller: 'Accepted by seller',
+    readyPrefix: 'Ready:',
+    ifUnsatisfied: 'If Unsatisfied (Return Loss):',
+    returnableWithin: (days) => `Returnable within ${days}d`,
+    itemDeduction: 'Item deduction:',
+    losesDeliveryFee: 'Loses delivery fee',
+    deliveryRefunded: 'Delivery fee refunded',
+    storePickup: 'Store pickup',
+    totalBuyerLoss: 'Total buyer loss:',
+    nonReturnableLoss: 'Non-Returnable (Final Sale · Loss:',
+    groupedRoute: 'Grouped Route',
+    savedPrefix: 'Saved',
+    roadLabel: 'Road:',
+    sharedCorridor: 'Shared Corridor',
+    stopPrefix: 'Stop #',
+    stopsWord: 'stops',
+    standardWord: 'Standard',
+    sharedWord: 'Shared',
+    extraGroupCredit: 'Extra group-join credit:',
+    completeWord: 'Complete',
+    paymentWord: 'Payment',
+    paymentDetailsBtn: 'Payment Details',
+    cancelling: 'Cancelling...',
+    cancelOrderBtn: 'Cancel Order',
+    submitReviewBtn: 'Submit Verified Review',
+    noBookingsYet: 'No service bookings or rental reservations yet.',
+    providerLabel: 'Provider:',
+    dateLabel: 'Date:',
+    atWord: 'at',
+    toWord: 'to',
+    liveChatContractsBtn: 'Live Chat & Contracts',
+    approving: 'Approving...',
+    approveRevisedQuote: 'Approve Revised Quote',
+    noDeliveriesYet: 'No delivery or ride requests yet.',
+    receiverLabel: 'Receiver:',
+    declaredValueLabel: 'Declared Value:',
+    pendingAdminReview: 'Pending Admin review',
+    counterStatementPrefix: 'Counter-Statement:',
+    submitSenderCounterBtn: 'Submit Sender Counter-Statement',
+    verifiedWord: 'Verified',
+    adminResolutionPrefix: 'Admin Conflict Resolution:',
+    hideLiveMap: 'Hide Live Driver Map',
+    trackDriverLive: 'Track Driver Live',
+    serviceChatBadge: 'SERVICE CHAT',
+    noConversationsYet:
+      'No active conversations yet. Open any order or service listing and click Contact or Live Chat.',
+    selectConversationHint: 'Select a conversation on the left to read messages and reply live.',
+    orderLiveChat: 'Order Live Chat',
+    bookingLiveChat: 'Booking Live Chat',
+    directMessage: 'Direct Message',
+    loadingConversation: 'Loading conversation...',
+    serviceRequestDefault: 'Service Request',
+    myJobAdsHeading: (n) => `My Job Seeker Advertisements (${n})`,
+    myJobAdsDesc:
+      'Advertise your skills & experience so nearby employers find you by searching your description.',
+    advertiseYourselfBtn: 'Advertise Yourself (Job Seeker)',
+    negotiableWord: 'Negotiable',
+    viewEditBtn: 'View / Edit',
+    submittedAppsHeading: (n) => `Submitted Job Applications (${n})`,
+    noAppsYet: 'No job applications submitted yet.',
+    vacancyFallback: 'Vacancy',
+    skillsPrefix: 'Skills:',
+    expectedPrefix: 'Expected:',
+    emptySavedDesc: 'Save products, services, or rentals from Discover to see them here.',
+    reviewModalTitle: 'Verified Transaction Review',
+    referencePrefix: 'Reference:',
+    ratingLabel: 'Rating (1–5)',
+    starsWord: 'Stars',
+    writtenFeedbackLabel: 'Written Feedback',
+    reviewPlaceholder: 'Share accuracy of pricing, timeliness, and quality...',
+    publishing: 'Publishing...',
+    publishReviewBtn: 'Publish Review',
+    disputeDescPrefix: 'Immediately freezes Escrow',
+    disputeDescSuffix: 'until Platform Admin investigates and resolves the conflict.',
+    conflictCatLabel: 'Conflict Category',
+    catMissing: 'Missing or Stolen Parcel',
+    catDamaged: 'Damaged or Wrong Item',
+    catOtp: 'Handover / OTP Refusal',
+    catUnreachable: 'Driver / Receiver Unreachable',
+    catRoute: 'Route Deviation / Fare Conflict',
+    disputePlaceholder: 'Explain missing parcel, wrong item, unauthorized handover, or damage...',
+    freezingEscrow: 'Freezing Escrow...',
+    freezeEscrowBtn: 'Open Conflict & Freeze Escrow',
+    counterModalTitle: 'Submit Counter-Statement',
+    driverReportedPrefix: 'Driver reported',
+    counterPlaceholder: 'Provide sender/receiver evidence for Admin resolution...',
+    submittingText: 'Submitting...',
+    submitCounterBtn: 'Submit Counter-Statement',
+  },
+  am: {
+    loadingActivity: 'እንቅስቃሴዎን እና የግብይት ታሪክዎን በመጫን ላይ...',
+    noOrdersYet: 'እስካሁን ምንም የምርት ወይም የምግብ ቤት ትዕዛዝ የለም።',
+    vendorFallback: 'ሻጭ',
+    providerFallback: 'አቅራቢ',
+    paymentPrefix: 'ክፍያ:',
+    deliveryWord: 'ማድረስ',
+    taxFromSeller: 'ታክስ ከሻጩ (0 ብር ተጨምሯል)',
+    vatLabel: 'ተ.እ.ታ',
+    paidViaPrefix: 'የተከፈለው በ',
+    totalWord: 'ጠቅላላ:',
+    acceptanceTimeLabel: 'ተቀባይነት እና ሰዓት:',
+    orderSentWaiting: 'የትዕዛዝ ጥያቄ ተልኳል — የሻጭ ማረጋገጫ እና ሰዓት በመጠበቅ ላይ።',
+    orderRejected: 'ትዕዛዝ ተቀባይነት አላገኘም',
+    immediateAcceptance: 'ወዲያውኑ ተቀባይነት አግኝቷል',
+    acceptedBySeller: 'በሻጭ ተቀባይነት አግኝቷል',
+    readyPrefix: 'ዝግጁ:',
+    ifUnsatisfied: 'ካልረኩ (የመመለስ ቅናሽ):',
+    returnableWithin: (days) => `በ${days} ቀናት ውስጥ ይመለሳል`,
+    itemDeduction: 'የእቃ ተቀናሽ:',
+    losesDeliveryFee: 'የማድረሻ ክፍያ አይመለስም',
+    deliveryRefunded: 'የማድረሻ ክፍያ ይመለሳል',
+    storePickup: 'ከሱቅ መውሰድ',
+    totalBuyerLoss: 'ጠቅላላ የገዢ ተቀናሽ:',
+    nonReturnableLoss: 'የማይመለስ (የመጨረሻ ሽያጭ · ተቀናሽ:',
+    groupedRoute: 'የጋራ መንገድ',
+    savedPrefix: 'ተቆጠበ',
+    roadLabel: 'መንገድ:',
+    sharedCorridor: 'የጋራ መንገድ',
+    stopPrefix: 'ማቆሚያ #',
+    stopsWord: 'ማቆሚያዎች',
+    standardWord: 'መደበኛ',
+    sharedWord: 'የጋራ',
+    extraGroupCredit: 'ተጨማሪ የቡድን ተመላሽ ክሬዲት:',
+    completeWord: 'ይፈጽሙ',
+    paymentWord: 'ክፍያ',
+    paymentDetailsBtn: 'የክፍያ ዝርዝር',
+    cancelling: 'በመሰረዝ ላይ...',
+    cancelOrderBtn: 'ትዕዛዝ ሰርዝ',
+    submitReviewBtn: 'የተረጋገጠ ግምገማ ላክ',
+    noBookingsYet: 'እስካሁን ምንም የአገልግሎት ቀጠሮ ወይም ኪራይ የለም።',
+    providerLabel: 'አቅራቢ:',
+    dateLabel: 'ቀን:',
+    atWord: 'በ',
+    toWord: 'እስከ',
+    liveChatContractsBtn: 'ቀጥታ ውይይት እና ውሎች',
+    approving: 'በማጽደቅ ላይ...',
+    approveRevisedQuote: 'የተሻሻለውን ዋጋ አጽድቅ',
+    noDeliveriesYet: 'እስካሁን ምንም የመላኪያ ወይም የጉዞ ጥያቄ የለም።',
+    receiverLabel: 'ተቀባይ:',
+    declaredValueLabel: 'የተገለጸ ዋጋ:',
+    pendingAdminReview: 'የአስተዳዳሪ ግምገማ በመጠበቅ ላይ',
+    counterStatementPrefix: 'ተቃራኒ መልስ:',
+    submitSenderCounterBtn: 'የላኪ መልስ ላክ',
+    verifiedWord: 'ተረጋግጧል',
+    adminResolutionPrefix: 'የአስተዳዳሪ ውሳኔ:',
+    hideLiveMap: 'የቀጥታ ካርታ ደብቅ',
+    trackDriverLive: 'አሽከርካሪን በቀጥታ ተከታተል',
+    serviceChatBadge: 'የአገልግሎት ውይይት',
+    noConversationsYet: 'እስካሁን ውይይት የለም። ማንኛውንም ትዕዛዝ ወይም አገልግሎት ከፍተው ቀጥታ ውይይትን ይጫኑ።',
+    selectConversationHint: 'መልዕክቶችን ለማንበብ እና ለመመለስ በግራ በኩል ውይይት ይምረጡ።',
+    orderLiveChat: 'የትዕዛዝ ቀጥታ ውይይት',
+    bookingLiveChat: 'የቀጠሮ ቀጥታ ውይይት',
+    directMessage: 'ቀጥታ መልዕክት',
+    loadingConversation: 'ውይይት በመጫን ላይ...',
+    serviceRequestDefault: 'የአገልግሎት ጥያቄ',
+    myJobAdsHeading: (n) => `የእኔ የስራ ፈላጊ ማስታወቂያዎች (${n})`,
+    myJobAdsDesc: 'በአቅራቢያ ያሉ አሰሪዎች እንዲያገኙዎት ችሎታዎን እና ልምድዎን ያስተዋውቁ።',
+    advertiseYourselfBtn: 'ራስዎን ያስተዋውቁ (ስራ ፈላጊ)',
+    negotiableWord: 'በስምምነት',
+    viewEditBtn: 'ይመልከቱ / ያስተካክሉ',
+    submittedAppsHeading: (n) => `የገቡ የስራ ማመልከቻዎች (${n})`,
+    noAppsYet: 'እስካሁን ምንም የስራ ማመልከቻ አልገባም።',
+    vacancyFallback: 'ክፍት የስራ ቦታ',
+    skillsPrefix: 'ችሎታዎች:',
+    expectedPrefix: 'የሚጠበቅ ክፍያ:',
+    emptySavedDesc: 'ምርቶችን፣ አገልግሎቶችን ወይም ኪራዮችን ከያግኙ ላይ ያስቀምጡ።',
+    reviewModalTitle: 'የተረጋገጠ የግብይት ግምገማ',
+    referencePrefix: 'ማጣቀሻ:',
+    ratingLabel: 'ደረጃ (1–5)',
+    starsWord: 'ኮከቦች',
+    writtenFeedbackLabel: 'የጽሁፍ አስተያየት',
+    reviewPlaceholder: 'ስለ ዋጋ ትክክለኛነት፣ ፍጥነት እና ጥራት ያጋሩ...',
+    publishing: 'በማተም ላይ...',
+    publishReviewBtn: 'ግምገማ አትም',
+    disputeDescPrefix: 'አስተዳዳሪ ጉዳዩን እስኪፈታው ድረስ ኤስክሮን ወዲያውኑ ያግዳል',
+    disputeDescSuffix: '።',
+    conflictCatLabel: 'የቅሬታ ምድብ',
+    catMissing: 'የጠፋ ወይም የተሰረቀ እቃ',
+    catDamaged: 'የተበላሸ ወይም የተሳሳተ እቃ',
+    catOtp: 'የርክክብ / OTP እምቢታ',
+    catUnreachable: 'አሽከርካሪ / ተቀባይ አይገኝም',
+    catRoute: 'የመንገድ ለውጥ / የዋጋ አለመግባባት',
+    disputePlaceholder: 'የጠፋውን እቃ፣ ስህተት ወይም ጉዳት ያብራሩ...',
+    freezingEscrow: 'ኤስክሮ በማገድ ላይ...',
+    freezeEscrowBtn: 'ቅሬታ ክፈት እና ኤስክሮን አግድ',
+    counterModalTitle: 'መልስ አስገባ',
+    driverReportedPrefix: 'አሽከርካሪው ሪፖርት ያደረገው',
+    counterPlaceholder: 'ለአስተዳዳሪ ውሳኔ የላኪ/ተቀባይ ማስረጃ ያቅርቡ...',
+    submittingText: 'በመላክ ላይ...',
+    submitCounterBtn: 'መልስ ላክ',
+  },
+  om: {
+    loadingActivity: 'Sochii fi seenaa daldala keetii fe’aa jira...',
+    noOrdersYet: 'Hanga ammaatti ajajni oomishaa ykn mana nyaataa hin jiru.',
+    vendorFallback: 'Gurguraa',
+    providerFallback: 'Kennituu',
+    paymentPrefix: 'Kaffaltii:',
+    deliveryWord: 'Geejjiba',
+    taxFromSeller: 'Gibira gurguraa irraa (0 ETB dabalame)',
+    vatLabel: 'VAT',
+    paidViaPrefix: 'Karaa kaffalame:',
+    totalWord: 'Waliigala:',
+    acceptanceTimeLabel: 'Fudhannaa fi Yeroo:',
+    orderSentWaiting: 'Gaaffiin ajajaa ergameera — hayyama gurguraa fi yeroo eegaa jira.',
+    orderRejected: 'Ajajni Kufaa Ta’eera',
+    immediateAcceptance: 'Hatattamaan Fudhatameera',
+    acceptedBySeller: 'Gurguraan Fudhatameera',
+    readyPrefix: 'Qophii:',
+    ifUnsatisfied: 'Yoo Hin Quufne (Hir’ina Deebii):',
+    returnableWithin: (days) => `Guyyaa ${days} keessatti ni deebi’a`,
+    itemDeduction: 'Hir’ina meeshaa:',
+    losesDeliveryFee: 'Kaffaltiin geejjibaa hin deebi’u',
+    deliveryRefunded: 'Kaffaltiin geejjibaa ni deebi’a',
+    storePickup: 'Suuqii irraa fudhachuu',
+    totalBuyerLoss: 'Hir’ina waliigalaa bitaa:',
+    nonReturnableLoss: 'Kan Hin Deebine (Gurgurtaa Dhumaa · Hir’ina:',
+    groupedRoute: 'Daandii Garee',
+    savedPrefix: 'Qusatame',
+    roadLabel: 'Daandii:',
+    sharedCorridor: 'Daandii Waliinii',
+    stopPrefix: 'Buufata #',
+    stopsWord: 'buufatoota',
+    standardWord: 'Idilee',
+    sharedWord: 'Waliinii',
+    extraGroupCredit: 'Kireeditii dabalataa garee:',
+    completeWord: 'Xumuri',
+    paymentWord: 'Kaffaltii',
+    paymentDetailsBtn: 'Ibsa Kaffaltii',
+    cancelling: 'Haqaa jira...',
+    cancelOrderBtn: 'Ajaja Haqi',
+    submitReviewBtn: 'Yaada Mirkanaa’e Ergi',
+    noBookingsYet: 'Hanga ammaatti qabannaan tajaajilaa ykn kiraan hin jiru.',
+    providerLabel: 'Kennituu:',
+    dateLabel: 'Guyyaa:',
+    atWord: 'sa’aatii',
+    toWord: 'hanga',
+    liveChatContractsBtn: 'Haasa’aa Kallattii fi Waliigaltee',
+    approving: 'Mirkaneeffachaa jira...',
+    approveRevisedQuote: 'Gatii Haaromfame Mirkaneessi',
+    noDeliveriesYet: 'Hanga ammaatti gaaffiin geejjibaa ykn imalaa hin jiru.',
+    receiverLabel: 'Fudhataa:',
+    declaredValueLabel: 'Gatii Ibsame:',
+    pendingAdminReview: 'Gamaaggama Bulchaa eegaa jira',
+    counterStatementPrefix: 'Deebii Faallaa:',
+    submitSenderCounterBtn: 'Deebii Ergaa Ergi',
+    verifiedWord: 'Mirkanaa’eera',
+    adminResolutionPrefix: 'Murtee Bulchaa:',
+    hideLiveMap: 'Kaartaa Kallattii Dhoksi',
+    trackDriverLive: 'Konkolaachisaa Kallattiin Hordofi',
+    serviceChatBadge: 'HAASA’AA TAJAAJILAA',
+    noConversationsYet:
+      'Hanga ammaatti haasa’aan hin jiru. Ajaja ykn tajaajila kamiyyuu baniitii Haasa’aa Kallattii tuqi.',
+    selectConversationHint: 'Ergaa dubbisuufi deebisuuf bitaa irraa haasa’aa tokko filadhu.',
+    orderLiveChat: 'Haasa’aa Kallattii Ajajaa',
+    bookingLiveChat: 'Haasa’aa Kallattii Qabannaa',
+    directMessage: 'Ergaa Kallattii',
+    loadingConversation: 'Haasa’aa fe’aa jira...',
+    serviceRequestDefault: 'Gaaffii Tajaajilaa',
+    myJobAdsHeading: (n) => `Beeksisa Barbaadaa Hojii Koo (${n})`,
+    myJobAdsDesc:
+      'Hojjechiistonni dhihoo jiran akka si argataniif dandeettii fi muuxannoo kee beeksisi.',
+    advertiseYourselfBtn: 'Of Beeksisi (Barbaadaa Hojii)',
+    negotiableWord: 'Mariidhaan',
+    viewEditBtn: 'Ilaali / Gulaali',
+    submittedAppsHeading: (n) => `Iyyannoo Hojii Galchaman (${n})`,
+    noAppsYet: 'Hanga ammaatti iyyannoon hojii hin galmoofne.',
+    vacancyFallback: 'Bakka Duwwaa',
+    skillsPrefix: 'Dandeettii:',
+    expectedPrefix: 'Kaffaltii Eegamu:',
+    emptySavedDesc: 'Oomishoota, tajaajiloota ykn kiraa Argadhu keessaa ol kaa’i.',
+    reviewModalTitle: 'Yaada Daldala Mirkanaa’e',
+    referencePrefix: 'Wabii:',
+    ratingLabel: 'Sadarkaa (1–5)',
+    starsWord: 'Urjii',
+    writtenFeedbackLabel: 'Yaada Barreeffamaa',
+    reviewPlaceholder: 'Sirrummaa gatii, saffisaa fi qulqullina qoodi...',
+    publishing: 'Maxxansaa jira...',
+    publishReviewBtn: 'Yaada Maxxansi',
+    disputeDescPrefix: 'Hanga Bulchaan furuutti Iskiroo hatattamaan qaba',
+    disputeDescSuffix: '.',
+    conflictCatLabel: 'Gosa Wal-dhabdee',
+    catMissing: 'Meeshaa Bade ykn Hatame',
+    catDamaged: 'Meeshaa Miidhame ykn Dogoggoraa',
+    catOtp: 'Wal-harkaa Fuudhinsa / OTP Didamuu',
+    catUnreachable: 'Konkolaachisaan / Fudhatan Hin Argamne',
+    catRoute: 'Wal-dhabdee Daandii / Gatii',
+    disputePlaceholder: 'Meeshaa bade, dogoggora ykn miidhaa ibsi...',
+    freezingEscrow: 'Iskiroo qabaa jira...',
+    freezeEscrowBtn: 'Wal-dhabdee Baniitii Iskiroo Qabi',
+    counterModalTitle: 'Deebii Galchi',
+    driverReportedPrefix: 'Konkolaachisaan gabaase',
+    counterPlaceholder: 'Murtee Bulchaaf ragaa ergaa/fudhataa galchi...',
+    submittingText: 'Ergaa jira...',
+    submitCounterBtn: 'Deebii Ergi',
+  },
+};
+
 export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
   businesses,
   listings,
@@ -77,6 +494,8 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
   paymentRefreshSignal = 0,
 }) => {
   const t = TRANSLATIONS[language].activity;
+  const tc = TRANSLATIONS[language].common;
+  const copy = ACTIVITY_COPY[language];
   const { dbUser, firebaseUser, openAuthModal, authFetch } = useAuth();
   const [tab, setTab] = useState<ActivityTab>(requestedTab || 'ORDERS');
   const [loading, setLoading] = useState(false);
@@ -485,7 +904,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
       {loading ? (
         <div className="flex items-center justify-center gap-2.5 rounded-xl border border-[#172B3A]/10 bg-white p-12 text-center text-sm text-[#172B3A]/70">
           <Loader2 className="h-5 w-5 animate-spin text-[#176B52]" />
-          <span>Loading your activity and transaction history...</span>
+          <span>{copy.loadingActivity}</span>
         </div>
       ) : (
         <>
@@ -493,7 +912,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
             <div className="space-y-4">
               {orders.length === 0 ? (
                 <div className="rounded-xl border border-[#172B3A]/10 bg-white p-12 text-center text-sm text-[#172B3A]/65">
-                  No product or restaurant orders yet.
+                  {copy.noOrdersYet}
                 </div>
               ) : (
                 orders.map((ord) => {
@@ -514,7 +933,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           </span>
                           <span className="mx-2 text-[#172B3A]/35">·</span>
                           <span className="text-sm font-medium text-[#172B3A]">
-                            {biz?.businessName || 'Vendor'}
+                            {biz?.businessName || copy.vendorFallback}
                           </span>
                           <span className="mx-2 text-[#172B3A]/35">·</span>
                           <span className="text-xs font-semibold text-[#176B52]">
@@ -537,14 +956,14 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         ))}
                         <div className="flex flex-wrap justify-between gap-2 pt-2 text-[#172B3A]/60">
                           <span>
-                            Payment: {ord.paymentMethod} ({ord.paymentStatus}) · {ord.fulfillmentType} (
+                            {copy.paymentPrefix} {ord.paymentMethod} ({ord.paymentStatus}) · {ord.fulfillmentType} (
                             {ord.deliveryAddress})
                           </span>
                           <span className="font-mono tabular-nums">
                             {ord.returnPolicySnapshot?.taxResponsibility === 'SELLER' &&
                             Number(ord.taxAmount) === 0
-                              ? `Delivery ${formatEtb(ord.deliveryFee)} · Tax from seller (0 ETB added)`
-                              : `Delivery ${formatEtb(ord.deliveryFee)} + VAT ${formatEtb(ord.taxAmount)}`}
+                              ? `${copy.deliveryWord} ${formatEtb(ord.deliveryFee)} · ${copy.taxFromSeller}`
+                              : `${copy.deliveryWord} ${formatEtb(ord.deliveryFee)} + ${copy.vatLabel} ${formatEtb(ord.taxAmount)}`}
                           </span>
                         </div>
                         {(() => {
@@ -554,7 +973,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           if (!ptx) return null;
                           return (
                             <p className="font-mono text-[11px] text-[#176B52]">
-                              Paid via {ptx.gateway} ({ptx.txRef}) · Total:{' '}
+                              {copy.paidViaPrefix} {ptx.gateway} ({ptx.txRef}) · {copy.totalWord}{' '}
                               {formatEtb(Number(ptx.grossAmount))}
                             </p>
                           );
@@ -564,21 +983,21 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                       {/* Order Acceptance & Approximate Ready / Delivery Time */}
                       <div className="mt-3 space-y-1 rounded-lg border border-[#172B3A]/10 bg-[#F4F6F5]/65 p-3 text-xs text-[#172B3A]/80">
                         <p>
-                          <strong className="text-[#172B3A]">Acceptance &amp; Time:</strong>{' '}
+                          <strong className="text-[#172B3A]">{copy.acceptanceTimeLabel}</strong>{' '}
                           {ord.orderStatus === 'REQUESTED' || ord.orderStatus === 'PENDING'
-                            ? 'Order Request sent — waiting for seller acceptance & confirmed ready/delivery time.'
+                            ? copy.orderSentWaiting
                             : ord.orderStatus === 'REJECTED'
-                              ? `Order Rejected${ord.rejectionReason ? `: ${ord.rejectionReason}` : '.'}`
+                              ? `${copy.orderRejected}${ord.rejectionReason ? `: ${ord.rejectionReason}` : '.'}`
                               : ord.immediateAcceptance
-                                ? 'Immediate Acceptance'
-                                : 'Accepted by seller'}
+                                ? copy.immediateAcceptance
+                                : copy.acceptedBySeller}
                           {(ord.estimatedReadyAt || ord.estimatedReadyMinutes) &&
                             ord.orderStatus !== 'REJECTED' &&
                             ord.orderStatus !== 'CANCELLED' && (
                               <span className="ml-1 font-mono tabular-nums text-[#176B52]">
-                                · Ready: {formatEtaClock(ord.estimatedReadyAt, ord.estimatedReadyMinutes)}
+                                · {copy.readyPrefix} {formatEtaClock(ord.estimatedReadyAt, ord.estimatedReadyMinutes)}
                                 {ord.fulfillmentType === 'DELIVERY' &&
-                                  ` · Delivery: ${formatEtaClock(
+                                  ` · ${copy.deliveryWord}: ${formatEtaClock(
                                     ord.estimatedDeliveryAt,
                                     ord.estimatedDeliveryMinutes
                                   )}`}
@@ -587,23 +1006,23 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         </p>
                         {snap && (
                           <p>
-                            <strong className="text-[#172B3A]">If Unsatisfied (Return Loss):</strong>{' '}
+                            <strong className="text-[#172B3A]">{copy.ifUnsatisfied}</strong>{' '}
                             {snap.returnable ? (
                               <span className="font-mono tabular-nums">
-                                Returnable within {snap.returnWindowDays ?? 3}d · Item deduction:{' '}
+                                {copy.returnableWithin(snap.returnWindowDays ?? 3)} · {copy.itemDeduction}{' '}
                                 {formatEtb(snap.estimatedItemLossOnReturnEtb ?? 0)} ·{' '}
                                 {ord.fulfillmentType === 'DELIVERY'
                                   ? snap.deliveryFeeNonRefundableOnReturn
-                                    ? `Loses delivery fee (${formatEtb(snap.estimatedDeliveryLossOnReturnEtb ?? 0)})`
-                                    : 'Delivery fee refunded'
-                                  : 'Store pickup'}
+                                    ? `${copy.losesDeliveryFee} (${formatEtb(snap.estimatedDeliveryLossOnReturnEtb ?? 0)})`
+                                    : copy.deliveryRefunded
+                                  : copy.storePickup}
                                 {' · '}
-                                Total buyer loss:{' '}
+                                {copy.totalBuyerLoss}{' '}
                                 <strong>{formatEtb(snap.estimatedTotalLossOnReturnEtb ?? 0)}</strong>
                               </span>
                             ) : (
                               <span className="font-semibold text-red-700">
-                                Non-Returnable (Final Sale · Loss:{' '}
+                                {copy.nonReturnableLoss}{' '}
                                 {formatEtb(snap.estimatedTotalLossOnReturnEtb ?? ord.totalAmount)})
                               </span>
                             )}
@@ -634,24 +1053,24 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
                                 <Route className="h-3.5 w-3.5" />
-                                Grouped Route {grp?.groupCode || `#${ord.deliveryGroupId || ''}`}
+                                {copy.groupedRoute} {grp?.groupCode || `#${ord.deliveryGroupId || ''}`}
                                 {grp?.status ? ` · ${grp.status.replace(/_/g, ' ')}` : ''}
                               </span>
                               <span className="font-mono text-[11px] font-bold tabular-nums text-[#176B52]">
-                                Saved {formatEtb(savedFee)}
+                                {copy.savedPrefix} {formatEtb(savedFee)}
                               </span>
                             </div>
                             <p className="mt-1 text-[11px] text-[#172B3A]/75">
-                              Road: <strong>{grp?.roadName || ord.roadName || 'Shared Corridor'}</strong>
+                              {copy.roadLabel} <strong>{grp?.roadName || ord.roadName || copy.sharedCorridor}</strong>
                               {stop?.stopSequence || ord.stopSequence
-                                ? ` · Stop #${stop?.stopSequence ?? ord.stopSequence}`
+                                ? ` · ${copy.stopPrefix}${stop?.stopSequence ?? ord.stopSequence}`
                                 : ''}
-                              {grp ? ` · ${grp.memberCount}/${grp.maxCapacity} stops` : ''}
+                              {grp ? ` · ${grp.memberCount}/${grp.maxCapacity} ${copy.stopsWord}` : ''}
                             </p>
                             <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#172B3A]/70">
-                              Standard {formatEtb(origFee)} → Shared {formatEtb(sharedFee)}
+                              {copy.standardWord} {formatEtb(origFee)} → {copy.sharedWord} {formatEtb(sharedFee)}
                               {refundCred > 0
-                                ? ` · Extra group-join credit: ${formatEtb(refundCred)}`
+                                ? ` · ${copy.extraGroupCredit} ${formatEtb(refundCred)}`
                                 : ''}
                             </p>
                           </div>
@@ -677,7 +1096,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#176B52]"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
-                              Complete {ord.paymentMethod} Payment
+                              {copy.completeWord} {ord.paymentMethod} {copy.paymentWord}
                             </button>
                           )}
                         {(() => {
@@ -714,7 +1133,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-[#176B52] hover:bg-emerald-100"
                             >
                               <Receipt className="h-3.5 w-3.5" />
-                              Payment Details
+                              {copy.paymentDetailsBtn}
                             </button>
                           );
                         })()}
@@ -730,8 +1149,8 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             )}
                             <span>
                               {busyActionKey === `cancel-order-${ord.id}`
-                                ? 'Cancelling...'
-                                : 'Cancel Order'}
+                                ? copy.cancelling
+                                : copy.cancelOrderBtn}
                             </span>
                           </button>
                         )}
@@ -744,7 +1163,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               businessId: ord.businessId,
                               recipientUid: biz?.ownerUid,
                               title: `Order ${ord.orderNumber} · ${t.liveChat}`,
-                              subtitle: biz?.businessName || 'Vendor',
+                              subtitle: biz?.businessName || copy.vendorFallback,
                             })
                           }
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
@@ -764,7 +1183,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                         >
                           <Star className="h-3.5 w-3.5 text-[#F4A62A]" />
-                          Submit Verified Review
+                          {copy.submitReviewBtn}
                         </button>
                       </div>
                     </div>
@@ -786,7 +1205,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
 
               {bookings.length === 0 ? (
                 <div className="rounded-xl border border-[#172B3A]/10 bg-white p-12 text-center text-sm text-[#172B3A]/65">
-                  No service bookings or rental reservations yet.
+                  {copy.noBookingsYet}
                 </div>
               ) : (
                 bookings.map((b) => {
@@ -818,8 +1237,8 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
 
                       <div className="mt-3 space-y-1 text-xs text-[#172B3A]/75">
                         <p className="break-words">
-                          Provider: {biz?.businessName} · Date: {b.scheduledDate}
-                          {b.endDate ? ` to ${b.endDate}` : ` at ${b.scheduledTime}`} · Payment:{' '}
+                          {copy.providerLabel} {biz?.businessName} · {copy.dateLabel} {b.scheduledDate}
+                          {b.endDate ? ` ${copy.toWord} ${b.endDate}` : ` ${copy.atWord} ${b.scheduledTime}`} · {copy.paymentPrefix}{' '}
                           <span className="font-mono font-semibold">
                             {b.paymentMethod} ({b.paymentStatus})
                           </span>
@@ -851,7 +1270,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#176B52]"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
-                              Complete {b.paymentMethod} Payment
+                              {copy.completeWord} {b.paymentMethod} {copy.paymentWord}
                             </button>
                           )}
                         {(() => {
@@ -882,7 +1301,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-[#176B52] hover:bg-emerald-100"
                             >
                               <Receipt className="h-3.5 w-3.5" />
-                              Payment Details
+                              {copy.paymentDetailsBtn}
                             </button>
                           );
                         })()}
@@ -896,7 +1315,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               listingId: b.listingId,
                               recipientUid: biz?.ownerUid,
                               title: `${b.bookingReference} · ${t.liveChat}`,
-                              subtitle: `${listing?.title || b.bookingType} · ${biz?.businessName || 'Provider'}`,
+                              subtitle: `${listing?.title || b.bookingType} · ${biz?.businessName || copy.providerFallback}`,
                               enableContracts: true,
                               isOwner: false,
                             })
@@ -904,7 +1323,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
-                          {t.liveChat} &amp; Contracts
+                          {copy.liveChatContractsBtn}
                         </button>
                         {b.bookingStatus === 'QUOTED' && !b.quoteApproved && (
                           <button
@@ -918,8 +1337,8 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             )}
                             <span>
                               {busyActionKey === `quote-${b.id}`
-                                ? 'Approving...'
-                                : `Approve Revised Quote (${formatEtb(b.quotedPrice || b.agreedPrice)})`}
+                                ? copy.approving
+                                : `${copy.approveRevisedQuote} (${formatEtb(b.quotedPrice || b.agreedPrice)})`}
                             </span>
                           </button>
                         )}
@@ -935,7 +1354,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                         >
                           <Star className="h-3.5 w-3.5 text-[#F4A62A]" />
-                          Submit Verified Review
+                          {copy.submitReviewBtn}
                         </button>
                       </div>
                     </div>
@@ -949,7 +1368,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
             <div className="space-y-4">
               {deliveries.length === 0 ? (
                 <div className="rounded-xl border border-[#172B3A]/10 bg-white p-12 text-center text-sm text-[#172B3A]/65">
-                  No delivery or ride requests yet.
+                  {copy.noDeliveriesYet}
                 </div>
               ) : (
                 deliveries.map((d) => (
@@ -977,11 +1396,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         </p>
                         {d.receiverName && (
                           <p className="mt-0.5 text-xs text-[#172B3A]/60">
-                            Receiver: {d.receiverName} ({d.receiverPhone}) · Declared Value:{' '}
+                            {copy.receiverLabel} {d.receiverName} ({d.receiverPhone}) · {copy.declaredValueLabel}{' '}
                             <span className="font-mono font-semibold">
                               {formatEtb(d.declaredValue || 0)}
                             </span>{' '}
-                            · VAT:{' '}
+                            · {copy.vatLabel}:{' '}
                             <span className="font-mono">{formatEtb(d.taxAmount || 0)}</span>
                           </p>
                         )}
@@ -1014,24 +1433,24 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
                               <Route className="h-3.5 w-3.5" />
-                              Grouped Route {grp?.groupCode || `#${d.deliveryGroupId || ''}`}
+                              {copy.groupedRoute} {grp?.groupCode || `#${d.deliveryGroupId || ''}`}
                               {grp?.status ? ` · ${grp.status.replace(/_/g, ' ')}` : ''}
                             </span>
                             <span className="font-mono text-[11px] font-bold tabular-nums text-[#176B52]">
-                              Saved {formatEtb(savedFee)}
+                              {copy.savedPrefix} {formatEtb(savedFee)}
                             </span>
                           </div>
                           <p className="mt-1 text-[11px] text-[#172B3A]/75">
-                            Road: <strong>{grp?.roadName || d.roadName || 'Shared Corridor'}</strong>
+                            {copy.roadLabel} <strong>{grp?.roadName || d.roadName || copy.sharedCorridor}</strong>
                             {stop?.stopSequence || d.stopSequence
-                              ? ` · Stop #${stop?.stopSequence ?? d.stopSequence}`
+                              ? ` · ${copy.stopPrefix}${stop?.stopSequence ?? d.stopSequence}`
                               : ''}
-                            {grp ? ` · ${grp.memberCount}/${grp.maxCapacity} stops` : ''}
+                            {grp ? ` · ${grp.memberCount}/${grp.maxCapacity} ${copy.stopsWord}` : ''}
                           </p>
                           <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#172B3A]/70">
-                            Standard {formatEtb(origFee)} → Shared {formatEtb(sharedFee)}
+                            {copy.standardWord} {formatEtb(origFee)} → {copy.sharedWord} {formatEtb(sharedFee)}
                             {refundCred > 0
-                              ? ` · Extra group-join credit: ${formatEtb(refundCred)}`
+                              ? ` · ${copy.extraGroupCredit} ${formatEtb(refundCred)}`
                               : ''}
                           </p>
                         </div>
@@ -1046,11 +1465,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             <p>
                               {t.disputeFrozenBadge}{' '}
                               {d.conflictCategory ? `(${d.conflictCategory})` : ''} —{' '}
-                              {d.disputeReason || 'Pending Admin review'}
+                              {d.disputeReason || copy.pendingAdminReview}
                             </p>
                             {d.conflictCounterStatement && (
                               <p className="mt-1 font-normal text-[#172B3A]">
-                                Counter-Statement: {d.conflictCounterStatement}
+                                {copy.counterStatementPrefix} {d.conflictCounterStatement}
                               </p>
                             )}
                           </div>
@@ -1064,7 +1483,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#172B3A]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                             >
                               <MessageSquareWarning className="h-3.5 w-3.5" />
-                              Submit Sender Counter-Statement
+                              {copy.submitSenderCounterBtn}
                             </button>
                           )}
                       </div>
@@ -1073,13 +1492,13 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         <div className="rounded-lg border border-[#172B3A]/10 bg-[#F4F6F5]/70 p-3">
                           <p className="text-[11px] text-[#172B3A]/65">{t.pickupOtpHint}</p>
                           <p className="mt-1 font-mono text-base font-bold text-[#172B3A]">
-                            {d.pickupOtp || 'Verified'}
+                            {d.pickupOtp || copy.verifiedWord}
                           </p>
                         </div>
                         <div className="rounded-lg border border-[#176B52]/25 bg-emerald-50/40 p-3">
                           <p className="text-[11px] text-[#176B52]">{t.deliveryOtpHint}</p>
                           <p className="mt-1 font-mono text-base font-bold text-[#176B52]">
-                            {d.deliveryOtp || 'Verified'}
+                            {d.deliveryOtp || copy.verifiedWord}
                           </p>
                         </div>
                       </div>
@@ -1087,7 +1506,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
 
                     {d.conflictResolution && (
                       <div className="rounded-lg border border-[#176B52]/25 bg-emerald-50/50 px-3 py-2 text-xs font-semibold text-[#176B52]">
-                        Admin Conflict Resolution: {d.conflictResolution}
+                        {copy.adminResolutionPrefix} {d.conflictResolution}
                       </div>
                     )}
 
@@ -1128,7 +1547,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#176B52]"
                           >
                             <CreditCard className="h-3.5 w-3.5" />
-                            Complete {d.paymentMethod} Payment
+                            {copy.completeWord} {d.paymentMethod} {copy.paymentWord}
                           </button>
                         )}
                       {(() => {
@@ -1169,7 +1588,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-[#176B52] hover:bg-emerald-100"
                           >
                             <Receipt className="h-3.5 w-3.5" />
-                            Payment Details
+                            {copy.paymentDetailsBtn}
                           </button>
                         );
                       })()}
@@ -1189,8 +1608,8 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         >
                           <Radio className="h-3.5 w-3.5" />
                           {trackingCodeOpen === d.trackingCode
-                            ? 'Hide Live Driver Map'
-                            : 'Track Driver Live'}
+                            ? copy.hideLiveMap
+                            : copy.trackDriverLive}
                         </button>
                       )}
 
@@ -1225,13 +1644,12 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                     onClick={loadThreadsOnly}
                     className="text-xs font-semibold text-[#176B52] hover:underline"
                   >
-                    Refresh
+                    {tc.refresh}
                   </button>
                 </div>
                 {threads.length === 0 ? (
                   <p className="py-8 text-center text-xs text-[#172B3A]/60">
-                    No active conversations yet. Open any order or service listing and click Contact
-                    or Live Chat.
+                    {copy.noConversationsYet}
                   </p>
                 ) : (
                   <div className="max-h-[420px] space-y-2 overflow-y-auto overflow-x-hidden pr-1">
@@ -1262,7 +1680,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                                 ? th.orderNumber
                                 : th.bookingReference
                                   ? th.bookingReference
-                                  : 'SERVICE CHAT'}
+                                  : copy.serviceChatBadge}
                             </span>
                           </div>
                           <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[#172B3A]/65">
@@ -1300,7 +1718,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                   if (!activeThreadKey) {
                     return (
                       <div className="flex h-72 items-center justify-center rounded-xl border border-[#172B3A]/10 bg-white p-8 text-center text-xs text-[#172B3A]/60">
-                        Select a conversation on the left to read messages and reply live.
+                        {copy.selectConversationHint}
                       </div>
                     );
                   }
@@ -1324,17 +1742,17 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           selected
                             ? selected.otherPartyName || selected.businessName
                             : activeThreadKey.startsWith('order:')
-                              ? 'Order Live Chat'
+                              ? copy.orderLiveChat
                               : activeThreadKey.startsWith('booking:')
-                                ? 'Booking Live Chat'
-                                : 'Direct Message'
+                                ? copy.bookingLiveChat
+                                : copy.directMessage
                         }
                         subtitle={
                           selected
                             ? selected.orderNumber
                               ? `Order ${selected.orderNumber} (${selected.orderStatus || 'ACTIVE'})`
                               : selected.listingTitle || selected.businessName
-                            : 'Loading conversation...'
+                            : copy.loadingConversation
                         }
                         initialLastSeenAt={selected?.otherPartyLastSeenAt}
                         initialActiveLastMinute={selected?.otherPartyActiveLastMinute}
@@ -1350,7 +1768,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           bookingId={selected?.bookingId}
                           recipientUid={selected?.otherPartyUid}
                           defaultTitle={
-                            selected?.listingTitle || selected?.businessName || 'Service Request'
+                            selected?.listingTitle || selected?.businessName || copy.serviceRequestDefault
                           }
                           isOwner={isThreadOwner}
                           compact
@@ -1373,12 +1791,9 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#172B3A]/10 bg-white p-5">
                 <div>
                   <h2 className="font-display text-base font-bold text-[#172B3A]">
-                    My Job Seeker Advertisements ({myJobSeekerAds.length})
+                    {copy.myJobAdsHeading(myJobSeekerAds.length)}
                   </h2>
-                  <p className="text-xs text-[#172B3A]/65">
-                    Advertise your skills & experience so nearby employers find you by searching
-                    your description.
-                  </p>
+                  <p className="text-xs text-[#172B3A]/65">{copy.myJobAdsDesc}</p>
                 </div>
                 {onOpenJobSeekerAdvertise && (
                   <button
@@ -1387,7 +1802,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641]"
                   >
                     <Briefcase className="h-3.5 w-3.5" />
-                    Advertise Yourself (Job Seeker)
+                    {copy.advertiseYourselfBtn}
                   </button>
                 )}
               </div>
@@ -1404,7 +1819,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         <p className="mt-1 line-clamp-2 text-[#172B3A]/70">{ad.description}</p>
                         <p className="mt-1 font-mono text-[11px] text-[#176B52]">
                           {ad.isUnpaid && Number(ad.basePrice) === 0
-                            ? 'Negotiable'
+                            ? copy.negotiableWord
                             : `${formatEtb(ad.basePrice)} / ${ad.pricingUnit}`}
                         </p>
                       </div>
@@ -1416,7 +1831,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#176B52]/30 bg-emerald-50 px-2.5 py-1 font-semibold text-[#176B52] hover:bg-emerald-100"
                           >
                             <Pencil className="h-3 w-3" />
-                            View / Edit
+                            {copy.viewEditBtn}
                           </button>
                         )}
                         <button
@@ -1479,11 +1894,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
 
               <div className="space-y-3">
                 <h3 className="font-display text-sm font-bold text-[#172B3A]">
-                  Submitted Job Applications ({applications.length})
+                  {copy.submittedAppsHeading(applications.length)}
                 </h3>
                 {applications.length === 0 ? (
                   <div className="rounded-xl border border-[#172B3A]/10 bg-white p-10 text-center text-sm text-[#172B3A]/65">
-                    No job applications submitted yet.
+                    {copy.noAppsYet}
                   </div>
                 ) : (
                   applications.map((a) => {
@@ -1494,10 +1909,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         <div className="flex flex-wrap justify-between gap-2">
                           <div>
                             <p className="text-sm font-semibold text-[#172B3A]">
-                              {job?.title || 'Vacancy'} · {biz?.businessName}
+                              {job?.title || copy.vacancyFallback} · {biz?.businessName}
                             </p>
                             <p className="mt-1 text-xs text-[#172B3A]/70">
-                              Skills: {a.skills} · Expected: {formatEtb(a.expectedCompensation)}
+                              {copy.skillsPrefix} {a.skills} · {copy.expectedPrefix}{' '}
+                              {formatEtb(a.expectedCompensation)}
                             </p>
                           </div>
                           <span className="text-xs font-semibold text-[#176B52]">
@@ -1516,7 +1932,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {favIds.length === 0 ? (
                 <div className="col-span-full rounded-xl border border-[#172B3A]/10 bg-white p-12 text-center text-sm text-[#172B3A]/65">
-                  Save products, services, or rentals from Discover to see them here.
+                  {copy.emptySavedDesc}
                 </div>
               ) : (
                 favIds.map((id) => {
@@ -1544,13 +1960,15 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
             className="w-full max-w-md max-h-[92dvh] overflow-y-auto space-y-4 overflow-x-hidden rounded-xl bg-white p-4 shadow-2xl sm:p-6"
           >
             <h2 className="font-display text-lg font-semibold text-[#172B3A]">
-              Verified Transaction Review
+              {copy.reviewModalTitle}
             </h2>
             <p className="font-mono text-xs text-[#172B3A]/60 break-all">
-              Reference: {reviewTarget.transactionRef}
+              {copy.referencePrefix} {reviewTarget.transactionRef}
             </p>
             <div>
-              <label className="block text-xs font-medium text-[#172B3A]/75">Rating (1–5)</label>
+              <label className="block text-xs font-medium text-[#172B3A]/75">
+                {copy.ratingLabel}
+              </label>
               <select
                 value={rating}
                 onChange={(e) => setRating(Number(e.target.value))}
@@ -1558,21 +1976,21 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               >
                 {[5, 4, 3, 2, 1].map((n) => (
                   <option key={n} value={n}>
-                    {n} Stars
+                    {n} {copy.starsWord}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <label className="block text-xs font-medium text-[#172B3A]/75">
-                Written Feedback
+                {copy.writtenFeedbackLabel}
               </label>
               <textarea
                 required
                 rows={3}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Share accuracy of pricing, timeliness, and quality..."
+                placeholder={copy.reviewPlaceholder}
                 className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs"
               />
             </div>
@@ -1582,7 +2000,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                 onClick={() => setReviewTarget(null)}
                 className="min-h-[40px] rounded-lg border border-[#172B3A]/15 px-4 py-2 text-xs font-semibold"
               >
-                Cancel
+                {tc.cancel}
               </button>
               <button
                 type="submit"
@@ -1590,7 +2008,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
                 {submittingReview && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{submittingReview ? 'Publishing...' : 'Publish Review'}</span>
+                <span>{submittingReview ? copy.publishing : copy.publishReviewBtn}</span>
               </button>
             </div>
           </form>
@@ -1607,21 +2025,23 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               {t.reportTheftBtn} · {disputeTarget.trackingCode}
             </h2>
             <p className="text-xs text-[#172B3A]/75">
-              Immediately freezes Escrow ({formatEtb(disputeTarget.escrowAmount || disputeTarget.totalFee)})
-              until Platform Admin investigates and resolves the conflict.
+              {copy.disputeDescPrefix} ({formatEtb(disputeTarget.escrowAmount || disputeTarget.totalFee)})
+              {copy.disputeDescSuffix}
             </p>
             <div>
-              <label className="block text-xs font-medium text-[#172B3A]/75">Conflict Category</label>
+              <label className="block text-xs font-medium text-[#172B3A]/75">
+                {copy.conflictCatLabel}
+              </label>
               <select
                 value={disputeCategory}
                 onChange={(e) => setDisputeCategory(e.target.value)}
                 className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/20 bg-[#F4F6F5] px-3 text-xs font-medium"
               >
-                <option value="PARCEL_MISSING_OR_STOLEN">Missing or Stolen Parcel</option>
-                <option value="WRONG_OR_DAMAGED_ITEM">Damaged or Wrong Item</option>
-                <option value="HANDOVER_OTP_DISPUTE">Handover / OTP Refusal</option>
-                <option value="UNRESPONSIVE_PARTY">Driver / Receiver Unreachable</option>
-                <option value="FARE_OR_ROUTE_CONFLICT">Route Deviation / Fare Conflict</option>
+                <option value="PARCEL_MISSING_OR_STOLEN">{copy.catMissing}</option>
+                <option value="WRONG_OR_DAMAGED_ITEM">{copy.catDamaged}</option>
+                <option value="HANDOVER_OTP_DISPUTE">{copy.catOtp}</option>
+                <option value="UNRESPONSIVE_PARTY">{copy.catUnreachable}</option>
+                <option value="FARE_OR_ROUTE_CONFLICT">{copy.catRoute}</option>
               </select>
             </div>
             <textarea
@@ -1629,7 +2049,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               rows={3}
               value={disputeReason}
               onChange={(e) => setDisputeReason(e.target.value)}
-              placeholder="Explain missing parcel, wrong item, unauthorized handover, or damage..."
+              placeholder={copy.disputePlaceholder}
               className="w-full rounded-lg border border-[#172B3A]/20 p-3 text-xs"
             />
             <div className="flex flex-wrap justify-end gap-2">
@@ -1638,7 +2058,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                 onClick={() => setDisputeTarget(null)}
                 className="min-h-[40px] rounded-lg border border-[#172B3A]/15 px-4 py-2 text-xs font-semibold"
               >
-                Cancel
+                {tc.cancel}
               </button>
               <button
                 type="submit"
@@ -1646,7 +2066,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
                 {submittingDispute && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{submittingDispute ? 'Freezing Escrow...' : 'Open Conflict & Freeze Escrow'}</span>
+                <span>{submittingDispute ? copy.freezingEscrow : copy.freezeEscrowBtn}</span>
               </button>
             </div>
           </form>
@@ -1660,17 +2080,17 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
             className="w-full max-w-md max-h-[92dvh] overflow-y-auto space-y-4 overflow-x-hidden rounded-xl bg-white p-4 shadow-2xl sm:p-6"
           >
             <h2 className="font-display text-lg font-bold text-[#172B3A]">
-              Submit Counter-Statement · {counterTarget.trackingCode}
+              {copy.counterModalTitle} · {counterTarget.trackingCode}
             </h2>
             <p className="text-xs text-[#172B3A]/75">
-              Driver reported ({counterTarget.conflictCategory}): {counterTarget.disputeReason}
+              {copy.driverReportedPrefix} ({counterTarget.conflictCategory}): {counterTarget.disputeReason}
             </p>
             <textarea
               required
               rows={3}
               value={counterText}
               onChange={(e) => setCounterText(e.target.value)}
-              placeholder="Provide sender/receiver evidence for Admin resolution..."
+              placeholder={copy.counterPlaceholder}
               className="w-full rounded-lg border border-[#172B3A]/20 p-3 text-xs"
             />
             <div className="flex flex-wrap justify-end gap-2">
@@ -1679,7 +2099,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                 onClick={() => setCounterTarget(null)}
                 className="min-h-[40px] rounded-lg border border-[#172B3A]/15 px-4 py-2 text-xs font-semibold"
               >
-                Cancel
+                {tc.cancel}
               </button>
               <button
                 type="submit"
@@ -1687,7 +2107,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
                 {submittingCounter && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{submittingCounter ? 'Submitting...' : 'Submit Counter-Statement'}</span>
+                <span>{submittingCounter ? copy.submittingText : copy.submitCounterBtn}</span>
               </button>
             </div>
           </form>
@@ -1703,6 +2123,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
         transaction={paymentDetailsModal?.transaction}
         lookup={paymentDetailsModal?.lookup}
         viewerRole={dbUser?.isAdmin ? 'ADMIN' : 'PAYER'}
+        language={language}
         onClose={() => setPaymentDetailsModal(null)}
       />
     </div>
