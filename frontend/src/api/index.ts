@@ -135,8 +135,10 @@ export const adminApi = {
   getDocumentTypes: () => api.get('/api/v1/admin/document-types'),
   createDocumentType: (payload: unknown) => api.post('/api/v1/admin/document-types', payload),
   updateDocumentType: (id: number | string, payload: unknown) => api.put(`/api/v1/admin/document-types/${id}`, payload),
-  deleteDocumentType: (id: number | string) => api.delete(`/api/v1/admin/document-types/${id}`),
+  deleteDocumentType: (id: number | string, force = false) =>
+    api.delete(`/api/v1/admin/document-types/${id}`, { params: force ? { force: true } : undefined }),
   createRequirement: (payload: unknown) => api.post('/api/v1/admin/requirements', payload),
+  updateRequirement: (id: number | string, payload: unknown) => api.put(`/api/v1/admin/requirements/${id}`, payload),
   deleteRequirement: (id: number | string) => api.delete(`/api/v1/admin/requirements/${id}`),
   verifyProvider: (id: number | string, payload: unknown) => api.post(`/api/v1/admin/providers/${id}/verify`, payload),
   verifyBusiness: (id: number | string, payload: unknown) => api.post(`/api/v1/admin/businesses/${id}/verify`, payload),

@@ -290,10 +290,14 @@ public class CatalogService {
                 && (authenticatedUser.getRoles().contains("ADMIN") || authenticatedUser.getRoles().contains("SUPER_ADMIN"))));
 
         double deliveryMatchRadiusKm = 5.0;
+        Map<String, Object> onboardingGovernance = null;
         List<Map<String, Object>> visibleSettings = new ArrayList<>();
         for (PlatformSetting s : settings) {
             if ("platform_commission_account".equals(s.getSettingKey()) && !isAdminCaller) {
                 continue;
+            }
+            if ("onboarding_governance".equals(s.getSettingKey()) && s.getSettingValue() != null) {
+                onboardingGovernance = new LinkedHashMap<>(s.getSettingValue());
             }
             if ("pricing_policy".equals(s.getSettingKey()) && s.getSettingValue() != null) {
                 Object val = s.getSettingValue().get("deliveryMatchRadiusKm");
@@ -331,6 +335,9 @@ public class CatalogService {
         result.put("liveProviders", liveProviders);
         result.put("reviews", recentReviews);
         result.put("settings", visibleSettings);
+        if (onboardingGovernance != null) {
+            result.put("onboardingGovernance", onboardingGovernance);
+        }
         result.put("knownLocations", knownLocationRepo.findByActiveTrueOrderByCityAscSubCityAscNameAsc());
         result.put("deliveryMatchRadiusKm", deliveryMatchRadiusKm);
         return result;

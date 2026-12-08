@@ -189,8 +189,10 @@ public class AdminGovernanceService {
         dt.setDocumentName(name);
         dt.setDocumentNameAm(req.documentNameAm() != null && !req.documentNameAm().isBlank() ? req.documentNameAm().trim() : name);
         dt.setDocumentNameOm(req.documentNameOm() != null && !req.documentNameOm().isBlank() ? req.documentNameOm().trim() : name);
-        if (req.description() != null && !req.description().isBlank()) {
-            dt.setDescription(req.description().trim());
+        if (req.description() != null) {
+            dt.setDescription(!req.description().isBlank()
+                    ? req.description().trim()
+                    : name + " verification document.");
         }
         if (req.defaultMandatory() != null) {
             dt.setDefaultMandatory(req.defaultMandatory());
@@ -217,17 +219,31 @@ public class AdminGovernanceService {
     }
 
     @Transactional
-    public void deleteDocumentType(UserPrincipal admin, Long id) {
+    public void deleteDocumentType(UserPrincipal admin, Long id, boolean force) {
         DocumentType dt = documentTypeRepo.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Document Type not found."));
-        long mappedCount = requirementRepo.countByDocumentTypeId(id);
-        if (mappedCount > 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "This Document Type is mapped to " + mappedCount + " service(s). Unmap it from those services first or set status to INACTIVE.");
+        List<CategoryDocumentRequirement> mapped = new ArrayList<>(requirementRepo.findByDocumentTypeId(id));
+        for (CategoryDocumentRequirement req : requirementRepo.findAllByOrderByCategoryIdAscIdAsc()) {
+            if (req.getDocumentTypeId() == null && dt.getDocumentCode().equalsIgnoreCase(req.getDocumentCode())) {
+                mapped.add(req);
+            }
+        }
+        if (!mapped.isEmpty()) {
+            if (!force) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "This Document Type is mapped to " + mapped.size() + " service(s). Unmap it from those services first, set status to INACTIVE, or confirm unmap & delete.");
+            }
+            for (CategoryDocumentRequirement req : mapped) {
+                providerDocRepo.deleteByRequirementId(req.getId());
+            }
+            providerDocRepo.flush();
+            requirementRepo.deleteAll(mapped);
+            requirementRepo.flush();
         }
         documentTypeRepo.delete(dt);
+        documentTypeRepo.flush();
         recordAudit(admin, "DOCUMENT_TYPE_DELETED", "document_type", String.valueOf(id),
-                Map.of("documentCode", dt.getDocumentCode(), "documentName", dt.getDocumentName()));
+                Map.of("documentCode", dt.getDocumentCode(), "documentName", dt.getDocumentName(), "forceUnmapped", force, "unmappedCount", mapped.size()));
     }
 
     private String normalizeDocCode(String rawCode, String fallbackName) {
@@ -271,10 +287,42 @@ public class AdminGovernanceService {
     }
 
     @Transactional
+    public CategoryDocumentRequirement updateDocumentRequirement(UserPrincipal admin, Long requirementId, UpdateRequirementRequest req) {
+        CategoryDocumentRequirement existing = requirementRepo.findById(requirementId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Mapped document requirement not found."));
+        if (req.description() != null) {
+            if (!req.description().isBlank()) {
+                existing.setDescription(req.description().trim());
+            } else if (existing.getDocumentTypeId() != null) {
+                String fallbackDesc = documentTypeRepo.findById(existing.getDocumentTypeId())
+                        .map(DocumentType::getDescription)
+                        .orElse(existing.getDocumentName() + " verification document.");
+                existing.setDescription(fallbackDesc);
+            }
+        }
+        if (req.isMandatory() != null) {
+            existing.setMandatory(req.isMandatory());
+        }
+        if (req.requiresDocumentNumber() != null) {
+            existing.setRequiresDocumentNumber(req.requiresDocumentNumber());
+        }
+        CategoryDocumentRequirement saved = requirementRepo.save(existing);
+        recordAudit(admin, "DOCUMENT_REQUIREMENT_UPDATED", "category_document_requirement", String.valueOf(saved.getId()),
+                Map.of("categoryId", saved.getCategoryId(), "documentName", saved.getDocumentName(),
+                        "mandatory", saved.isMandatory(), "requiresDocumentNumber", saved.isRequiresDocumentNumber()));
+        return saved;
+    }
+
+    @Transactional
     public void deleteDocumentRequirement(UserPrincipal admin, Long requirementId) {
+        CategoryDocumentRequirement existing = requirementRepo.findById(requirementId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Mapped document requirement not found."));
         providerDocRepo.deleteByRequirementId(requirementId);
-        requirementRepo.deleteById(requirementId);
-        recordAudit(admin, "DOCUMENT_REQUIREMENT_REMOVED", "category_document_requirement", String.valueOf(requirementId), Map.of());
+        providerDocRepo.flush();
+        requirementRepo.delete(existing);
+        requirementRepo.flush();
+        recordAudit(admin, "DOCUMENT_REQUIREMENT_REMOVED", "category_document_requirement", String.valueOf(requirementId),
+                Map.of("categoryId", existing.getCategoryId(), "documentName", existing.getDocumentName()));
     }
 
     @Transactional
@@ -419,24 +467,32 @@ public class AdminGovernanceService {
         cat.setName(name);
         cat.setNameAm(req.nameAm() != null && !req.nameAm().isBlank() ? req.nameAm().trim() : name);
         cat.setNameOm(req.nameOm() != null && !req.nameOm().isBlank() ? req.nameOm().trim() : name);
-        if (req.description() != null && !req.description().isBlank()) {
-            cat.setDescription(req.description().trim());
+        if (req.description() != null) {
+            cat.setDescription(!req.description().isBlank() ? req.description().trim() : name + " local services");
         }
         cat.setCategoryType(catType);
         if (req.defaultListingType() != null && !req.defaultListingType().isBlank()) {
             cat.setDefaultListingType(req.defaultListingType().trim().toUpperCase(Locale.ROOT));
         }
         if (req.commissionRate() != null) {
-            cat.setCommissionRate(req.commissionRate().setScale(2, RoundingMode.HALF_UP));
+            BigDecimal rate = req.commissionRate();
+            if (rate.compareTo(BigDecimal.ZERO) < 0 || rate.compareTo(new BigDecimal("50")) > 0) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Category commission rate must be between 0% and 50%.");
+            }
+            cat.setCommissionRate(rate.setScale(2, RoundingMode.HALF_UP));
         }
         if (req.minPriceEtb() != null) {
-            cat.setMinPriceEtb(req.minPriceEtb().setScale(2, RoundingMode.HALF_UP));
+            BigDecimal minP = req.minPriceEtb();
+            if (minP.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Minimum price cannot be negative.");
+            }
+            cat.setMinPriceEtb(minP.setScale(2, RoundingMode.HALF_UP));
         }
         if (req.requiresVerification() != null) {
             cat.setRequiresVerification(req.requiresVerification());
         }
         if (req.displayOrder() != null) {
-            cat.setDisplayOrder(req.displayOrder());
+            cat.setDisplayOrder(Math.max(1, req.displayOrder()));
         }
         if (req.status() != null && Set.of("ACTIVE", "INACTIVE").contains(req.status().toUpperCase(Locale.ROOT))) {
             cat.setStatus(req.status().toUpperCase(Locale.ROOT));
@@ -472,13 +528,18 @@ public class AdminGovernanceService {
         long providerRefs = providerRepo.countByServiceCategoryId(id);
         if (bizRefs > 0 || listingRefs > 0 || providerRefs > 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "Cannot delete service '" + cat.getName() + "' because it is referenced by businesses, listings, or providers. Set its status to INACTIVE instead.");
+                    "Cannot delete service '" + cat.getName() + "' because it is referenced by "
+                            + bizRefs + " business(es), " + listingRefs + " listing(s), and "
+                            + providerRefs + " provider registration(s). Set its status to INACTIVE instead.");
         }
         for (CategoryDocumentRequirement req : requirementRepo.findByCategoryIdOrderByIdAsc(id)) {
             providerDocRepo.deleteByRequirementId(req.getId());
         }
+        providerDocRepo.flush();
         requirementRepo.deleteByCategoryId(id);
+        requirementRepo.flush();
         categoryRepo.delete(cat);
+        categoryRepo.flush();
         recordAudit(admin, "CATEGORY_DELETED", "category", String.valueOf(id), Map.of("name", cat.getName()));
     }
 
@@ -552,13 +613,40 @@ public class AdminGovernanceService {
 
     @Transactional
     public PlatformSetting updateOnboardingGovernance(UserPrincipal admin, Map<String, Object> gov) {
+        Map<String, Object> cleanGov = new LinkedHashMap<>(gov != null ? gov : Map.of());
+        int minAgeDays = 30;
+        Object rawAge = cleanGov.get("minAccountAgeDays");
+        if (rawAge instanceof Number n) {
+            minAgeDays = Math.max(0, Math.min(365, n.intValue()));
+        } else if (rawAge instanceof String s && !s.isBlank()) {
+            try {
+                minAgeDays = Math.max(0, Math.min(365, Integer.parseInt(s.trim())));
+            } catch (NumberFormatException ignored) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Minimum account age days must be a valid integer.");
+            }
+        }
+        cleanGov.put("minAccountAgeDays", minAgeDays);
+
+        int qrMinutes = 10;
+        Object rawQr = cleanGov.get("qrExpiryMinutes");
+        if (rawQr instanceof Number n) {
+            qrMinutes = Math.max(1, Math.min(60, n.intValue()));
+        } else if (rawQr instanceof String s && !s.isBlank()) {
+            try {
+                qrMinutes = Math.max(1, Math.min(60, Integer.parseInt(s.trim())));
+            } catch (NumberFormatException ignored) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "QR token expiry minutes must be a valid integer.");
+            }
+        }
+        cleanGov.put("qrExpiryMinutes", qrMinutes);
+
         PlatformSetting setting = settingRepo.findBySettingKey("onboarding_governance")
                 .orElseGet(PlatformSetting::new);
         setting.setSettingKey("onboarding_governance");
-        setting.setSettingValue(gov);
+        setting.setSettingValue(cleanGov);
         PlatformSetting saved = settingRepo.save(setting);
 
-        recordAudit(admin, "ONBOARDING_GOVERNANCE_UPDATED", "platform_settings", "onboarding_governance", gov);
+        recordAudit(admin, "ONBOARDING_GOVERNANCE_UPDATED", "platform_settings", "onboarding_governance", cleanGov);
         return saved;
     }
 

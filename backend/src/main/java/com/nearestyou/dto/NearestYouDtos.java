@@ -282,6 +282,12 @@ public final class NearestYouDtos {
         Boolean requiresDocumentNumber
     ) {}
 
+    public record UpdateRequirementRequest(
+        String description,
+        Boolean isMandatory,
+        Boolean requiresDocumentNumber
+    ) {}
+
     public record VerifyProviderRequest(@NotBlank String status, String reviewNotes) {}
 
     public record VerifyBusinessRequest(@NotBlank String verificationStatus) {}

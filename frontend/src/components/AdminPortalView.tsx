@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -57,7 +57,7 @@ interface AdminPortalViewProps {
   governance: OnboardingGovernance;
   language: AppLanguage;
   onRefreshCatalog: () => void;
-  onNotify: (msg: string) => void;
+  onNotify: (msg: string, kind?: 'message' | 'offer' | 'success' | 'error') => void;
 }
 
 const ALL_PLATFORM_ROLES = [
@@ -119,11 +119,28 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const [dtStatus, setDtStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
 
   // Step 2: Service Document Requirement Mapper State
+  const [editingRequirementId, setEditingRequirementId] = useState<number | null>(null);
   const [reqCategoryId, setReqCategoryId] = useState<number>(1);
   const [reqDocumentTypeId, setReqDocumentTypeId] = useState<number>(0);
   const [reqDescription, setReqDescription] = useState('');
   const [reqMandatory, setReqMandatory] = useState(true);
   const [reqDocNumber, setReqDocNumber] = useState(true);
+
+  // Inline Delete Confirmations & Form Refs
+  const [confirmDeleteDocTypeId, setConfirmDeleteDocTypeId] = useState<number | null>(null);
+  const [confirmDeleteReqId, setConfirmDeleteReqId] = useState<number | null>(null);
+  const [confirmDeleteCategoryId, setConfirmDeleteCategoryId] = useState<number | null>(null);
+  const [adminFeedback, setAdminFeedback] = useState<{
+    kind: 'success' | 'error';
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
+
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
+  const docTypeFormRef = useRef<HTMLFormElement | null>(null);
+  const reqFormRef = useRef<HTMLFormElement | null>(null);
+  const categoryFormRef = useRef<HTMLFormElement | null>(null);
 
   // Image Inspection Modal for KYC
   const [previewImage, setPreviewImage] = useState<{ title: string; url: string } | null>(null);
@@ -192,7 +209,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const [banks, setBanks] = useState<BankDirectoryItem[]>([]);
   const [commAcct, setCommAcct] = useState<PlatformCommissionAccountConfig>({
     accountHolderName: 'Nearest You Platform Commission Pool',
-    bankCode: '130',
+    bankCode: '128',
     bankName: 'Commercial Bank of Ethiopia (CBE)',
     accountNumber: '1000458921403',
     telebirrNumber: '+251911000111',
@@ -204,6 +221,26 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const [savingCommAcct, setSavingCommAcct] = useState(false);
   const [loadingPortal, setLoadingPortal] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const showFeedback = (
+    kind: 'success' | 'error',
+    message: string,
+    action?: { actionLabel: string; onAction: () => void }
+  ) => {
+    setAdminFeedback({ kind, message, ...action });
+    onNotify(message, kind);
+    window.setTimeout(() => {
+      feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 30);
+  };
+
+  const extractAxiosError = (err: any, fallback: string) => {
+    const msg =
+      err?.response?.data?.error ||
+      err?.response?.data?.message ||
+      err?.message;
+    return typeof msg === 'string' && msg.trim() ? msg.trim() : fallback;
+  };
 
   useEffect(() => {
     setTaxRate(policy.taxRatePercent);
@@ -254,11 +291,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       if (res.ok) {
         const data = await res.json();
         const docTypes: DocumentType[] = data.documentTypes || [];
+        const loadedReqs: CategoryDocumentRequirement[] = data.documentRequirements || [];
+        const loadedCats: Category[] = data.categories || [];
         setUsersList(data.users || []);
         setBusinesses(data.businesses || []);
-        setCategories(data.categories || []);
+        setCategories(loadedCats);
         setDocumentTypes(docTypes);
-        setRequirements(data.documentRequirements || []);
+        setRequirements(loadedReqs);
         setProviderRegs(data.providerRegistrations || []);
         setListings(data.listings || []);
         setOrders(data.orders || []);
@@ -267,26 +306,81 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         setDeliveryGroups(Array.isArray(data.deliveryGroups) ? data.deliveryGroups : []);
         setCommissions(data.commissions || []);
         setAuditLogs(data.auditLogs || []);
-        const policySetting = Array.isArray(data.settings)
-          ? data.settings.find((s: { settingKey?: string; settingValue?: Record<string, unknown> }) => s.settingKey === 'pricing_policy')
-          : null;
-        if (policySetting?.settingValue?.defaultCommissionPercent !== undefined) {
-          setDefaultCommissionPercent(Number(policySetting.settingValue.defaultCommissionPercent) || 0);
+
+        if (Array.isArray(data.settings)) {
+          const findSetting = (key: string) =>
+            data.settings.find(
+              (s: { settingKey?: string; settingValue?: Record<string, any> }) =>
+                s.settingKey === key
+            )?.settingValue;
+
+          const pricingVal = findSetting('pricing_policy');
+          if (pricingVal) {
+            if (pricingVal.taxRatePercent !== undefined) setTaxRate(Number(pricingVal.taxRatePercent));
+            if (pricingVal.defaultCommissionPercent !== undefined) {
+              setDefaultCommissionPercent(Number(pricingVal.defaultCommissionPercent) || 0);
+            }
+            if (pricingVal.deliveryBaseFee !== undefined) setDeliveryBase(Number(pricingVal.deliveryBaseFee));
+            if (pricingVal.deliveryPerKmRate !== undefined) setDeliveryPerKm(Number(pricingVal.deliveryPerKmRate));
+            if (pricingVal.rideBaseFare !== undefined) setRideBase(Number(pricingVal.rideBaseFare));
+            if (pricingVal.ridePerKmRate !== undefined) setRidePerKm(Number(pricingVal.ridePerKmRate));
+            if (pricingVal.deliveryMatchRadiusKm !== undefined) {
+              setMatchRadiusKm(Number(pricingVal.deliveryMatchRadiusKm) || 5);
+            }
+          }
+
+          const govVal = findSetting('onboarding_governance');
+          if (govVal) {
+            if (govVal.minAccountAgeDays !== undefined) setMinAccountAgeDays(Number(govVal.minAccountAgeDays));
+            if (govVal.qrExpiryMinutes !== undefined) setQrExpiryMinutes(Number(govVal.qrExpiryMinutes) || 10);
+            if (Array.isArray(govVal.allowedVoucherRoles)) setAllowedVoucherRoles(govVal.allowedVoucherRoles);
+            if (Array.isArray(govVal.exceptionalVoucherRoles)) setExceptionalVoucherRoles(govVal.exceptionalVoucherRoles);
+            if (Array.isArray(govVal.allowedApproverRoles)) setAllowedApproverRoles(govVal.allowedApproverRoles);
+            if (govVal.requirePeerQrAfterFirstProvider !== undefined) {
+              setRequirePeerQrAfterFirstProvider(Boolean(govVal.requirePeerQrAfterFirstProvider));
+            }
+          }
+
+          const groupVal = findSetting('group_delivery_policy');
+          if (groupVal) {
+            if (groupVal.enabled !== undefined) setGrpEnabled(Boolean(groupVal.enabled));
+            if (groupVal.maxGroupingDistanceKm !== undefined) setGrpMaxDistKm(Number(groupVal.maxGroupingDistanceKm));
+            if (groupVal.maxDetourRatio !== undefined) setGrpMaxDetourRatio(Number(groupVal.maxDetourRatio));
+            if (groupVal.maxOrdersPerGroup !== undefined) setGrpMaxOrders(Number(groupVal.maxOrdersPerGroup));
+            if (groupVal.maxWaitMinutes !== undefined) setGrpMaxWaitMin(Number(groupVal.maxWaitMinutes));
+            if (groupVal.feeSharingRule) setGrpFeeRule(String(groupVal.feeSharingRule));
+            if (groupVal.routeDiscountFactor !== undefined) setGrpDiscountFactor(Number(groupVal.routeDiscountFactor));
+            if (groupVal.minSavingsPercent !== undefined) setGrpMinSavingsPct(Number(groupVal.minSavingsPercent));
+            if (Array.isArray(groupVal.eligibleRoads)) setGrpEligibleRoadsText(groupVal.eligibleRoads.join(', '));
+            if (Array.isArray(groupVal.eligibleZones)) setGrpEligibleZonesText(groupVal.eligibleZones.join(', '));
+          }
         }
-        if (
-          data.categories?.length &&
-          !data.categories.some((c: Category) => c.id === reqCategoryId)
-        ) {
-          setReqCategoryId(data.categories[0].id);
+
+        const effectiveCatId =
+          loadedCats.length && !loadedCats.some((c) => c.id === reqCategoryId)
+            ? loadedCats[0].id
+            : reqCategoryId;
+        if (effectiveCatId !== reqCategoryId) {
+          setReqCategoryId(effectiveCatId);
         }
+
         const activeDocTypes = docTypes.filter((d) => d.status === 'ACTIVE');
-        if (
-          activeDocTypes.length &&
-          !activeDocTypes.some((d) => d.id === reqDocumentTypeId)
-        ) {
-          setReqDocumentTypeId(activeDocTypes[0].id);
-          setReqMandatory(activeDocTypes[0].defaultMandatory);
-          setReqDocNumber(activeDocTypes[0].defaultRequiresDocumentNumber);
+        const mappedIdsForCat = new Set(
+          loadedReqs.filter((r) => r.categoryId === effectiveCatId).map((r) => r.documentTypeId)
+        );
+        const currentSelectedIsValid =
+          editingRequirementId !== null ||
+          activeDocTypes.some((d) => d.id === reqDocumentTypeId && !mappedIdsForCat.has(d.id));
+        if (activeDocTypes.length && !currentSelectedIsValid) {
+          const firstUnmapped =
+            activeDocTypes.find((d) => !mappedIdsForCat.has(d.id)) || null;
+          if (firstUnmapped) {
+            setReqDocumentTypeId(firstUnmapped.id);
+            setReqMandatory(firstUnmapped.defaultMandatory);
+            setReqDocNumber(firstUnmapped.defaultRequiresDocumentNumber);
+          } else {
+            setReqDocumentTypeId(0);
+          }
         }
       }
       paymentApi
@@ -350,6 +444,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   };
 
   const startEditDocType = (dt: DocumentType) => {
+    setConfirmDeleteDocTypeId(null);
     setEditingDocTypeId(dt.id);
     setDtName(dt.documentName);
     setDtNameAm(dt.documentNameAm || '');
@@ -359,10 +454,17 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     setDtDefaultMandatory(dt.defaultMandatory);
     setDtDefaultDocNumber(dt.defaultRequiresDocumentNumber);
     setDtStatus(dt.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE');
+    window.setTimeout(() => {
+      docTypeFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 30);
   };
 
   const handleSaveDocumentType = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!dtName.trim()) {
+      showFeedback('error', 'Document Name (English) is required.');
+      return;
+    }
     setBusyKey('doc-type-save');
     try {
       const isEdit = editingDocTypeId !== null;
@@ -372,11 +474,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       const res = await authFetch(url, {
         method: isEdit ? 'PUT' : 'POST',
         body: JSON.stringify({
-          documentName: dtName,
-          documentCode: dtCode || undefined,
-          documentNameAm: dtNameAm || dtName,
-          documentNameOm: dtNameOm || dtName,
-          description: dtDescription,
+          documentName: dtName.trim(),
+          documentCode: dtCode.trim() || undefined,
+          documentNameAm: dtNameAm.trim() || dtName.trim(),
+          documentNameOm: dtNameOm.trim() || dtName.trim(),
+          description: dtDescription.trim(),
           defaultMandatory: dtDefaultMandatory,
           defaultRequiresDocumentNumber: dtDefaultDocNumber,
           ...(isEdit ? { status: dtStatus } : {}),
@@ -384,7 +486,8 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       });
       if (res.ok) {
         const saved: DocumentType = await res.json();
-        onNotify(
+        showFeedback(
+          'success',
           isEdit
             ? `Document Type "${saved.documentName}" updated.`
             : `Document Type "${saved.documentName}" registered. You can now map it to services below.`
@@ -399,10 +502,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not save document type.');
+        showFeedback('error', err.error || err.message || 'Could not save document type.');
       }
-    } catch {
-      onNotify('Network error saving document type.');
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Network error saving document type.'));
     } finally {
       setBusyKey(null);
     }
@@ -426,41 +529,54 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         }),
       });
       if (res.ok) {
-        onNotify(`Document Type "${dt.documentName}" marked ${nextStatus}.`);
+        showFeedback('success', `Document Type "${dt.documentName}" marked ${nextStatus}.`);
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not update document type status.');
+        showFeedback('error', err.error || err.message || 'Could not update document type status.');
       }
-    } catch {
-      onNotify('Network error updating document type status.');
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Network error updating document type status.'));
     } finally {
       setBusyKey(null);
     }
   };
 
-  const handleDeleteDocType = async (dt: DocumentType) => {
+  const handleDeleteDocType = async (dt: DocumentType, force = false) => {
     setBusyKey(`doc-del-${dt.id}`);
+    setConfirmDeleteDocTypeId(null);
     try {
-      const res = await authFetch(`/api/v1/admin/document-types/${dt.id}`, { method: 'DELETE' });
-      if (res.ok) {
-        onNotify(`Document Type "${dt.documentName}" deleted.`);
-        if (editingDocTypeId === dt.id) resetDocTypeForm();
-        loadAdminData();
-        onRefreshCatalog();
-      } else {
-        const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not delete document type.');
-      }
-    } catch {
-      onNotify('Network error deleting document type.');
+      await adminApi.deleteDocumentType(dt.id, force);
+      showFeedback(
+        'success',
+        force
+          ? `Document Type "${dt.documentName}" unmapped from services and deleted.`
+          : `Document Type "${dt.documentName}" deleted.`
+      );
+      if (editingDocTypeId === dt.id) resetDocTypeForm();
+      loadAdminData();
+      onRefreshCatalog();
+    } catch (err: any) {
+      const msg = extractAxiosError(err, 'Could not delete document type.');
+      const isMappedBlock = /mapped to \d+ service/i.test(msg);
+      showFeedback(
+        'error',
+        msg,
+        isMappedBlock
+          ? {
+              actionLabel: 'Unmap from All Services & Delete',
+              onAction: () => handleDeleteDocType(dt, true),
+            }
+          : undefined
+      );
     } finally {
       setBusyKey(null);
     }
   };
 
   const handleSelectDocTypeForMapping = (docTypeId: number) => {
+    setEditingRequirementId(null);
     setReqDocumentTypeId(docTypeId);
     const chosen = documentTypes.find((d) => d.id === docTypeId);
     if (chosen) {
@@ -469,10 +585,80 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     }
   };
 
-  const handleAddRequirement = async (e: React.FormEvent) => {
+  const handleChangeReqCategory = (nextCatId: number) => {
+    setEditingRequirementId(null);
+    setReqCategoryId(nextCatId);
+    setReqDescription('');
+    const mappedIds = new Set(
+      requirements.filter((r) => r.categoryId === nextCatId).map((r) => r.documentTypeId)
+    );
+    const firstUnmapped = documentTypes.find(
+      (d) => d.status === 'ACTIVE' && !mappedIds.has(d.id)
+    );
+    if (firstUnmapped) {
+      setReqDocumentTypeId(firstUnmapped.id);
+      setReqMandatory(firstUnmapped.defaultMandatory);
+      setReqDocNumber(firstUnmapped.defaultRequiresDocumentNumber);
+    } else {
+      setReqDocumentTypeId(0);
+    }
+  };
+
+  const resetRequirementForm = () => {
+    setEditingRequirementId(null);
+    setReqDescription('');
+    const mappedIds = new Set(
+      requirements.filter((r) => r.categoryId === reqCategoryId).map((r) => r.documentTypeId)
+    );
+    const firstUnmapped = documentTypes.find(
+      (d) => d.status === 'ACTIVE' && !mappedIds.has(d.id)
+    );
+    if (firstUnmapped) {
+      setReqDocumentTypeId(firstUnmapped.id);
+      setReqMandatory(firstUnmapped.defaultMandatory);
+      setReqDocNumber(firstUnmapped.defaultRequiresDocumentNumber);
+    } else {
+      setReqDocumentTypeId(0);
+    }
+  };
+
+  const startEditRequirement = (req: CategoryDocumentRequirement) => {
+    setConfirmDeleteReqId(null);
+    setEditingRequirementId(req.id);
+    setReqCategoryId(req.categoryId);
+    if (req.documentTypeId) setReqDocumentTypeId(req.documentTypeId);
+    setReqDescription(req.description || '');
+    setReqMandatory(req.isMandatory);
+    setReqDocNumber(req.requiresDocumentNumber);
+    window.setTimeout(() => {
+      reqFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 30);
+  };
+
+  const handleSaveRequirement = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingRequirementId !== null) {
+      setBusyKey('req-add');
+      try {
+        await adminApi.updateRequirement(editingRequirementId, {
+          description: reqDescription,
+          isMandatory: reqMandatory,
+          requiresDocumentNumber: reqDocNumber,
+        });
+        showFeedback('success', 'Mapped service document requirement updated.');
+        resetRequirementForm();
+        loadAdminData();
+        onRefreshCatalog();
+      } catch (err: any) {
+        showFeedback('error', extractAxiosError(err, 'Could not update document requirement.'));
+      } finally {
+        setBusyKey(null);
+      }
+      return;
+    }
+
     if (!reqDocumentTypeId) {
-      onNotify('Register and select an active Document Type first before mapping.');
+      showFeedback('error', 'Register and select an active Document Type first before mapping.');
       return;
     }
     setBusyKey('req-add');
@@ -489,16 +675,16 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         }),
       });
       if (res.ok) {
-        onNotify(`Mapped "${chosenDoc?.documentName || 'Document Type'}" to service.`);
-        setReqDescription('');
+        showFeedback('success', `Mapped "${chosenDoc?.documentName || 'Document Type'}" to service.`);
+        resetRequirementForm();
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not map document requirement.');
+        showFeedback('error', err.error || err.message || 'Could not map document requirement.');
       }
-    } catch {
-      onNotify('Network error mapping document requirement.');
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Network error mapping document requirement.'));
     } finally {
       setBusyKey(null);
     }
@@ -506,18 +692,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
   const handleDeleteRequirement = async (id: number) => {
     setBusyKey(`req-del-${id}`);
+    setConfirmDeleteReqId(null);
     try {
-      const res = await authFetch(`/api/v1/admin/requirements/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        onNotify('Service document mapping removed.');
-        loadAdminData();
-        onRefreshCatalog();
-      } else {
-        const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not remove document mapping.');
-      }
-    } catch {
-      onNotify('Network error removing document mapping.');
+      await adminApi.deleteRequirement(id);
+      if (editingRequirementId === id) resetRequirementForm();
+      showFeedback('success', 'Service document mapping removed.');
+      loadAdminData();
+      onRefreshCatalog();
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Could not remove document mapping.'));
     } finally {
       setBusyKey(null);
     }
@@ -537,7 +720,8 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         }),
       });
       if (res.ok) {
-        onNotify(
+        showFeedback(
+          'success',
           status === 'REVOKED'
             ? 'Provider authority and roles revoked.'
             : `Provider KYC registration marked ${status}.`
@@ -547,10 +731,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not update provider verification status.');
+        showFeedback('error', err.error || err.message || 'Could not update provider verification status.');
       }
-    } catch {
-      onNotify('Network error updating provider verification status.');
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Network error updating provider verification status.'));
     } finally {
       setBusyKey(null);
     }
@@ -567,7 +751,8 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         body: JSON.stringify({ verificationStatus }),
       });
       if (res.ok) {
-        onNotify(
+        showFeedback(
+          'success',
           verificationStatus === 'REVOKED'
             ? 'Business approval authority revoked.'
             : `Business verification set to ${verificationStatus}.`
@@ -576,10 +761,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not update business verification status.');
+        showFeedback('error', err.error || err.message || 'Could not update business verification status.');
       }
-    } catch {
-      onNotify('Network error updating business verification status.');
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Network error updating business verification status.'));
     } finally {
       setBusyKey(null);
     }
@@ -601,6 +786,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   };
 
   const startEditCategory = (c: Category) => {
+    setConfirmDeleteCategoryId(null);
     setEditingCategoryId(c.id);
     setCatName(c.name);
     setCatNameAm(c.nameAm || '');
@@ -613,10 +799,28 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     setCatRequiresVerification(c.requiresVerification);
     setCatDisplayOrder(String(c.displayOrder || 1));
     setCatStatus(c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE');
+    window.setTimeout(() => {
+      categoryFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 30);
   };
 
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!catName.trim()) {
+      showFeedback('error', 'Service Name (English) is required.');
+      return;
+    }
+    const parsedComm = Number(catCommission);
+    const parsedMin = Number(catMinPrice);
+    const parsedOrder = Number(catDisplayOrder);
+    if (!Number.isFinite(parsedComm) || parsedComm < 0 || parsedComm > 50) {
+      showFeedback('error', 'Category commission rate must be between 0% and 50%.');
+      return;
+    }
+    if (!Number.isFinite(parsedMin) || parsedMin < 0) {
+      showFeedback('error', 'Minimum price must be 0 ETB or greater.');
+      return;
+    }
     setBusyKey('cat-save');
     try {
       const isEdit = editingCategoryId !== null;
@@ -626,57 +830,58 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       const res = await authFetch(url, {
         method: isEdit ? 'PUT' : 'POST',
         body: JSON.stringify({
-          name: catName,
-          nameAm: catNameAm || catName,
-          nameOm: catNameOm || catName,
-          description: catDescription,
-          categoryType: catType,
+          name: catName.trim(),
+          nameAm: catNameAm.trim() || catName.trim(),
+          nameOm: catNameOm.trim() || catName.trim(),
+          description: catDescription.trim(),
+          categoryType: catType.trim() || 'SERVICE',
           defaultListingType: catDefaultListingType,
-          commissionRate: Number(catCommission),
-          minPriceEtb: Number(catMinPrice),
+          commissionRate: parsedComm,
+          minPriceEtb: parsedMin,
           requiresVerification: catRequiresVerification,
-          displayOrder: Number(catDisplayOrder) || 1,
+          displayOrder: Number.isFinite(parsedOrder) && parsedOrder >= 1 ? Math.round(parsedOrder) : 1,
           ...(isEdit ? { status: catStatus } : {}),
         }),
       });
       if (res.ok) {
-        onNotify(
+        showFeedback(
+          'success',
           isEdit
-            ? `Service "${catName}" updated dynamically.`
-            : `Service "${catName}" registered dynamically.`
+            ? `Service "${catName.trim()}" updated dynamically.`
+            : `Service "${catName.trim()}" registered dynamically.`
         );
         resetCategoryForm();
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not save dynamic service.');
+        showFeedback('error', err.error || err.message || 'Could not save dynamic service.');
       }
-    } catch {
-      onNotify('Network error saving dynamic service.');
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Network error saving dynamic service.'));
     } finally {
       setBusyKey(null);
     }
   };
 
-  const handleToggleCategoryStatus = async (c: Category) => {
+  const handleToggleCategoryStatus = async (c: Category, forcedNextStatus?: 'ACTIVE' | 'INACTIVE') => {
     setBusyKey(`cat-toggle-${c.id}`);
     try {
-      const nextStatus = c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+      const nextStatus = forcedNextStatus || (c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE');
       const res = await authFetch(`/api/v1/admin/categories/${c.id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status: nextStatus }),
       });
       if (res.ok) {
-        onNotify(`Service "${c.name}" marked ${nextStatus}.`);
+        showFeedback('success', `Service "${c.name}" marked ${nextStatus}.`);
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not change service status.');
+        showFeedback('error', err.error || err.message || 'Could not change service status.');
       }
-    } catch {
-      onNotify('Network error changing service status.');
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Network error changing service status.'));
     } finally {
       setBusyKey(null);
     }
@@ -684,19 +889,26 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
   const handleDeleteCategory = async (c: Category) => {
     setBusyKey(`cat-del-${c.id}`);
+    setConfirmDeleteCategoryId(null);
     try {
-      const res = await authFetch(`/api/v1/admin/categories/${c.id}`, { method: 'DELETE' });
-      if (res.ok) {
-        onNotify(`Service "${c.name}" deleted.`);
-        if (editingCategoryId === c.id) resetCategoryForm();
-        loadAdminData();
-        onRefreshCatalog();
-      } else {
-        const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not delete service.');
-      }
-    } catch {
-      onNotify('Network error deleting service.');
+      await adminApi.deleteCategory(c.id);
+      showFeedback('success', `Service "${c.name}" deleted.`);
+      if (editingCategoryId === c.id) resetCategoryForm();
+      loadAdminData();
+      onRefreshCatalog();
+    } catch (err: any) {
+      const msg = extractAxiosError(err, 'Could not delete service.');
+      const isReferenced = /referenced by/i.test(msg);
+      showFeedback(
+        'error',
+        msg,
+        isReferenced && c.status === 'ACTIVE'
+          ? {
+              actionLabel: `Set "${c.name}" INACTIVE`,
+              onAction: () => handleToggleCategoryStatus(c, 'INACTIVE'),
+            }
+          : undefined
+      );
     } finally {
       setBusyKey(null);
     }
@@ -704,28 +916,34 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
   const handleSavePolicy = async (e: React.FormEvent) => {
     e.preventDefault();
+    const safeTax = Number.isFinite(Number(taxRate)) ? Math.max(0, Number(taxRate)) : 15;
+    const rawComm = Number(defaultCommissionPercent);
+    if (!Number.isFinite(rawComm) || rawComm < 0 || rawComm > 50) {
+      showFeedback('error', 'Platform commission percentage must be between 0% and 50%.');
+      return;
+    }
     setBusyKey('policy-save');
     try {
-      const clampedCommission = Math.min(50, Math.max(0, Number(defaultCommissionPercent) || 0));
       const res = await authFetch('/api/v1/admin/pricing-policy', {
         method: 'PUT',
         body: JSON.stringify({
           currency: 'ETB',
-          taxRatePercent: Number(taxRate),
-          defaultCommissionPercent: clampedCommission,
+          taxRatePercent: safeTax,
+          defaultCommissionPercent: rawComm,
           applyCommissionToAllCategories,
-          deliveryBaseFee: Number(deliveryBase),
-          deliveryPerKmRate: Number(deliveryPerKm),
+          deliveryBaseFee: Number.isFinite(Number(deliveryBase)) ? Math.max(0, Number(deliveryBase)) : 80,
+          deliveryPerKmRate: Number.isFinite(Number(deliveryPerKm)) ? Math.max(0, Number(deliveryPerKm)) : 25,
           expressMultiplier: 1.4,
-          rideBaseFare: Number(rideBase),
-          ridePerKmRate: Number(ridePerKm),
-          deliveryMatchRadiusKm: Math.max(1, Number(matchRadiusKm) || 5),
+          rideBaseFare: Number.isFinite(Number(rideBase)) ? Math.max(0, Number(rideBase)) : 100,
+          ridePerKmRate: Number.isFinite(Number(ridePerKm)) ? Math.max(0, Number(ridePerKm)) : 35,
+          deliveryMatchRadiusKm: Number.isFinite(Number(matchRadiusKm)) ? Math.max(1, Number(matchRadiusKm)) : 5,
         }),
       });
       if (res.ok) {
-        onNotify(
+        showFeedback(
+          'success',
           applyCommissionToAllCategories
-            ? `Platform policy and ${clampedCommission}% commission updated across all categories.`
+            ? `Platform policy and ${rawComm}% commission updated across all categories.`
             : 'Platform pricing, commission rate, VAT, and delivery match radius updated.'
         );
         setApplyCommissionToAllCategories(false);
@@ -733,10 +951,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         loadAdminData();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not update platform policy.');
+        showFeedback('error', err.error || err.message || 'Could not update platform policy.');
       }
-    } catch {
-      onNotify('Network error updating platform policy.');
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Network error updating platform policy.'));
     } finally {
       setBusyKey(null);
     }
@@ -754,11 +972,17 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     e.preventDefault();
     setBusyKey('gov-save');
     try {
+      const safeAge = Number.isFinite(Number(minAccountAgeDays))
+        ? Math.max(0, Math.min(365, Math.round(Number(minAccountAgeDays))))
+        : 30;
+      const safeQrMin = Number.isFinite(Number(qrExpiryMinutes))
+        ? Math.max(1, Math.min(60, Math.round(Number(qrExpiryMinutes))))
+        : 10;
       const res = await authFetch('/api/v1/admin/onboarding-governance', {
         method: 'PUT',
         body: JSON.stringify({
-          minAccountAgeDays: Math.max(0, Number(minAccountAgeDays) || 30),
-          qrExpiryMinutes: Math.max(1, Number(qrExpiryMinutes) || 10),
+          minAccountAgeDays: safeAge,
+          qrExpiryMinutes: safeQrMin,
           allowedVoucherRoles,
           exceptionalVoucherRoles,
           allowedApproverRoles,
@@ -766,15 +990,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         }),
       });
       if (res.ok) {
-        onNotify('Onboarding Peer QR & Role Approval governance saved.');
+        showFeedback('success', 'Onboarding Peer QR & Role Approval governance saved.');
         onRefreshCatalog();
         loadAdminData();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not save onboarding governance.');
+        showFeedback('error', err.error || err.message || 'Could not save onboarding governance.');
       }
-    } catch {
-      onNotify('Network error saving onboarding governance.');
+    } catch (err: any) {
+      showFeedback('error', extractAxiosError(err, 'Network error saving onboarding governance.'));
     } finally {
       setBusyKey(null);
     }
@@ -783,7 +1007,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const handleSaveCommissionAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!commAcct.accountNumber.trim()) {
-      onNotify('Enter the Platform Commission Collection Account number.');
+      showFeedback('error', 'Enter the Platform Commission Collection Account number.');
       return;
     }
     setSavingCommAcct(true);
@@ -793,13 +1017,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         ...commAcct,
         bankName: matchedBank?.name || commAcct.bankName,
       });
-      if (res.data) {
-        setCommAcct((prev) => ({ ...prev, ...res.data }));
+      const updatedCfg = res.data?.settingValue ?? res.data;
+      if (updatedCfg && typeof updatedCfg === 'object' && 'accountNumber' in updatedCfg) {
+        setCommAcct((prev) => ({ ...prev, ...updatedCfg }));
       }
-      onNotify('Single Platform Commission Account updated for Chapa & Payo.');
+      showFeedback('success', 'Single Platform Commission Account updated for Chapa & Payo.');
       loadAdminData();
     } catch (err: any) {
-      onNotify(err?.response?.data?.error || 'Could not update platform commission account.');
+      showFeedback('error', extractAxiosError(err, 'Could not update platform commission account.'));
     } finally {
       setSavingCommAcct(false);
     }
@@ -816,21 +1041,21 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           .filter(Boolean);
       await adminApi.updateGroupDeliveryPolicy({
         enabled: grpEnabled,
-        maxGroupingDistanceKm: Number(grpMaxDistKm),
-        maxDetourRatio: Number(grpMaxDetourRatio),
-        maxOrdersPerGroup: Number(grpMaxOrders),
-        maxWaitMinutes: Number(grpMaxWaitMin),
+        maxGroupingDistanceKm: Number.isFinite(Number(grpMaxDistKm)) ? Number(grpMaxDistKm) : 3.5,
+        maxDetourRatio: Number.isFinite(Number(grpMaxDetourRatio)) ? Number(grpMaxDetourRatio) : 1.35,
+        maxOrdersPerGroup: Number.isFinite(Number(grpMaxOrders)) ? Number(grpMaxOrders) : 5,
+        maxWaitMinutes: Number.isFinite(Number(grpMaxWaitMin)) ? Number(grpMaxWaitMin) : 12,
         feeSharingRule: grpFeeRule,
-        routeDiscountFactor: Number(grpDiscountFactor),
-        minSavingsPercent: Number(grpMinSavingsPct),
+        routeDiscountFactor: Number.isFinite(Number(grpDiscountFactor)) ? Number(grpDiscountFactor) : 0.72,
+        minSavingsPercent: Number.isFinite(Number(grpMinSavingsPct)) ? Number(grpMinSavingsPct) : 10,
         eligibleRoads: parseCommaList(grpEligibleRoadsText),
         eligibleZones: parseCommaList(grpEligibleZonesText),
       });
-      onNotify('Smart Group Delivery routing and fee-sharing policy saved.');
+      showFeedback('success', 'Smart Group Delivery routing and fee-sharing policy saved.');
       onRefreshCatalog();
       loadAdminData();
     } catch (err: any) {
-      onNotify(err?.response?.data?.error || 'Could not update Smart Group Delivery policy.');
+      showFeedback('error', extractAxiosError(err, 'Could not update Smart Group Delivery policy.'));
     } finally {
       setBusyKey(null);
     }
@@ -840,10 +1065,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     setBusyKey(`grp-dispatch-${groupId}`);
     try {
       await adminApi.forceDispatchDeliveryGroup(groupId);
-      onNotify(`Batch ${groupCode} force-dispatched to partner queue.`);
+      showFeedback('success', `Batch ${groupCode} force-dispatched to partner queue.`);
       loadAdminData();
     } catch (err: any) {
-      onNotify(err?.response?.data?.error || 'Could not force dispatch batch.');
+      showFeedback('error', extractAxiosError(err, 'Could not force dispatch batch.'));
     } finally {
       setBusyKey(null);
     }
@@ -1107,6 +1332,54 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         </div>
       )}
 
+      {adminFeedback && (
+        <div
+          ref={feedbackRef}
+          role="status"
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium shadow-sm ${
+            adminFeedback.kind === 'success'
+              ? 'border-[#176B52]/30 bg-emerald-50 text-[#125641]'
+              : 'border-red-200 bg-red-50 text-red-900'
+          }`}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            {adminFeedback.kind === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#176B52]" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+            )}
+            <span className="break-words">{adminFeedback.message}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {adminFeedback.actionLabel && adminFeedback.onAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = adminFeedback.onAction;
+                  setAdminFeedback(null);
+                  fn?.();
+                }}
+                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white transition-colors ${
+                  adminFeedback.kind === 'success'
+                    ? 'bg-[#176B52] hover:bg-[#125641]'
+                    : 'bg-red-700 hover:bg-red-800'
+                }`}
+              >
+                {adminFeedback.actionLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setAdminFeedback(null)}
+              aria-label="Dismiss message"
+              className="rounded-md p-1 opacity-70 hover:bg-black/5 hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Active Admin Account Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#176B52]/25 bg-white px-3.5 sm:px-5 py-3.5 text-xs">
         <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
@@ -1191,8 +1464,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           {/* STEP 1: Document Type Master Registry */}
           <div className="grid gap-8 lg:grid-cols-12">
             <form
+              ref={docTypeFormRef}
               onSubmit={handleSaveDocumentType}
-              className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-5"
+              className={`space-y-4 rounded-2xl border p-4 sm:p-6 lg:col-span-5 transition-colors ${
+                editingDocTypeId !== null
+                  ? 'border-[#176B52] bg-emerald-50/15 ring-2 ring-[#176B52]/20'
+                  : 'border-[#172B3A]/10 bg-white'
+              }`}
             >
               <div className="flex items-start justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
                 <div>
@@ -1365,10 +1643,12 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     return (
                       <div
                         key={dt.id}
-                        className={`flex flex-col justify-between gap-3 rounded-xl border p-4 text-xs ${
-                          isActive
-                            ? 'border-[#172B3A]/10 bg-[#F4F6F5]/50'
-                            : 'border-amber-200 bg-amber-50/40 opacity-80'
+                        className={`flex flex-col justify-between gap-3 rounded-xl border p-4 text-xs transition-colors ${
+                          editingDocTypeId === dt.id
+                            ? 'border-[#176B52] bg-emerald-50/40 ring-1 ring-[#176B52]/30'
+                            : isActive
+                              ? 'border-[#172B3A]/10 bg-[#F4F6F5]/50'
+                              : 'border-amber-200 bg-amber-50/40 opacity-80'
                         }`}
                       >
                         <div className="space-y-1">
@@ -1408,40 +1688,65 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             Select to Map ↓
                           </button>
                           <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => startEditDocType(dt)}
-                              aria-label={`Edit ${dt.documentName}`}
-                              className="rounded p-1.5 text-[#172B3A]/65 hover:bg-white hover:text-[#172B3A]"
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyKey === `doc-toggle-${dt.id}`}
-                              onClick={() => handleToggleDocTypeStatus(dt)}
-                              aria-label={`Toggle ${dt.documentName} status`}
-                              className="rounded p-1.5 text-[#172B3A]/65 hover:bg-white hover:text-[#176B52] disabled:opacity-50"
-                            >
-                              {busyKey === `doc-toggle-${dt.id}` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Power className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyKey === `doc-del-${dt.id}`}
-                              onClick={() => handleDeleteDocType(dt)}
-                              aria-label={`Delete ${dt.documentName}`}
-                              className="rounded p-1.5 text-[#172B3A]/55 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
-                            >
-                              {busyKey === `doc-del-${dt.id}` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" />
-                              )}
-                            </button>
+                            {confirmDeleteDocTypeId === dt.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `doc-del-${dt.id}`}
+                                  onClick={() => handleDeleteDocType(dt)}
+                                  className="inline-flex items-center gap-1 rounded bg-red-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                                >
+                                  {busyKey === `doc-del-${dt.id}` && (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  )}
+                                  Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteDocTypeId(null)}
+                                  className="rounded border border-[#172B3A]/15 bg-white px-2 py-1 text-[10px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => startEditDocType(dt)}
+                                  aria-label={`Edit ${dt.documentName}`}
+                                  className="rounded p-1.5 text-[#172B3A]/65 hover:bg-white hover:text-[#172B3A]"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `doc-toggle-${dt.id}`}
+                                  onClick={() => handleToggleDocTypeStatus(dt)}
+                                  aria-label={`Toggle ${dt.documentName} status`}
+                                  className="rounded p-1.5 text-[#172B3A]/65 hover:bg-white hover:text-[#176B52] disabled:opacity-50"
+                                >
+                                  {busyKey === `doc-toggle-${dt.id}` ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Power className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `doc-del-${dt.id}`}
+                                  onClick={() => setConfirmDeleteDocTypeId(dt.id)}
+                                  aria-label={`Delete ${dt.documentName}`}
+                                  className="rounded p-1.5 text-[#172B3A]/55 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                                >
+                                  {busyKey === `doc-del-${dt.id}` ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1455,17 +1760,41 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           {/* STEP 2: Map Registered Document Type to Dynamic Service */}
           <div className="grid gap-8 lg:grid-cols-12">
             <form
-              onSubmit={handleAddRequirement}
-              className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-5"
+              ref={reqFormRef}
+              onSubmit={handleSaveRequirement}
+              className={`space-y-4 rounded-2xl border p-4 sm:p-6 lg:col-span-5 transition-colors ${
+                editingRequirementId !== null
+                  ? 'border-[#176B52] bg-emerald-50/15 ring-2 ring-[#176B52]/20'
+                  : 'border-[#172B3A]/10 bg-white'
+              }`}
             >
-              <div className="border-b border-[#172B3A]/10 pb-3">
-                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#172B3A]">
-                  <Plus className="h-4 w-4 text-[#176B52]" />
-                  2. Map Document Type to Dynamic Service
-                </h2>
-                <p className="mt-1 text-xs text-[#172B3A]/65">
-                  Choose a registered Service Name and pick a registered Document Type above.
-                </p>
+              <div className="flex items-start justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
+                <div>
+                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#172B3A]">
+                    {editingRequirementId !== null ? (
+                      <Edit2 className="h-4 w-4 text-[#176B52]" />
+                    ) : (
+                      <Plus className="h-4 w-4 text-[#176B52]" />
+                    )}
+                    {editingRequirementId !== null
+                      ? '2. Edit Mapped Service Document'
+                      : '2. Map Document Type to Dynamic Service'}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#172B3A]/65">
+                    {editingRequirementId !== null
+                      ? 'Update service-specific guidance, mandatory status, or document number requirement.'
+                      : 'Choose a registered Service Name and pick a registered Document Type above.'}
+                  </p>
+                </div>
+                {editingRequirementId !== null && (
+                  <button
+                    type="button"
+                    onClick={resetRequirementForm}
+                    className="rounded-md border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
+                  >
+                    Cancel
+                  </button>
+                )}
               </div>
 
               <div>
@@ -1483,8 +1812,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 </div>
                 <select
                   value={reqCategoryId}
-                  onChange={(e) => setReqCategoryId(Number(e.target.value))}
-                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-semibold"
+                  disabled={editingRequirementId !== null}
+                  onChange={(e) => handleChangeReqCategory(Number(e.target.value))}
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-semibold disabled:opacity-70"
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1499,20 +1829,23 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                   Registered Document Type (from Step 1)
                 </label>
                 <select
-                  required
+                  required={editingRequirementId === null}
+                  disabled={editingRequirementId !== null}
                   value={reqDocumentTypeId || ''}
                   onChange={(e) => handleSelectDocTypeForMapping(Number(e.target.value))}
-                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-semibold"
+                  className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-semibold disabled:opacity-70"
                 >
                   <option value="" disabled>
                     Select a registered Document Type...
                   </option>
                   {documentTypes
-                    .filter((d) => d.status === 'ACTIVE')
+                    .filter((d) => d.status === 'ACTIVE' || d.id === reqDocumentTypeId)
                     .map((dt) => {
-                      const alreadyMapped = selectedCategoryReqs.some(
-                        (r) => r.documentTypeId === dt.id || r.documentCode === dt.documentCode
-                      );
+                      const alreadyMapped =
+                        editingRequirementId === null &&
+                        selectedCategoryReqs.some(
+                          (r) => r.documentTypeId === dt.id || r.documentCode === dt.documentCode
+                        );
                       return (
                         <option key={dt.id} value={dt.id} disabled={alreadyMapped}>
                           {getDocumentLabel(dt, language)} ({dt.documentCode})
@@ -1561,12 +1894,19 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 type="submit"
                 disabled={
                   busyKey === 'req-add' ||
-                  documentTypes.filter((d) => d.status === 'ACTIVE').length === 0
+                  (editingRequirementId === null &&
+                    documentTypes.filter((d) => d.status === 'ACTIVE').length === 0)
                 }
                 className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
               >
                 {busyKey === 'req-add' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {busyKey === 'req-add' ? 'Mapping Document...' : 'Map Registered Document to Service'}
+                {busyKey === 'req-add'
+                  ? editingRequirementId !== null
+                    ? 'Saving Changes...'
+                    : 'Mapping Document...'
+                  : editingRequirementId !== null
+                    ? 'Save Requirement Changes'
+                    : 'Map Registered Document to Service'}
               </button>
             </form>
 
@@ -1600,9 +1940,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                   selectedCategoryReqs.map((req) => (
                     <div
                       key={req.id}
-                      className="flex items-start justify-between gap-4 rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5]/50 p-4 text-xs"
+                      className={`flex items-start justify-between gap-4 rounded-xl border p-4 text-xs transition-colors ${
+                        editingRequirementId === req.id
+                          ? 'border-[#176B52] bg-emerald-50/40 ring-1 ring-[#176B52]/30'
+                          : 'border-[#172B3A]/10 bg-[#F4F6F5]/50'
+                      }`}
                     >
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="font-semibold text-[#172B3A]">
                           {getDocumentLabel(req, language)} ·{' '}
                           <span className="font-mono text-[11px] text-[#176B52]">
@@ -1615,19 +1959,54 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           {req.requiresDocumentNumber ? 'Required' : 'Optional'}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        disabled={busyKey === `req-del-${req.id}`}
-                        onClick={() => handleDeleteRequirement(req.id)}
-                        aria-label={`Remove ${req.documentName}`}
-                        className="rounded-md p-1.5 text-[#172B3A]/50 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
-                      >
-                        {busyKey === `req-del-${req.id}` ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
+                      <div className="flex shrink-0 items-center gap-1">
+                        {confirmDeleteReqId === req.id ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyKey === `req-del-${req.id}`}
+                              onClick={() => handleDeleteRequirement(req.id)}
+                              className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                            >
+                              {busyKey === `req-del-${req.id}` && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                              Remove
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteReqId(null)}
+                              className="rounded border border-[#172B3A]/15 bg-white px-2 py-1 text-[11px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
+                            >
+                              Cancel
+                            </button>
+                          </>
                         ) : (
-                          <Trash2 className="h-4 w-4" />
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => startEditRequirement(req)}
+                              aria-label={`Edit ${req.documentName}`}
+                              className="rounded-md p-1.5 text-[#172B3A]/65 hover:bg-white hover:text-[#172B3A]"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyKey === `req-del-${req.id}`}
+                              onClick={() => setConfirmDeleteReqId(req.id)}
+                              aria-label={`Remove ${req.documentName}`}
+                              className="rounded-md p-1.5 text-[#172B3A]/50 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                            >
+                              {busyKey === `req-del-${req.id}` ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </button>
+                          </>
                         )}
-                      </button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -2314,8 +2693,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       {tab === 'CATEGORIES' && (
         <div className="grid gap-8 lg:grid-cols-12">
           <form
+            ref={categoryFormRef}
             onSubmit={handleSaveCategory}
-            className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6 lg:col-span-5"
+            className={`space-y-4 rounded-2xl border p-4 sm:p-6 lg:col-span-5 transition-colors ${
+              editingCategoryId !== null
+                ? 'border-[#176B52] bg-emerald-50/15 ring-2 ring-[#176B52]/20'
+                : 'border-[#172B3A]/10 bg-white'
+            }`}
           >
             <div className="flex items-start justify-between gap-2 border-b border-[#172B3A]/10 pb-3">
               <div>
@@ -2537,7 +2921,12 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 const mappedDocs = requirements.filter((r) => r.categoryId === c.id).length;
                 const isActive = c.status === 'ACTIVE';
                 return (
-                  <div key={`mc-${c.id}`} className="p-4 space-y-2.5 text-xs">
+                  <div
+                    key={`mc-${c.id}`}
+                    className={`p-4 space-y-2.5 text-xs ${
+                      editingCategoryId === c.id ? 'bg-emerald-50/40' : ''
+                    }`}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-semibold text-[#172B3A]">{c.name}</p>
@@ -2559,11 +2948,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       {c.categoryType} → {c.defaultListingType || 'SERVICE'} · {c.commissionRate}%
                       · {formatEtb(c.minPriceEtb)} · {mappedDocs} doc(s)
                     </p>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => {
-                          setReqCategoryId(c.id);
+                          handleChangeReqCategory(c.id);
                           setTab('REQUIREMENTS');
                         }}
                         className="rounded border border-[#176B52]/30 px-2.5 py-1 text-[11px] font-semibold text-[#176B52]"
@@ -2588,17 +2977,40 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         )}
                         {isActive ? 'Deactivate' : 'Activate'}
                       </button>
-                      <button
-                        type="button"
-                        disabled={busyKey === `cat-del-${c.id}`}
-                        onClick={() => handleDeleteCategory(c)}
-                        className="inline-flex items-center gap-1 rounded border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-700 disabled:opacity-50"
-                      >
-                        {busyKey === `cat-del-${c.id}` && (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        )}
-                        Delete
-                      </button>
+                      {confirmDeleteCategoryId === c.id ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyKey === `cat-del-${c.id}`}
+                            onClick={() => handleDeleteCategory(c)}
+                            className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                          >
+                            {busyKey === `cat-del-${c.id}` && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
+                            Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteCategoryId(null)}
+                            className="rounded border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-semibold text-[#172B3A]/75"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyKey === `cat-del-${c.id}`}
+                          onClick={() => setConfirmDeleteCategoryId(c.id)}
+                          className="inline-flex items-center gap-1 rounded border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-700 disabled:opacity-50"
+                        >
+                          {busyKey === `cat-del-${c.id}` && (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          )}
+                          Delete
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -2622,7 +3034,16 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     const mappedDocs = requirements.filter((r) => r.categoryId === c.id).length;
                     const isActive = c.status === 'ACTIVE';
                     return (
-                      <tr key={c.id} className={!isActive ? 'bg-amber-50/30 opacity-80' : ''}>
+                      <tr
+                        key={c.id}
+                        className={
+                          editingCategoryId === c.id
+                            ? 'bg-emerald-50/40'
+                            : !isActive
+                              ? 'bg-amber-50/30 opacity-80'
+                              : ''
+                        }
+                      >
                         <td className="px-4 py-3">
                           <p className="font-semibold text-[#172B3A]">{c.name}</p>
                           <p className="text-[11px] text-[#172B3A]/60">
@@ -2650,51 +3071,76 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <div className="flex flex-wrap justify-end gap-1">
+                          <div className="flex flex-wrap items-center justify-end gap-1">
                             <button
                               type="button"
                               onClick={() => {
-                                setReqCategoryId(c.id);
+                                handleChangeReqCategory(c.id);
                                 setTab('REQUIREMENTS');
                               }}
                               className="rounded border border-[#176B52]/30 px-2 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-50"
                             >
                               Map Docs
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => startEditCategory(c)}
-                              aria-label={`Edit ${c.name}`}
-                              className="rounded p-1.5 text-[#172B3A]/65 hover:bg-[#F4F6F5] hover:text-[#172B3A]"
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyKey === `cat-toggle-${c.id}`}
-                              onClick={() => handleToggleCategoryStatus(c)}
-                              aria-label={`Toggle ${c.name} status`}
-                              className="rounded p-1.5 text-[#172B3A]/65 hover:bg-[#F4F6F5] hover:text-[#176B52] disabled:opacity-50"
-                            >
-                              {busyKey === `cat-toggle-${c.id}` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Power className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyKey === `cat-del-${c.id}`}
-                              onClick={() => handleDeleteCategory(c)}
-                              aria-label={`Delete ${c.name}`}
-                              className="rounded p-1.5 text-[#172B3A]/55 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
-                            >
-                              {busyKey === `cat-del-${c.id}` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" />
-                              )}
-                            </button>
+                            {confirmDeleteCategoryId === c.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `cat-del-${c.id}`}
+                                  onClick={() => handleDeleteCategory(c)}
+                                  className="inline-flex items-center gap-1 rounded bg-red-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                                >
+                                  {busyKey === `cat-del-${c.id}` && (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  )}
+                                  Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteCategoryId(null)}
+                                  className="rounded border border-[#172B3A]/15 px-2 py-1 text-[11px] font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => startEditCategory(c)}
+                                  aria-label={`Edit ${c.name}`}
+                                  className="rounded p-1.5 text-[#172B3A]/65 hover:bg-[#F4F6F5] hover:text-[#172B3A]"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `cat-toggle-${c.id}`}
+                                  onClick={() => handleToggleCategoryStatus(c)}
+                                  aria-label={`Toggle ${c.name} status`}
+                                  className="rounded p-1.5 text-[#172B3A]/65 hover:bg-[#F4F6F5] hover:text-[#176B52] disabled:opacity-50"
+                                >
+                                  {busyKey === `cat-toggle-${c.id}` ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Power className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `cat-del-${c.id}`}
+                                  onClick={() => setConfirmDeleteCategoryId(c.id)}
+                                  aria-label={`Delete ${c.name}`}
+                                  className="rounded p-1.5 text-[#172B3A]/55 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                                >
+                                  {busyKey === `cat-del-${c.id}` ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -3048,7 +3494,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                   {(banks.length > 0
                     ? banks
                     : [
-                        { code: '130', name: 'Commercial Bank of Ethiopia (CBE)', currency: 'ETB' },
+                        { code: '128', name: 'Commercial Bank of Ethiopia (CBE)', currency: 'ETB' },
                         { code: '855', name: 'Telebirr', currency: 'ETB' },
                       ]
                   ).map((b) => (

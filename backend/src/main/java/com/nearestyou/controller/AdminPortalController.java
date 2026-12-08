@@ -84,9 +84,10 @@ public class AdminPortalController {
     @DeleteMapping("/document-types/{id}")
     public Map<String, Object> deleteDocumentType(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable Long id
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean force
     ) {
-        adminGovernanceService.deleteDocumentType(principal, id);
+        adminGovernanceService.deleteDocumentType(principal, id, force);
         return Map.of("deleted", true);
     }
 
@@ -97,6 +98,15 @@ public class AdminPortalController {
             @Valid @RequestBody CreateRequirementRequest req
     ) {
         return adminGovernanceService.createDocumentRequirement(principal, req);
+    }
+
+    @PutMapping("/requirements/{id}")
+    public CategoryDocumentRequirement updateRequirement(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateRequirementRequest req
+    ) {
+        return adminGovernanceService.updateDocumentRequirement(principal, id, req);
     }
 
     @DeleteMapping("/requirements/{id}")

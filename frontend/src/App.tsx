@@ -133,8 +133,11 @@ function classifyNecessaryNotification(
   if (explicitKind === 'offer') {
     return { necessary: true, kind: 'offer', defaultTitle: 'Offer & Request Delivered' };
   }
+  if (explicitKind === 'success') {
+    return { necessary: true, kind: 'success', defaultTitle: 'Saved' };
+  }
   if (explicitKind === 'error') {
-    return { necessary: true, kind: 'error', defaultTitle: 'Connection Notice' };
+    return { necessary: true, kind: 'error', defaultTitle: 'Action Could Not Complete' };
   }
 
   if (ROUTINE_NON_NOTIFICATION_RE.test(msg)) {
@@ -154,11 +157,11 @@ function classifyNecessaryNotification(
   }
 
   if (
-    /\b(connection error|failed to|could not|unable to|transition rejected|approval action failed|request failed)\b/i.test(
+    /\b(connection error|network error|failed to|could not|unable to|cannot delete|cannot be negative|already exists|already used|already mapped|mapped to \d+ service|inactive|must be between|not found|transition rejected|approval action failed|request failed|forbidden|required)\b/i.test(
       msg
     )
   ) {
-    return { necessary: true, kind: 'error', defaultTitle: 'Connection Notice' };
+    return { necessary: true, kind: 'error', defaultTitle: 'Action Could Not Complete' };
   }
 
   return { necessary: false };
@@ -173,6 +176,7 @@ function filterNecessaryNotifications(items: unknown): AppNotification[] {
       typeof (item as AppNotification).message === 'string' &&
       ((item as AppNotification).kind === 'message' ||
         (item as AppNotification).kind === 'offer' ||
+        (item as AppNotification).kind === 'success' ||
         (item as AppNotification).kind === 'error') &&
       !ROUTINE_NON_NOTIFICATION_RE.test((item as AppNotification).message.trim())
   );
@@ -547,8 +551,8 @@ function NearestYouWorkspace() {
   );
 
   const notify = useCallback(
-    (msg: string) => {
-      pushNotification(msg);
+    (msg: string, kind?: NotificationKind) => {
+      pushNotification(kind ? { message: msg, kind } : msg);
     },
     [pushNotification]
   );
@@ -610,8 +614,16 @@ function NearestYouWorkspace() {
       if (groupPolicyRow?.settingValue) {
         setGroupDeliveryPolicy({ ...DEFAULT_GROUP_POLICY, ...groupPolicyRow.settingValue });
       }
-      if (data.onboardingGovernance) {
-        setGovernance({ ...DEFAULT_GOVERNANCE, ...data.onboardingGovernance });
+      const govRow = (data.settings || []).find(
+        (s: { settingKey: string; settingValue: OnboardingGovernance }) =>
+          s.settingKey === 'onboarding_governance'
+      );
+      if (data.onboardingGovernance || govRow?.settingValue) {
+        setGovernance({
+          ...DEFAULT_GOVERNANCE,
+          ...(govRow?.settingValue || {}),
+          ...(data.onboardingGovernance || {}),
+        });
       }
     } catch (err: unknown) {
       setCatalogError(err instanceof Error ? err.message : 'Failed to load the catalog from the API.');
