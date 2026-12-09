@@ -3,7 +3,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import '../core/config/app_config.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/design_system.dart';
@@ -56,10 +55,11 @@ class _JobSeekerAdvertiseSheetState extends State<JobSeekerAdvertiseSheet> {
   void initState() {
     super.initState();
     final app = context.read<AppState>();
+    final subs = app.availableSubCities;
     _phoneCtrl.text = app.currentUser?.phoneNumber ?? '';
-    _subCity = AppConfig.addisSubCities.contains(app.currentUser?.defaultSubCity)
+    _subCity = subs.contains(app.currentUser?.defaultSubCity)
         ? app.currentUser!.defaultSubCity
-        : 'Bole';
+        : subs.first;
     final jobsCat = app.categories.where(
         (c) => c.slug.contains('job') || c.categoryType.toUpperCase() == 'JOB');
     _categoryId = jobsCat.isNotEmpty
@@ -166,6 +166,7 @@ class _JobSeekerAdvertiseSheetState extends State<JobSeekerAdvertiseSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
     return DraggableScrollableSheet(
       initialChildSize: 0.88,
       minChildSize: 0.5,
@@ -250,12 +251,15 @@ class _JobSeekerAdvertiseSheetState extends State<JobSeekerAdvertiseSheet> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: _subCity,
+                    value: app.availableSubCities.contains(_subCity)
+                        ? _subCity
+                        : app.availableSubCities.first,
                     decoration: const InputDecoration(labelText: 'Sub-City'),
-                    items: AppConfig.addisSubCities
+                    items: app.availableSubCities
                         .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                         .toList(),
-                    onChanged: (v) => setState(() => _subCity = v ?? 'Bole'),
+                    onChanged: (v) => setState(
+                        () => _subCity = v ?? app.availableSubCities.first),
                   ),
                 ),
                 const SizedBox(width: 8),

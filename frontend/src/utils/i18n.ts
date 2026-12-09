@@ -73,6 +73,127 @@ export function formatPricingModelLabel(model?: string | null, lang: AppLanguage
   }
 }
 
+export function getStoredAppLanguage(): AppLanguage {
+  if (typeof window === 'undefined') return 'en';
+  try {
+    const saved = window.localStorage.getItem('ny_lang');
+    return saved === 'am' || saved === 'om' ? saved : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+const STATUS_LABELS: Record<string, { en: string; am: string; om: string }> = {
+  ACTIVE: { en: 'Active', am: 'ንቁ', om: 'Hojjetaa' },
+  INACTIVE: { en: 'Inactive', am: 'የቦዘነ', om: 'Dhaabbate' },
+  DRAFT: { en: 'Draft', am: 'ረቂቅ', om: 'Wixinee' },
+  PAUSED: { en: 'Paused', am: 'የቆመ', om: 'Dhaabame' },
+  SUSPENDED: { en: 'Suspended', am: 'የታገደ', om: 'Dhorkame' },
+  APPROVED: { en: 'Approved', am: 'የተፈቀደ', om: 'Hayyamame' },
+  PENDING: { en: 'Pending', am: 'በመጠባበቅ ላይ', om: 'Eeggataa Jira' },
+  PENDING_PEER_AUTH: { en: 'Pending Peer QR', am: 'የQR ማረጋገጫ በመጠባበቅ ላይ', om: 'QR Hiriyaa Eeggataa' },
+  PENDING_APPROVAL: { en: 'Pending Approval', am: 'ማጽደቅ በመጠባበቅ ላይ', om: 'Mirkaneessa Eeggataa' },
+  VERIFIED: { en: 'Verified', am: 'የተረጋገጠ', om: 'Mirkaneeffame' },
+  REJECTED: { en: 'Rejected', am: 'ውድቅ የተደረገ', om: 'Didame' },
+  REVOKED: { en: 'Revoked', am: 'የተሰረዘ', om: 'Haqame' },
+  UNREGISTERED: { en: 'Unregistered', am: 'ያልተመዘገበ', om: 'Hin Galmoofne' },
+  NOT_STARTED: { en: 'Not Started', am: 'አልተጀመረም', om: 'Hin Jalqabamne' },
+  PASSED: { en: 'Passed', am: 'አልፏል', om: 'Darbeera' },
+  OFFERED: { en: 'Offered', am: 'የቀረበ', om: 'Dhiyaate' },
+  COUNTERED: { en: 'Countered', am: 'ተቃራኒ ዋጋ የቀረበ', om: 'Deebiin Dhiyaate' },
+  ACCEPTED: { en: 'Accepted', am: 'ተቀባይነት ያገኘ', om: 'Fudhatame' },
+  IN_PROGRESS: { en: 'In Progress', am: 'በሂደት ላይ', om: 'Adeemsa Irra' },
+  COMPLETED: { en: 'Completed', am: 'ተጠናቋል', om: 'Xumurame' },
+  DECLINED: { en: 'Declined', am: 'ውድቅ ተደርጓል', om: 'Didameera' },
+  WITHDRAWN: { en: 'Withdrawn', am: 'ተመልሷል', om: 'Deebi’eera' },
+  CANCELLED: { en: 'Cancelled', am: 'ተሰርዟል', om: 'Haqameera' },
+  FORMING: { en: 'Forming Group', am: 'ቡድን በመመስረት ላይ', om: 'Garee Ijaaraa Jira' },
+  READY_FOR_DISPATCH: { en: 'Ready for Dispatch', am: 'ለመላክ ዝግጁ', om: 'Ergaaf Qophaa’aa' },
+  DISPATCHED: { en: 'Dispatched', am: 'ተልኳል', om: 'Bobbaafameera' },
+  ASSIGNED: { en: 'Partner Assigned', am: 'አሽከርካሪ ተመድቧል', om: 'Konkolaachisaan Ramadame' },
+  PICKED_UP: { en: 'Picked Up', am: 'ተወስዷል', om: 'Fudhatameera' },
+  IN_TRANSIT: { en: 'In Transit', am: 'በመንገድ ላይ', om: 'Daandii Irra' },
+  DELIVERED: { en: 'Delivered', am: 'ደርሷል', om: 'Ga’eera' },
+  DISPUTED: { en: 'Disputed', am: 'አለመግባባት', om: 'Waldhabdee' },
+  OPEN: { en: 'Open', am: 'ክፍት', om: 'Banaa' },
+  REQUESTED: { en: 'Requested', am: 'ተጠይቋል', om: 'Gaafatame' },
+  QUOTED: { en: 'Quoted', am: 'ዋጋ ቀርቧል', om: 'Gatiin Dhiyaate' },
+  PREPARING: { en: 'Preparing', am: 'በዝግጅት ላይ', om: 'Qophaa’aa Jira' },
+  READY: { en: 'Ready', am: 'ዝግጁ', om: 'Qophaa’aa' },
+  OUT_FOR_DELIVERY: { en: 'Out for Delivery', am: 'ለመድረስ በመንገድ ላይ', om: 'Ergaa Irratti' },
+  PAID: { en: 'Paid', am: 'ተከፍሏል', om: 'Kaffalame' },
+  EXPIRED: { en: 'Expired', am: 'ጊዜው አልፏል', om: 'Yeroon Darbe' },
+  PENDING_PAYMENT: { en: 'Pending Payment', am: 'ክፍያ በመጠባበቅ ላይ', om: 'Kaffaltii Eeggataa' },
+  SUCCESSFUL: { en: 'Successful', am: 'ተሳክቷል', om: 'Milkaa’e' },
+  FAILED: { en: 'Failed', am: 'አልተሳካም', om: 'Hin Milkoofne' },
+  AWAITING_PAYMENT: { en: 'Awaiting Payment', am: 'ክፍያ በመጠባበቅ ላይ', om: 'Kaffaltii Eeggataa' },
+  HELD_IN_ESCROW: { en: 'Held in Escrow', am: 'በኤስክሮ የተያዘ', om: 'Eeskroo Keessa' },
+  RELEASED: { en: 'Released', am: 'ተለቋል', om: 'Gadhiifame' },
+  REFUNDED: { en: 'Refunded', am: 'ተመላሽ ተደርጓል', om: 'Deebi’e' },
+  FROZEN_DISPUTE: { en: 'Frozen (Dispute)', am: 'ታግዷል (አለመግባባት)', om: 'Dhaabbate (Waldhabdee)' },
+  AVAILABLE: { en: 'Available', am: 'ዝግጁ', om: 'Qophaa’aa' },
+  UNAVAILABLE: { en: 'Unavailable', am: 'ዝግጁ አይደለም', om: 'Hin Jiru' },
+  OUT_OF_STOCK: { en: 'Out of Stock', am: 'አልቋል', om: 'Dhumeera' },
+  SHORTLISTED: { en: 'Shortlisted', am: 'ተመርጧል', om: 'Filatame' },
+  HIRED: { en: 'Hired', am: 'ተቀጥሯል', om: 'Qacarame' },
+  RESOLVED: { en: 'Resolved', am: 'ተፈቷል', om: 'Furmaata Argate' },
+  CONFIRMED: { en: 'Confirmed', am: 'ተረጋግጧል', om: 'Mirkanaa’e' },
+  SETTLED: { en: 'Settled', am: 'ተከፍሏል', om: 'Kaffalame' },
+  INTERVIEW_SCHEDULED: { en: 'Interview Scheduled', am: 'ቃለ መጠይቅ ተይዟል', om: 'Af-gaaffiin Qabame' },
+  PENDING_ADMIN_APPROVAL: { en: 'Pending Admin Approval', am: 'የአስተዳዳሪ ማጽደቅ በመጠባበቅ ላይ', om: 'Hayyama Bulchaa Eeggataa' },
+  PICKUP: { en: 'Pickup', am: 'ከሱቅ መውሰድ', om: 'Suuqiidhaa Fudhachuu' },
+  DELIVERY: { en: 'Delivery', am: 'ማድረስ', om: 'Ergaa' },
+  ORDER: { en: 'Order', am: 'ትዕዛዝ', om: 'Ajaja' },
+  BOOKING: { en: 'Booking', am: 'ቀጠሮ', om: 'Qabannaa' },
+  RIDE: { en: 'Ride', am: 'ጉዞ', om: 'Imala' },
+  GOODS: { en: 'Goods', am: 'እቃ', om: 'Meeshaa' },
+  STANDARD: { en: 'Standard', am: 'መደበኛ', om: 'Idilee' },
+  GROUPED: { en: 'Grouped', am: 'የቡድን', om: 'Garee' },
+  ONLINE: { en: 'Online', am: 'ኦንላይን', om: 'Toora Irra' },
+  CASH: { en: 'Cash', am: 'ጥሬ ገንዘብ', om: 'Maallaqa Callaa' },
+  CASH_ON_DELIVERY: { en: 'Cash on Delivery', am: 'ሲደርስ በጥሬ ገንዘብ', om: 'Yoo Ga’u Callaadhaan' },
+  TELEBIRR: { en: 'Telebirr', am: 'ቴሌብር', om: 'Telebirr' },
+  CBE_BIRR: { en: 'CBE Birr', am: 'CBE ብር', om: 'CBE Birr' },
+  DIGITAL_BANK: { en: 'Digital Bank', am: 'ዲጂታል ባንክ', om: 'Baankii Diijitaalaa' },
+  CHAPA: { en: 'Chapa', am: 'ቻፓ', om: 'Chapa' },
+  PAYO: { en: 'Payo', am: 'ፓዮ', om: 'Payo' },
+  REASSIGNED: { en: 'Reassigned', am: 'እንደገና ተመድቧል', om: 'Irra Deebiin Ramadame' },
+  SPLIT_SETTLEMENT: { en: 'Split Settlement', am: 'የተከፋፈለ ክፍያ', om: 'Kaffaltii Qoodame' },
+  REFUND_SENDER: { en: 'Refund Sender', am: 'ለላኪ ተመላሽ', om: 'Ergaaf Deebisi' },
+  RELEASE_DRIVER: { en: 'Release to Driver', am: 'ለአሽከርካሪ ልቀቅ', om: 'Konkolaachisaaf Gadhiisi' },
+  REASSIGN_DRIVER: { en: 'Reassign Driver', am: 'አሽከርካሪ ቀይር', om: 'Konkolaachisaa Jijjiiri' },
+  EQUAL_SPLIT: { en: 'Equal Split', am: 'እኩል ክፍፍል', om: 'Qoodinsa Walqixaa' },
+  DISTANCE_WEIGHTED: { en: 'Distance Weighted', am: 'በርቀት መጠን', om: 'Akka Fageenyaatti' },
+  BASE_PLUS_MARGINAL: { en: 'Base + Marginal Share', am: 'መነሻ + ተጨማሪ ድርሻ', om: 'Bu’uura + Dabala' },
+};
+
+export function translateStatus(status?: string | null, lang: AppLanguage = 'en'): string {
+  const key = (status || '').trim().toUpperCase().replace(/\s+/g, '_');
+  if (!key) return '';
+  const hit = STATUS_LABELS[key];
+  if (hit) return hit[lang];
+  return key.replace(/_/g, ' ');
+}
+
+const ROLE_LABELS: Record<string, { en: string; am: string; om: string }> = {
+  CUSTOMER: { en: 'Customer', am: 'ደንበኛ', om: 'Maamila' },
+  PROVIDER: { en: 'Provider', am: 'አገልግሎት ሰጪ', om: 'Kennituu' },
+  BUSINESS_OWNER: { en: 'Business Owner', am: 'የንግድ ባለቤት', om: 'Abbaa Daldalaa' },
+  DELIVERY_PARTNER: { en: 'Delivery Partner', am: 'የመላኪያ አጋር', om: 'Hiriyaa Ergaa' },
+  PEER_VOUCHER: { en: 'Peer Voucher', am: 'የQR አረጋጋጭ', om: 'Mirkaneessaa QR' },
+  PROVIDER_APPROVER: { en: 'Provider Approver', am: 'የአገልግሎት ሰጪ አጽዳቂ', om: 'Mirkaneessaa Ogeessaa' },
+  ADMIN: { en: 'Admin', am: 'አስተዳዳሪ', om: 'Bulchaa' },
+  SUPER_ADMIN: { en: 'Super Admin', am: 'ዋና አስተዳዳሪ', om: 'Bulchaa Olaanaa' },
+};
+
+export function translateRole(role?: string | null, lang: AppLanguage = 'en'): string {
+  const key = (role || '').trim().toUpperCase().replace(/\s+/g, '_');
+  if (!key) return '';
+  const hit = ROLE_LABELS[key];
+  if (hit) return hit[lang];
+  return key.replace(/_/g, ' ');
+}
+
 interface Translations {
   nav: {
     discover: string;
@@ -554,6 +675,195 @@ interface Translations {
     saveGroupPolicyBtn: string;
     forceDispatchBtn: string;
     auditLogsTitle: string;
+    activeAdminLabel: string;
+    configuredAdminsLabel: string;
+    frozenDisputesSuffix: string;
+    dismissMessageAria: string;
+    allPaymentMethods: string;
+    allTaxpayers: string;
+    fromDate: string;
+    toDate: string;
+    paymentChannel: string;
+    taxpayerBusiness: string;
+    aggregatingTaxLedger: string;
+    noFrozenDisputes: string;
+    noAuditLogs: string;
+    unassigned: string;
+  };
+  presence: {
+    activeNow: string;
+    minutesAgo: string;
+    hoursAgo: string;
+    daysAgo: string;
+    offline: string;
+    approxClockMin: string;
+    confirmedOnAccept: string;
+  };
+  authErrors: {
+    bannerPrefix: string;
+    dismiss: string;
+    serviceUnavailable: string;
+    domainUnauthorized: string;
+    invalidCredential: string;
+    emailInUse: string;
+    weakPassword: string;
+    invalidEmail: string;
+    tooManyRequests: string;
+    requiresRecentLogin: string;
+    accountExistsDiffCred: string;
+    networkFailed: string;
+    popupBlocked: string;
+    popupClosed: string;
+    operationNotAllowed: string;
+    fallbackFailed: string;
+  };
+  notifications: {
+    moreUnreadSingular: string;
+    moreUnreadPlural: string;
+    viewAll: string;
+    markAllRead: string;
+    unreadMessage: string;
+    unreadOffer: string;
+    unreadAlert: string;
+    unreadNotification: string;
+    markRead: string;
+    openMessage: string;
+    open: string;
+    staysVisibleHint: string;
+    readAndDismiss: string;
+  };
+  chat: {
+    playPauseVoice: string;
+    voiceLabel: string;
+    defaultTitle: string;
+    defaultPlaceholder: string;
+    micUnavailable: string;
+    micDenied: string;
+    sendingVoiceFailed: string;
+    sendMsgFailed: string;
+    signInPrompt: string;
+    selfAdNotice: string;
+    liveBadge: string;
+    connectingBadge: string;
+    loadingConversation: string;
+    noMessagesYet: string;
+    voiceHintPlaceholder: string;
+    senderProvider: string;
+    senderAdmin: string;
+    senderCustomer: string;
+    youLabel: string;
+    recordingVoice: string;
+    stopSendVoice: string;
+    recordVoiceAria: string;
+    sendingBtn: string;
+    sendBtn: string;
+    contractOffersHeading: string;
+  };
+  contracts: {
+    heading: string;
+    oneClickHint: string;
+    createBtn: string;
+    hideForm: string;
+    signInPrompt: string;
+    typeFixed: string;
+    typePerHour: string;
+    typeOneTime: string;
+    typeFullTime: string;
+    typePerDay: string;
+    typePerMonth: string;
+    schedCompletion: string;
+    schedMilestone: string;
+    schedMonthly: string;
+    schedHourly: string;
+    titleLabel: string;
+    titlePlaceholder: string;
+    typeLabel: string;
+    priceLabel: string;
+    scheduleLabel: string;
+    startDateLabel: string;
+    endDateLabel: string;
+    deliverablesLabel: string;
+    deliverablesPlaceholder: string;
+    sendOfferBtn: string;
+    sendingOfferBtn: string;
+    emptyMsg: string;
+    serviceGiverLabel: string;
+    clientLabel: string;
+    deliverablesPrefix: string;
+    timelinePrefix: string;
+    tbd: string;
+    openTimeline: string;
+    notePrefix: string;
+    awaitingOther: string;
+    withdrawOffer: string;
+    acceptContract: string;
+    counterOfferBtn: string;
+    declineBtn: string;
+    counterPriceLabel: string;
+    counterNotePlaceholder: string;
+    sendCounterBtn: string;
+    startWorkBtn: string;
+    markCompletedBtn: string;
+    contractCompleted: string;
+    statusUpdated: string;
+    titlePriceRequired: string;
+    offerSent: string;
+    couldNotSend: string;
+    counterPositiveRequired: string;
+    counterSent: string;
+    couldNotCounter: string;
+    couldNotUpdate: string;
+  };
+  map: {
+    servicePopup: string;
+    openMapTitle: string;
+    greenLiveGps: string;
+    amberStorefront: string;
+    centerMyGps: string;
+    realTimeActive: string;
+    useRealTimeGps: string;
+    gpsNotSupported: string;
+    capturingGps: string;
+    gpsCapturedSuccess: string;
+    gpsErrorPrefix: string;
+    gpsPrompt: string;
+    pinnedPopup: string;
+    driverTelemetryTitle: string;
+    gpsActiveStatus: string;
+    waitingDriverGps: string;
+    routeHubLabel: string;
+    stopPrefix: string;
+    assignedPartnerLive: string;
+    routeCorridorLabel: string;
+    stopsUnit: string;
+    osrmRouteLabel: string;
+    osrmFallbackHint: string;
+    pickupPrefix: string;
+    destinationPrefix: string;
+    loadingKnownLocations: string;
+    selectKnownLocation: string;
+    pinPrefix: string;
+  };
+  listingVisual: {
+    companyLogo: string;
+    cvAttached: string;
+    cvIncluded: string;
+    introVideo: string;
+    youtubeIntro: string;
+    viewImage: string;
+    prevImage: string;
+    nextImage: string;
+    types: {
+      PRODUCT: string;
+      FOOD: string;
+      SERVICE: string;
+      RENTAL: string;
+      JOB: string;
+      HEALTHCARE: string;
+      EDUCATION: string;
+      TRANSPORT: string;
+      JOB_SEEKER: string;
+    };
   };
 }
 
@@ -1056,6 +1366,195 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       saveGroupPolicyBtn: 'Save Smart Group Delivery Policy',
       forceDispatchBtn: 'Force Dispatch Now',
       auditLogsTitle: 'Immutable Platform Audit Trail',
+      activeAdminLabel: 'Active Admin:',
+      configuredAdminsLabel: 'Configured Admins',
+      frozenDisputesSuffix: 'Frozen Escrow Dispute(s)',
+      dismissMessageAria: 'Dismiss message',
+      allPaymentMethods: 'All Payment Methods',
+      allTaxpayers: 'All Registered Businesses & Couriers',
+      fromDate: 'From Date',
+      toDate: 'To Date',
+      paymentChannel: 'Payment Channel',
+      taxpayerBusiness: 'Taxpayer / Business',
+      aggregatingTaxLedger: 'Aggregating government tax ledger...',
+      noFrozenDisputes: 'No frozen delivery or conflict disputes currently pending investigation.',
+      noAuditLogs: 'No audit actions logged yet.',
+      unassigned: 'Unassigned',
+    },
+    presence: {
+      activeNow: 'Active now (last minute)',
+      minutesAgo: 'm ago',
+      hoursAgo: 'h ago',
+      daysAgo: 'd ago',
+      offline: 'Offline',
+      approxClockMin: 'min (by clock)',
+      confirmedOnAccept: 'Confirmed upon acceptance',
+    },
+    authErrors: {
+      bannerPrefix: 'Authentication issue:',
+      dismiss: 'Dismiss',
+      serviceUnavailable: 'Authentication service is temporarily unavailable.',
+      domainUnauthorized: 'Unauthorized domain. Please contact support or verify your app domain.',
+      invalidCredential: 'Incorrect email or password.',
+      emailInUse: 'An account with this email already exists. Try signing in instead.',
+      weakPassword: 'Password must be at least 6 characters long.',
+      invalidEmail: 'Please enter a valid email address.',
+      tooManyRequests: 'Too many attempts. Please wait a few moments and try again.',
+      requiresRecentLogin: 'For security, please sign out and sign in again before changing your password.',
+      accountExistsDiffCred: 'This email is already associated with another sign-in method.',
+      networkFailed: 'Network error during authentication. Check your internet connection.',
+      popupBlocked: 'Popup was blocked by your browser. Please allow popups for Google sign-in.',
+      popupClosed: 'Sign-in window was closed before completion.',
+      operationNotAllowed: 'This sign-in method is not enabled yet.',
+      fallbackFailed: 'Authentication failed. Please try again.',
+    },
+    notifications: {
+      moreUnreadSingular: 'more unread notification',
+      moreUnreadPlural: 'more unread notifications',
+      viewAll: 'View All',
+      markAllRead: 'Mark all read',
+      unreadMessage: 'Unread Message',
+      unreadOffer: 'Unread Offer / Request',
+      unreadAlert: 'Unread Alert',
+      unreadNotification: 'Unread Notification',
+      markRead: 'Mark read',
+      openMessage: 'Open Message',
+      open: 'Open',
+      staysVisibleHint: 'Stays visible until marked as read',
+      readAndDismiss: 'Read & Dismiss',
+    },
+    chat: {
+      playPauseVoice: 'Play or pause voice message',
+      voiceLabel: 'Voice',
+      defaultTitle: 'Live Chat',
+      defaultPlaceholder: 'Write a message to reply...',
+      micUnavailable: 'Microphone audio recording is unavailable on this browser.',
+      micDenied: 'Microphone permission was denied. Enable mic access to send voice messages.',
+      sendingVoiceFailed: 'Could not send voice message.',
+      sendMsgFailed: 'Could not send message.',
+      signInPrompt: 'Sign in to start a real-time chat conversation.',
+      selfAdNotice: 'This is your advertisement. Incoming client inquiries appear in Business Portal → Messages & Live Chat.',
+      liveBadge: 'Live',
+      connectingBadge: 'Connecting',
+      loadingConversation: 'Loading conversation...',
+      noMessagesYet: 'No messages yet',
+      voiceHintPlaceholder: 'Write a message or tap the mic button...',
+      senderProvider: 'Provider',
+      senderAdmin: 'Admin',
+      senderCustomer: 'Customer',
+      youLabel: 'You',
+      recordingVoice: 'Recording voice...',
+      stopSendVoice: 'Stop & Send',
+      recordVoiceAria: 'Record voice message',
+      sendingBtn: 'Sending...',
+      sendBtn: 'Send',
+      contractOffersHeading: 'Contract Offers & Acceptance',
+    },
+    contracts: {
+      heading: 'Service Contract & Offer Agreement',
+      oneClickHint: 'Send a formal contract offer or accept with one click',
+      createBtn: '+ Create Contract Offer',
+      hideForm: 'Hide Offer Form',
+      signInPrompt: 'Sign in to send or accept a binding service contract offer.',
+      typeFixed: 'Fixed Price Service',
+      typePerHour: 'Per-Hour Rate',
+      typeOneTime: 'One-Time Contract',
+      typeFullTime: 'Full-Time Hiring',
+      typePerDay: 'Per-Day Contract',
+      typePerMonth: 'Monthly Retainer',
+      schedCompletion: 'Upon Completion',
+      schedMilestone: '50% Advance / 50% Final',
+      schedMonthly: 'Monthly Billing',
+      schedHourly: 'Hourly Billing',
+      titleLabel: 'Contract Title / Service Scope *',
+      titlePlaceholder: 'e.g., Full Apartment Electrical Wiring',
+      typeLabel: 'Engagement / Pricing Type',
+      priceLabel: 'Offered Price (ETB) *',
+      scheduleLabel: 'Payment Schedule',
+      startDateLabel: 'Start Date',
+      endDateLabel: 'End Date (Optional)',
+      deliverablesLabel: 'Deliverables & Terms',
+      deliverablesPlaceholder: 'Key deliverables, materials, warranty or shift hours...',
+      sendOfferBtn: 'Send Formal Contract Offer',
+      sendingOfferBtn: 'Sending Contract Offer...',
+      emptyMsg: 'No formal contract offers sent on this thread yet. Click "+ Create Contract Offer" to propose fixed, per-hour, one-time, or full-time terms.',
+      serviceGiverLabel: 'Service Giver:',
+      clientLabel: 'Client:',
+      deliverablesPrefix: 'Deliverables:',
+      timelinePrefix: 'Timeline:',
+      tbd: 'TBD',
+      openTimeline: 'Open',
+      notePrefix: 'Note:',
+      awaitingOther: 'Offer sent · Awaiting response from other party',
+      withdrawOffer: 'Withdraw Offer',
+      acceptContract: 'Accept Contract',
+      counterOfferBtn: 'Counter Offer',
+      declineBtn: 'Decline',
+      counterPriceLabel: 'Proposed Counter Price (ETB)',
+      counterNotePlaceholder: 'Reason or revised terms...',
+      sendCounterBtn: 'Send Counter-Offer',
+      startWorkBtn: 'Start Work (In Progress)',
+      markCompletedBtn: 'Mark Work Completed',
+      contractCompleted: 'Contract Completed',
+      statusUpdated: 'updated to',
+      titlePriceRequired: 'Enter a contract title and a valid positive price in ETB.',
+      offerSent: 'Contract offer sent to the other party.',
+      couldNotSend: 'Could not send contract offer.',
+      counterPositiveRequired: 'Enter a positive counter-offer price in ETB.',
+      counterSent: 'Counter-offer sent.',
+      couldNotCounter: 'Could not send counter-offer.',
+      couldNotUpdate: 'Could not update contract.',
+    },
+    map: {
+      servicePopup: 'Service',
+      openMapTitle: 'Real-Time OpenStreetMap',
+      greenLiveGps: 'Green: Live GPS',
+      amberStorefront: 'Amber: Storefront',
+      centerMyGps: 'Center on My GPS',
+      realTimeActive: 'Real-Time Active',
+      useRealTimeGps: 'Use Real-Time GPS',
+      gpsNotSupported: 'GPS is not supported in this browser.',
+      capturingGps: 'Capturing real-time GPS coordinates...',
+      gpsCapturedSuccess: 'Real-time GPS captured',
+      gpsErrorPrefix: 'Could not capture GPS',
+      gpsPrompt: 'Click "Use Real-Time GPS" or click the map to pin exact location.',
+      pinnedPopup: 'Pinned',
+      driverTelemetryTitle: 'Live Driver Telemetry',
+      gpsActiveStatus: 'GPS ACTIVE',
+      waitingDriverGps: 'Waiting for driver GPS signal...',
+      routeHubLabel: 'Route Hub',
+      stopPrefix: 'Stop',
+      assignedPartnerLive: 'Assigned Partner · Live Position',
+      routeCorridorLabel: 'Optimized Road Corridor',
+      stopsUnit: 'stops',
+      osrmRouteLabel: 'OSRM route',
+      osrmFallbackHint: 'Using straight-line road estimate (OSRM offline fallback).',
+      pickupPrefix: 'Pickup:',
+      destinationPrefix: 'Destination:',
+      loadingKnownLocations: 'Loading known locations...',
+      selectKnownLocation: 'Select Known Location',
+      pinPrefix: 'Pin:',
+    },
+    listingVisual: {
+      companyLogo: 'Company Logo',
+      cvAttached: 'CV Attached',
+      cvIncluded: 'CV Included',
+      introVideo: 'Intro Video',
+      youtubeIntro: 'YouTube Intro',
+      viewImage: 'View image',
+      prevImage: 'Previous image',
+      nextImage: 'Next image',
+      types: {
+        PRODUCT: 'Product',
+        FOOD: 'Food & Dining',
+        SERVICE: 'Service',
+        RENTAL: 'Rental',
+        JOB: 'Job Vacancy',
+        HEALTHCARE: 'Healthcare',
+        EDUCATION: 'Education',
+        TRANSPORT: 'Transport',
+        JOB_SEEKER: 'Job Seeker',
+      },
     },
   },
   am: {
@@ -1544,6 +2043,195 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       saveGroupPolicyBtn: 'የጋራ መላኪያ ፖሊሲ አስቀምጥ',
       forceDispatchBtn: 'አሁኑኑ አሰማራ',
       auditLogsTitle: 'የመድረክ ኦዲት መዝገብ',
+      activeAdminLabel: 'ንቁ አስተዳዳሪ:',
+      configuredAdminsLabel: 'የተመደቡ አስተዳዳሪዎች',
+      frozenDisputesSuffix: 'የታገዱ የኤስክሮ አለመግባባቶች',
+      dismissMessageAria: 'መልዕክቱን ዝጋ',
+      allPaymentMethods: 'ሁሉም የክፍያ ዘዴዎች',
+      allTaxpayers: 'ሁሉም የተመዘገቡ ንግዶች እና አሽከርካሪዎች',
+      fromDate: 'ከቀን',
+      toDate: 'እስከ ቀን',
+      paymentChannel: 'የክፍያ መንገድ',
+      taxpayerBusiness: 'ግብር ከፋይ / ንግድ',
+      aggregatingTaxLedger: 'የመንግስት የታክስ መዝገብን በማዘጋጀት ላይ...',
+      noFrozenDisputes: 'ምንም የታገደ የኤስክሮ ወይም የአለመግባባት ጉዳይ የለም።',
+      noAuditLogs: 'እስካሁን ምንም የኦዲት መዝገብ የለም።',
+      unassigned: 'ያልተመደበ',
+    },
+    presence: {
+      activeNow: 'አሁን መስመር ላይ',
+      minutesAgo: 'ደቂቃ በፊት',
+      hoursAgo: 'ሰዓት በፊት',
+      daysAgo: 'ቀን በፊት',
+      offline: 'ከመስመር ውጭ',
+      approxClockMin: 'ደቂቃ (በሰዓት)',
+      confirmedOnAccept: 'ሲጸድቅ ይረጋገጣል',
+    },
+    authErrors: {
+      bannerPrefix: 'የመግቢያ ችግር:',
+      dismiss: 'ዝጋ',
+      serviceUnavailable: 'የመግቢያ አገልግሎት ለጊዜው አይገኝም።',
+      domainUnauthorized: 'ያልተፈቀደ ዶሜይን ነው። እባክዎ ድጋፍ ሰጪን ያነጋግሩ።',
+      invalidCredential: 'የተሳሳተ ኢሜይል ወይም የይለፍ ቃል ነው።',
+      emailInUse: 'በዚህ ኢሜይል የተከፈተ መለያ አለ። በመግባት ይሞክሩ።',
+      weakPassword: 'የይለፍ ቃል ቢያንስ 6 ፊደላት ሊኖሩት ይገባል።',
+      invalidEmail: 'እባክዎ ትክክለኛ የኢሜይል አድራሻ ያስገቡ።',
+      tooManyRequests: 'በጣም ብዙ ሙከራዎች ተደርገዋል። እባክዎ ትንሽ ቆይተው ይሞክሩ።',
+      requiresRecentLogin: 'ለደህንነት ሲባል የይለፍ ቃል ከመቀየርዎ በፊት እንደገና ይግቡ።',
+      accountExistsDiffCred: 'ይህ ኢሜይል ከሌላ የመግቢያ ዘዴ ጋር ተያይዟል።',
+      networkFailed: 'የኢንተርኔት ግንኙነት ችግር አጋጥሟል።',
+      popupBlocked: 'ብቅ ባይ መስኮት በአሳሽዎ ታግዷል። እባክዎ ይፍቀዱት።',
+      popupClosed: 'የመግቢያ መስኮቱ ሳይጠናቀቅ ተዘግቷል።',
+      operationNotAllowed: 'ይህ የመግቢያ ዘዴ እስካሁን አልተከፈተም።',
+      fallbackFailed: 'መግባት አልተሳካም። እባክዎ እንደገና ይሞክሩ።',
+    },
+    notifications: {
+      moreUnreadSingular: 'ተጨማሪ ያልተነበበ ማሳወቂያ',
+      moreUnreadPlural: 'ተጨማሪ ያልተነበቡ ማሳወቂያዎች',
+      viewAll: 'ሁሉንም እይ',
+      markAllRead: 'ሁሉንም የተነበበ አድርግ',
+      unreadMessage: 'ያልተነበበ መልዕክት',
+      unreadOffer: 'ያልተነበበ ጥያቄ / ቅናሽ',
+      unreadAlert: 'ያልተነበበ ማስጠንቀቂያ',
+      unreadNotification: 'ያልተነበበ ማሳወቂያ',
+      markRead: 'ተነቧል በል',
+      openMessage: 'መልዕክት ክፈት',
+      open: 'ክፈት',
+      staysVisibleHint: 'እንደተነበበ እስኪደረግ እዚህ ይቆያል',
+      readAndDismiss: 'ተነቧል እና ዝጋ',
+    },
+    chat: {
+      playPauseVoice: 'የድምፅ መልዕክት አጫውት / አቁም',
+      voiceLabel: 'ድምፅ',
+      defaultTitle: 'ቀጥታ ውይይት',
+      defaultPlaceholder: 'ምላሽ ለመጻፍ መልዕክት ይጻፉ...',
+      micUnavailable: 'በዚህ አሳሽ ላይ የድምፅ መቅረጫ አይሰራም።',
+      micDenied: 'የማይክሮፎን ፈቃድ ተከልክሏል። የድምፅ መልዕክት ለመላክ ፈቃድ ይስጡ።',
+      sendingVoiceFailed: 'የድምፅ መልዕክት መላክ አልተቻለም።',
+      sendMsgFailed: 'መልዕክት መላክ አልተቻለም።',
+      signInPrompt: 'በቀጥታ ውይይት ለመሳተፍ ይግቡ።',
+      selfAdNotice: 'ይህ የራስዎ ማስታወቂያ ነው። የደንበኞች መልዕክቶች በንግድ ፖርታል → መልዕክቶች ውስጥ ይታያሉ።',
+      liveBadge: 'ቀጥታ',
+      connectingBadge: 'በመገናኘት ላይ',
+      loadingConversation: 'ውይይቱን በመጫን ላይ...',
+      noMessagesYet: 'እስካሁን መልዕክት የለም',
+      voiceHintPlaceholder: 'መልዕክት ይጻፉ ወይም ድምፅ ይቅረጹ...',
+      senderProvider: 'አገልግሎት ሰጪ',
+      senderAdmin: 'አስተዳዳሪ',
+      senderCustomer: 'ደንበኛ',
+      youLabel: 'እርስዎ',
+      recordingVoice: 'ድምፅ በመቅረጽ ላይ...',
+      stopSendVoice: 'አቁም እና ላክ',
+      recordVoiceAria: 'የድምፅ መልዕክት ቅረጽ',
+      sendingBtn: 'በመላክ ላይ...',
+      sendBtn: 'ላክ',
+      contractOffersHeading: 'የውል ቅናሾች እና ስምምነት',
+    },
+    contracts: {
+      heading: 'የአገልግሎት ውል እና ቅናሽ ስምምነት',
+      oneClickHint: 'መደበኛ የውል ቅናሽ ይላኩ ወይም በአንድ ጠቅታ ይቀበሉ',
+      createBtn: '+ የውል ቅናሽ ፍጠር',
+      hideForm: 'ቅጹን ደብቅ',
+      signInPrompt: 'የአገልግሎት ውል ለመላክ ወይም ለመቀበል ይግቡ።',
+      typeFixed: 'ቋሚ ዋጋ አገልግሎት',
+      typePerHour: 'በሰዓት ክፍያ',
+      typeOneTime: 'የአንድ ጊዜ ኮንትራት',
+      typeFullTime: 'ሙሉ ጊዜ ቅጥር',
+      typePerDay: 'በቀን ኮንትራት',
+      typePerMonth: 'ወርሃዊ ውል',
+      schedCompletion: 'ስራው ሲጠናቀቅ',
+      schedMilestone: '50% ቅድሚያ / 50% ሲጠናቀቅ',
+      schedMonthly: 'ወርሃዊ ክፍያ',
+      schedHourly: 'በሰዓት ክፍያ',
+      titleLabel: 'የውሉ ርዕስ / የስራ ዝርዝር *',
+      titlePlaceholder: 'ለምሳሌ፡ የሙሉ አፓርታማ ኤሌክትሪክ ዝርጋታ',
+      typeLabel: 'የውል / የዋጋ አይነት',
+      priceLabel: 'የቀረበ ዋጋ (ETB) *',
+      scheduleLabel: 'የክፍያ አሰጣጥ',
+      startDateLabel: 'መጀመሪያ ቀን',
+      endDateLabel: 'መጨረሻ ቀን (አማራጭ)',
+      deliverablesLabel: 'የሚሰሩ ስራዎች እና ውሎች',
+      deliverablesPlaceholder: 'ዋና ስራዎች፣ እቃዎች፣ ዋስትና ወይም የስራ ሰዓት...',
+      sendOfferBtn: 'መደበኛ የውል ቅናሽ ላክ',
+      sendingOfferBtn: 'በመላክ ላይ...',
+      emptyMsg: 'እስካሁን በዚህ ውይይት ላይ የውል ቅናሽ አልተላከም። ውል ለማቅረብ "+ የውል ቅናሽ ፍጠር" የሚለውን ይጫኑ።',
+      serviceGiverLabel: 'አገልግሎት ሰጪ:',
+      clientLabel: 'ደንበኛ:',
+      deliverablesPrefix: 'የሚሰሩ ስራዎች:',
+      timelinePrefix: 'የጊዜ ሰሌዳ:',
+      tbd: 'የሚወሰን',
+      openTimeline: 'ክፍት',
+      notePrefix: 'ማስታወሻ:',
+      awaitingOther: 'ቅናሽ ተልኳል · ከሌላኛው ወገን ምላሽ በመጠባበቅ ላይ',
+      withdrawOffer: 'ቅናሹን ሰርዝ',
+      acceptContract: 'ውሉን ተቀበል',
+      counterOfferBtn: 'ተቃራኒ ዋጋ አቅርብ',
+      declineBtn: 'ውድቅ አድርግ',
+      counterPriceLabel: 'የቀረበ ተቃራኒ ዋጋ (ETB)',
+      counterNotePlaceholder: 'ምክንያት ወይም የተሻሻሉ ውሎች...',
+      sendCounterBtn: 'ተቃራኒ ዋጋ ላክ',
+      startWorkBtn: 'ስራ ጀምር',
+      markCompletedBtn: 'ስራው ተጠናቋል በል',
+      contractCompleted: 'ውሉ ተጠናቋል',
+      statusUpdated: 'ተሻሽሏል ወደ',
+      titlePriceRequired: 'የውሉን ርዕስ እና ትክክለኛ አዎንታዊ የብር ዋጋ ያስገቡ።',
+      offerSent: 'የውል ቅናሹ ለሌላኛው ወገን ተልኳል።',
+      couldNotSend: 'የውል ቅናሽ መላክ አልተቻለም።',
+      counterPositiveRequired: 'ትክክለኛ ተቃራኒ የብር ዋጋ ያስገቡ።',
+      counterSent: 'ተቃራኒ ዋጋ ተልኳል።',
+      couldNotCounter: 'ተቃራኒ ዋጋ መላክ አልተቻለም።',
+      couldNotUpdate: 'ውሉን ማሻሻል አልተቻለም።',
+    },
+    map: {
+      servicePopup: 'አገልግሎት',
+      openMapTitle: 'ቀጥታ OpenStreetMap ካርታ',
+      greenLiveGps: 'አረንጓዴ፡ ቀጥታ ጂፒኤስ',
+      amberStorefront: 'ቢጫ፡ የሱቅ ቦታ',
+      centerMyGps: 'ቦታዬ ላይ አሳይ',
+      realTimeActive: 'ቀጥታ ጂፒኤስ ንቁ ነው',
+      useRealTimeGps: 'ቀጥታ ጂፒኤስ ተጠቀም',
+      gpsNotSupported: 'በዚህ አሳሽ ላይ ጂፒኤስ አይደገፍም።',
+      capturingGps: 'ቀጥታ የጂፒኤስ ቦታ በመያዝ ላይ...',
+      gpsCapturedSuccess: 'ቀጥታ ጂፒኤስ ተይዟል',
+      gpsErrorPrefix: 'ጂፒኤስ ማግኘት አልተቻለም',
+      gpsPrompt: 'ትክክለኛ ቦታ ለመምረጥ "ቀጥታ ጂፒኤስ ተጠቀም" ይጫኑ ወይም ካርታውን ይንኩ።',
+      pinnedPopup: 'የተመረጠ ቦታ',
+      driverTelemetryTitle: 'የአሽከርካሪ ቀጥታ ክትትል',
+      gpsActiveStatus: 'ጂፒኤስ ንቁ ነው',
+      waitingDriverGps: 'የአሽከርካሪ የጂፒኤስ ምልክት በመጠባበቅ ላይ...',
+      routeHubLabel: 'የመነሻ ማዕከል',
+      stopPrefix: 'መቆሚያ',
+      assignedPartnerLive: 'የተመደበ አሽከርካሪ · ቀጥታ ቦታ',
+      routeCorridorLabel: 'የተመቻቸ የመንገድ መስመር',
+      stopsUnit: 'መቆሚያዎች',
+      osrmRouteLabel: 'OSRM መስመር',
+      osrmFallbackHint: 'ቀጥታ መስመር ግምት ጥቅም ላይ ውሏል (OSRM ከመስመር ውጭ)።',
+      pickupPrefix: 'መነሻ:',
+      destinationPrefix: 'መድረሻ:',
+      loadingKnownLocations: 'የታወቁ ቦታዎችን በመጫን ላይ...',
+      selectKnownLocation: 'የታወቀ ቦታ ይምረጡ',
+      pinPrefix: 'ምልክት:',
+    },
+    listingVisual: {
+      companyLogo: 'የድርጅት አርማ',
+      cvAttached: 'ሲቪ ተያይዟል',
+      cvIncluded: 'ሲቪ አለው',
+      introVideo: 'መግቢያ ቪዲዮ',
+      youtubeIntro: 'YouTube ቪዲዮ',
+      viewImage: 'ምስሉን እይ',
+      prevImage: 'ቀዳሚ ምስል',
+      nextImage: 'ቀጣይ ምስል',
+      types: {
+        PRODUCT: 'ምርት',
+        FOOD: 'ምግብ እና መጠጥ',
+        SERVICE: 'አገልግሎት',
+        RENTAL: 'ኪራይ',
+        JOB: 'ክፍት ስራ',
+        HEALTHCARE: 'ጤና አገልግሎት',
+        EDUCATION: 'ትምህርት',
+        TRANSPORT: 'ትራንስፖርት',
+        JOB_SEEKER: 'ስራ ፈላጊ',
+      },
     },
   },
   om: {
@@ -2041,6 +2729,195 @@ export const TRANSLATIONS: Record<AppLanguage, Translations> = {
       saveGroupPolicyBtn: 'Imaammata Ergaa Garee Olkaa’i',
       forceDispatchBtn: 'Battalaan Bobbaasi',
       auditLogsTitle: 'Galmee Odiitii Sirnaa',
+      activeAdminLabel: 'Bulchaa Hojjetu:',
+      configuredAdminsLabel: 'Bulchitoota Qindaa’an',
+      frozenDisputesSuffix: 'Waldhabdee Eeskroo Dhaabbate',
+      dismissMessageAria: 'Ergaa cufi',
+      allPaymentMethods: 'Maloota Kaffaltii Hunda',
+      allTaxpayers: 'Daldalaa fi Konkolaachistoota Galmaa’an Hunda',
+      fromDate: 'Guyyaa Irraa',
+      toDate: 'Hanga Guyyaa',
+      paymentChannel: 'Karaa Kaffaltii',
+      taxpayerBusiness: 'Gibira Kaffalaa / Daldala',
+      aggregatingTaxLedger: 'Galmee gibira mootummaa walitti qabaa jira...',
+      noFrozenDisputes: 'Waldhabdeen eeskroo ykn ergaa dhaabbate tokkollee hin jiru.',
+      noAuditLogs: 'Hanga ammaatti galmeen odiitii hin jiru.',
+      unassigned: 'Hin Ramadamne',
+    },
+    presence: {
+      activeNow: 'Amma sarara irra',
+      minutesAgo: 'daqiiqaa dura',
+      hoursAgo: 'sa’aatii dura',
+      daysAgo: 'guyyaa dura',
+      offline: 'Sarara ala',
+      approxClockMin: 'daqiiqaa (sa’aatiin)',
+      confirmedOnAccept: 'Yeroo fudhatamu mirkanaa’a',
+    },
+    authErrors: {
+      bannerPrefix: 'Rakkoo seenumsaa:',
+      dismiss: 'Cufi',
+      serviceUnavailable: 'Tajaajilli mirkaneessa eenyummaa yeroodhaaf hin argamu.',
+      domainUnauthorized: 'Domeenii hin hayyamamne. Deeggarsa quunnamaa.',
+      invalidCredential: 'Iimeeyilii ykn jechi darbii sirrii miti.',
+      emailInUse: 'Akkaawuntiin iimeeyilii kanaan duraan jira. Seenuu yaali.',
+      weakPassword: 'Jechi darbii yoo xiqqaate qubee 6 qabaachuu qaba.',
+      invalidEmail: 'Maaloo teessoo iimeeyilii sirrii galchi.',
+      tooManyRequests: 'Yaaliin baay’ateera. Yeroo muraasa booda irra deebi’ii yaali.',
+      requiresRecentLogin: 'Nageenyaaf jecha darbii osoo hin jijjiirin dura ba’iitii deebi’ii seeni.',
+      accountExistsDiffCred: 'Iimeeyiliin kun mala seensaa biraan walqabateera.',
+      networkFailed: 'Yeroo seenaa rakkoon interneetii uumameera.',
+      popupBlocked: 'Foddaan popup biraawuzariin dhoorkameera. Maaloo hayyami.',
+      popupClosed: 'Foddaan seensaa osoo hin xumuramin cufameera.',
+      operationNotAllowed: 'Malli seensaa kun ammaaf hin banamne.',
+      fallbackFailed: 'Seenuun hin milkoofne. Irra deebi’ii yaali.',
+    },
+    notifications: {
+      moreUnreadSingular: 'beeksisa hin dubbifamne dabalataa',
+      moreUnreadPlural: 'beeksisawwan hin dubbifamne dabalataa',
+      viewAll: 'Hunda Ilaali',
+      markAllRead: 'Hunda akka dubbifametti qabi',
+      unreadMessage: 'Ergaa Hin Dubbifamne',
+      unreadOffer: 'Gaaffii / Dhiyeessii Hin Dubbifamne',
+      unreadAlert: 'Akeekkachiisa Hin Dubbifamne',
+      unreadNotification: 'Beeksisa Hin Dubbifamne',
+      markRead: 'Dubbifame',
+      openMessage: 'Ergaa Bani',
+      open: 'Bani',
+      staysVisibleHint: 'Hanga dubbistutti asitti mul’ata',
+      readAndDismiss: 'Dubbisiitii Cufi',
+    },
+    chat: {
+      playPauseVoice: 'Ergaa sagalee taphachiisi ykn dhaabi',
+      voiceLabel: 'Sagalee',
+      defaultTitle: 'Marii Kallattii',
+      defaultPlaceholder: 'Deebii barreessuuf ergaa galchi...',
+      micUnavailable: 'Biraawuzara kana irratti sagalee waraabuun hin hojjetu.',
+      micDenied: 'Hayyamni maayikiroofoonii dhoorkameera. Ergaa sagalee erguuf hayyami.',
+      sendingVoiceFailed: 'Ergaa sagalee erguun hin danda’amne.',
+      sendMsgFailed: 'Ergaa erguun hin danda’amne.',
+      signInPrompt: 'Marii kallattii jalqabuuf seenaa.',
+      selfAdNotice: 'Kun beeksisa keeti. Gaaffiiwwan maamilaa Poortaalii Daldalaa → Ergaawwan keessatti mul’atu.',
+      liveBadge: 'Kallattii',
+      connectingBadge: 'Walqabachaa jira',
+      loadingConversation: 'Marii fe’aa jira...',
+      noMessagesYet: 'Ergaan homtuu hin jiru',
+      voiceHintPlaceholder: 'Ergaa barreessi ykn sagalee waraabi...',
+      senderProvider: 'Kennituu',
+      senderAdmin: 'Bulchaa',
+      senderCustomer: 'Maamila',
+      youLabel: 'Ati',
+      recordingVoice: 'Sagalee waraabaa jira...',
+      stopSendVoice: 'Dhaabii Ergi',
+      recordVoiceAria: 'Ergaa sagalee waraabi',
+      sendingBtn: 'Ergaa jira...',
+      sendBtn: 'Ergi',
+      contractOffersHeading: 'Dhiyeessii Waliigaltee fi Fudhannaa',
+    },
+    contracts: {
+      heading: 'Waliigaltee Tajaajilaa fi Dhiyeessii',
+      oneClickHint: 'Dhiyeessii waliigaltee seera qabeessa ergi ykn cuqaasa tokkoon fudhadhu',
+      createBtn: '+ Waliigaltee Uumi',
+      hideForm: 'Unka Dhoksi',
+      signInPrompt: 'Waliigaltee tajaajilaa erguu ykn fudhachuuf seeni.',
+      typeFixed: 'Tajaajila Gatii Dhaabbataa',
+      typePerHour: 'Gatii Sa’aatiin',
+      typeOneTime: 'Kontiraata Yeroo Tokkoo',
+      typeFullTime: 'Qacarrii Yeroo Guutuu',
+      typePerDay: 'Kontiraata Guyyaan',
+      typePerMonth: 'Waliigaltee Ji’aan',
+      schedCompletion: 'Yeroo Xumuramutti',
+      schedMilestone: '50% Dursaa / 50% Dhumaa',
+      schedMonthly: 'Kaffaltii Ji’aa',
+      schedHourly: 'Kaffaltii Sa’aatii',
+      titleLabel: 'Mata-duree Waliigaltee / Daangaa Hojii *',
+      titlePlaceholder: 'fkn: Sarara Elektirikaa Mana Guutuu',
+      typeLabel: 'Gosa Waliigaltee / Gatii',
+      priceLabel: 'Gatii Dhiyaate (ETB) *',
+      scheduleLabel: 'Sagantaa Kaffaltii',
+      startDateLabel: 'Guyyaa Jalqabaa',
+      endDateLabel: 'Guyyaa Xumuraa (Dirqama Miti)',
+      deliverablesLabel: 'Bu’aawwan fi Haalota',
+      deliverablesPlaceholder: 'Hojiiwwan ijoo, meeshaalee, wabii ykn sa’aatii hojii...',
+      sendOfferBtn: 'Dhiyeessii Waliigaltee Ergi',
+      sendingOfferBtn: 'Waliigaltee Ergaa Jira...',
+      emptyMsg: 'Hanga ammaatti dhiyeessiin waliigaltee hin ergamne. Termoota dhiyeessuuf "+ Waliigaltee Uumi" tuqi.',
+      serviceGiverLabel: 'Kennituu Tajaajilaa:',
+      clientLabel: 'Maamila:',
+      deliverablesPrefix: 'Bu’aawwan:',
+      timelinePrefix: 'Yeroo:',
+      tbd: 'Kan Murtaa’u',
+      openTimeline: 'Banaa',
+      notePrefix: 'Yaadannoo:',
+      awaitingOther: 'Dhiyeessiin ergameera · Deebii garee biraa eegaa jira',
+      withdrawOffer: 'Dhiyeessii Haqi',
+      acceptContract: 'Waliigaltee Fudhadhu',
+      counterOfferBtn: 'Gatii Deebii Dhiyeessi',
+      declineBtn: 'Didi',
+      counterPriceLabel: 'Gatii Deebii Yaadame (ETB)',
+      counterNotePlaceholder: 'Sababa ykn haala fooyya’e...',
+      sendCounterBtn: 'Gatii Deebii Ergi',
+      startWorkBtn: 'Hojii Jalqabi',
+      markCompletedBtn: 'Hojiin Xumurameera Jedhi',
+      contractCompleted: 'Waliigalteen Xumurameera',
+      statusUpdated: 'gara kanatti haaromfame',
+      titlePriceRequired: 'Mata-duree waliigaltee fi gatii sirrii ETBn galchi.',
+      offerSent: 'Dhiyeessiin waliigaltee garee biraatti ergameera.',
+      couldNotSend: 'Dhiyeessii waliigaltee erguun hin danda’amne.',
+      counterPositiveRequired: 'Gatii deebii sirrii ETBn galchi.',
+      counterSent: 'Gatiin deebii ergameera.',
+      couldNotCounter: 'Gatii deebii erguun hin danda’amne.',
+      couldNotUpdate: 'Waliigaltee haaromsuun hin danda’amne.',
+    },
+    map: {
+      servicePopup: 'Tajaajila',
+      openMapTitle: 'Kaartaa OpenStreetMap Kallattii',
+      greenLiveGps: 'Magariisa: GPS Kallattii',
+      amberStorefront: 'Keelloo: Bakka Suuqii',
+      centerMyGps: 'GPS Koo Irra Kaa’i',
+      realTimeActive: 'GPS Kallattii Hojjetaa Jira',
+      useRealTimeGps: 'GPS Kallattii Fayyadami',
+      gpsNotSupported: 'Biraawuzara kana keessatti GPS hin deeggaramu.',
+      capturingGps: 'Koo’oordineetii GPS kallattii qabachaa jira...',
+      gpsCapturedSuccess: 'GPS kallattii qabameera',
+      gpsErrorPrefix: 'GPS argachuun hin danda’amne',
+      gpsPrompt: 'Bakka sirrii qabachuuf "GPS Kallattii Fayyadami" tuqi ykn kaartaa tuqi.',
+      pinnedPopup: 'Kan Filatame',
+      driverTelemetryTitle: 'Hordoffii Konkolaachisaa Kallattii',
+      gpsActiveStatus: 'GPS HOJJETAA JIRA',
+      waitingDriverGps: 'Mallattoo GPS konkolaachisaa eegaa jira...',
+      routeHubLabel: 'Wiirtuu Daandii',
+      stopPrefix: 'Buufata',
+      assignedPartnerLive: 'Konkolaachisaa Ramadame · Bakka Kallattii',
+      routeCorridorLabel: 'Daandii Qindaa’aa',
+      stopsUnit: 'buufata',
+      osrmRouteLabel: 'Daandii OSRM',
+      osrmFallbackHint: 'Tilmaama sarara kallattii fayyadamaa jira (OSRM sarara ala).',
+      pickupPrefix: 'Ka’umsa:',
+      destinationPrefix: 'Ga’umsa:',
+      loadingKnownLocations: 'Iddoowwan beekamoo fe’aa jira...',
+      selectKnownLocation: 'Iddoo Beekamaa Filadhu',
+      pinPrefix: 'Tuqa:',
+    },
+    listingVisual: {
+      companyLogo: 'Faajjii Dhaabbataa',
+      cvAttached: 'CVn Hidhameera',
+      cvIncluded: 'CV Qaba',
+      introVideo: 'Viidiyoo Seensaa',
+      youtubeIntro: 'Viidiyoo YouTube',
+      viewImage: 'Suuraa ilaali',
+      prevImage: 'Suuraa duraa',
+      nextImage: 'Suuraa itti aanu',
+      types: {
+        PRODUCT: 'Mi’a / Oomisha',
+        FOOD: 'Nyaataa fi Dhugaatii',
+        SERVICE: 'Tajaajila',
+        RENTAL: 'Kireessaa',
+        JOB: 'Hojii Banaa',
+        HEALTHCARE: 'Fayyaa',
+        EDUCATION: 'Barnoota',
+        TRANSPORT: 'Geejjiba',
+        JOB_SEEKER: 'Hojii Barbaadaa',
+      },
     },
   },
 };

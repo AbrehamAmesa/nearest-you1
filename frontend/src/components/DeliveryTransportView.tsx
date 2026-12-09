@@ -19,18 +19,19 @@ import {
   Truck,
   Users,
 } from 'lucide-react';
-import type {
-  DeliveryGroupRecord,
-  DeliveryPaymentSummary,
-  DeliveryRecord,
-  GroupDeliveryPolicy,
-  GroupDeliveryQuote,
-  KnownLocationRecord,
-  PaymentInitTarget,
-  PlatformPolicy,
+import {
+  parseEntityId,
+  type DeliveryGroupRecord,
+  type DeliveryPaymentSummary,
+  type DeliveryRecord,
+  type GroupDeliveryPolicy,
+  type GroupDeliveryQuote,
+  type KnownLocationRecord,
+  type PaymentInitTarget,
+  type PlatformPolicy,
 } from '../types/nearestyou.ts';
-import { ADDIS_SUB_CITIES, formatEtb } from '../utils/geo.ts';
-import { TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
+import { extractSubCitiesFromKnownLocations, formatEtb } from '../utils/geo.ts';
+import { TRANSLATIONS, translateRole, translateStatus, type AppLanguage } from '../utils/i18n.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import {
   DeliveryRoutePickerMap,
@@ -167,6 +168,36 @@ const DELIVERY_COPY: Record<
     submitCounterStatement: string;
     signInBtn: string;
     signUpBtn: string;
+    minUnit: string;
+    hubAriaLabel: string;
+    pickupFallback: string;
+    destFallback: string;
+    rideWord: string;
+    deliveryWord: string;
+    gpsPingSent: (lat: number, lng: number) => string;
+    trackFetchFailed: string;
+    enterTrackingFirst: string;
+    selectPinsFirst: string;
+    failedSubmitRequest: string;
+    dispatchedSuccess: (code: string, fee: string, pickupOtp: string, deliveryOtp: string) => string;
+    requestFailed: string;
+    dispatchTitle: (kind: string, code: string) => string;
+    groupClaimed: string;
+    groupClaimFailed: string;
+    enterStopOtp: string;
+    stopUpdated: (status: string) => string;
+    stopUpdateFailed: string;
+    enterHandoverOtpErr: string;
+    assignmentUpdated: (status: string, escrow: string) => string;
+    transitionRejected: string;
+    networkErrorUpdate: string;
+    conflictOpened: (code: string) => string;
+    couldNotFreeze: string;
+    networkErrorConflict: string;
+    counterRecorded: (code: string) => string;
+    couldNotSubmitCounter: string;
+    networkErrorCounter: string;
+    feeSharingRules: Record<string, string>;
   }
 > = {
   en: {
@@ -290,6 +321,41 @@ const DELIVERY_COPY: Record<
     submitCounterStatement: 'Submit Counter-Statement',
     signInBtn: 'Sign In',
     signUpBtn: 'Sign Up',
+    minUnit: 'min',
+    hubAriaLabel: 'Known Location GPS Hub',
+    pickupFallback: 'Pickup',
+    destFallback: 'Destination',
+    rideWord: 'Ride',
+    deliveryWord: 'Delivery',
+    gpsPingSent: (lat, lng) => `Live GPS ping sent (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+    trackFetchFailed: 'Tracking fetch failed.',
+    enterTrackingFirst: 'Enter a Delivery Tracking Code (e.g., NY-DEL-...) first.',
+    selectPinsFirst: 'Select or pin both Start (Pickup) and Destination locations on the map first.',
+    failedSubmitRequest: 'Failed to submit request.',
+    dispatchedSuccess: (code, fee, pickupOtp, deliveryOtp) =>
+      `${code} dispatched (${fee}). Pickup OTP: ${pickupOtp} · Receiver OTP: ${deliveryOtp}`,
+    requestFailed: 'Request failed.',
+    dispatchTitle: (kind, code) => `${kind} Dispatch ${code}`,
+    groupClaimed: 'Grouped road route claimed! Follow stops #1, #2, ... in sequence.',
+    groupClaimFailed: 'Could not claim grouped route.',
+    enterStopOtp: 'Enter the 6-digit handover OTP for this stop first.',
+    stopUpdated: (status) => `Route stop updated to ${status}.`,
+    stopUpdateFailed: 'Could not update stop status.',
+    enterHandoverOtpErr: 'Enter the 6-digit handover OTP code first.',
+    assignmentUpdated: (status, escrow) => `Assignment updated to ${status}${escrow ? ` (${escrow})` : ''}.`,
+    transitionRejected: 'Transition rejected.',
+    networkErrorUpdate: 'Network error updating delivery assignment.',
+    conflictOpened: (code) => `Conflict opened & Escrow frozen on ${code}.`,
+    couldNotFreeze: 'Could not freeze escrow.',
+    networkErrorConflict: 'Network error reporting conflict.',
+    counterRecorded: (code) => `Driver counter-statement recorded for ${code}.`,
+    couldNotSubmitCounter: 'Could not submit counter-statement.',
+    networkErrorCounter: 'Network error submitting counter-statement.',
+    feeSharingRules: {
+      EQUAL_SPLIT: 'EQUAL SPLIT',
+      DISTANCE_PROPORTIONAL: 'DISTANCE SPLIT',
+      WEIGHTED_SPLIT: 'WEIGHTED SPLIT',
+    },
   },
   am: {
     vehicles: { MOTORCYCLE: 'ሞተርሳይክል', CAR: 'መኪና', VAN: 'ቫን', TRUCK: 'ከባድ መኪና' },
@@ -405,6 +471,41 @@ const DELIVERY_COPY: Record<
     submitCounterStatement: 'መልስ አስገባ',
     signInBtn: 'ግባ',
     signUpBtn: 'ተመዝገብ',
+    minUnit: 'ደቂቃ',
+    hubAriaLabel: 'የታወቀ የGPS ማዕከል',
+    pickupFallback: 'መነሻ',
+    destFallback: 'መድረሻ',
+    rideWord: 'ጉዞ',
+    deliveryWord: 'መላኪያ',
+    gpsPingSent: (lat, lng) => `ቀጥታ GPS ተልኳል (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+    trackFetchFailed: 'የክትትል መረጃ ማምጣት አልተቻለም።',
+    enterTrackingFirst: 'መጀመሪያ የመላኪያ መከታተያ ኮድ (ለምሳሌ NY-DEL-...) ያስገቡ።',
+    selectPinsFirst: 'መጀመሪያ በካርታው ላይ የመነሻ እና የመድረሻ ቦታዎችን ይምረጡ።',
+    failedSubmitRequest: 'ጥያቄውን መላክ አልተቻለም።',
+    dispatchedSuccess: (code, fee, pickupOtp, deliveryOtp) =>
+      `${code} ተልኳል (${fee})። የመነሻ OTP: ${pickupOtp} · የተቀባይ OTP: ${deliveryOtp}`,
+    requestFailed: 'ጥያቄው አልተሳካም።',
+    dispatchTitle: (kind, code) => `${kind} ${code}`,
+    groupClaimed: 'የጋራ መንገድ ጉዞ ተይዟል! ማቆሚያ #1, #2, ... በቅደም ተከተል ይከተሉ።',
+    groupClaimFailed: 'የጋራ ጉዞውን መያዝ አልተቻለም።',
+    enterStopOtp: 'መጀመሪያ ለዚህ ማቆሚያ ባለ 6-አሃዝ OTP ያስገቡ።',
+    stopUpdated: (status) => `ማቆሚያው ወደ ${status} ተቀይሯል።`,
+    stopUpdateFailed: 'የማቆሚያውን ሁኔታ ማዘመን አልተቻለም።',
+    enterHandoverOtpErr: 'መጀመሪያ ባለ 6-አሃዝ የርክክብ OTP ኮድ ያስገቡ።',
+    assignmentUpdated: (status, escrow) => `ተግባሩ ወደ ${status} ተቀይሯል${escrow ? ` (${escrow})` : ''}።`,
+    transitionRejected: 'ለውጡ ተቀባይነት አላገኘም።',
+    networkErrorUpdate: 'መላኪያውን በማዘመን ላይ የኔትወርክ ስህተት።',
+    conflictOpened: (code) => `በ${code} ላይ ቅሬታ ተከፍቷል እና ኤስክሮ ታግዷል።`,
+    couldNotFreeze: 'ኤስክሮን ማገድ አልተቻለም።',
+    networkErrorConflict: 'ቅሬታ በመላክ ላይ የኔትወርክ ስህተት።',
+    counterRecorded: (code) => `ለ${code} የአሽከርካሪ መልስ ተመዝግቧል።`,
+    couldNotSubmitCounter: 'መልስ መላክ አልተቻለም።',
+    networkErrorCounter: 'መልስ በመላክ ላይ የኔትወርክ ስህተት።',
+    feeSharingRules: {
+      EQUAL_SPLIT: 'እኩል ክፍፍል',
+      DISTANCE_PROPORTIONAL: 'በርቀት ክፍፍል',
+      WEIGHTED_SPLIT: 'በክብደት ክፍፍል',
+    },
   },
   om: {
     vehicles: { MOTORCYCLE: 'Mootar Saayikilii', CAR: 'Konkolaataa', VAN: 'Vaanii', TRUCK: 'Konkolaataa Guddaa' },
@@ -520,6 +621,41 @@ const DELIVERY_COPY: Record<
     submitCounterStatement: 'Deebii Galchi',
     signInBtn: 'Seeni',
     signUpBtn: 'Galmaa’i',
+    minUnit: 'daq.',
+    hubAriaLabel: 'Giddugala GPS Beekamaa',
+    pickupFallback: 'Ka’umsa',
+    destFallback: 'Ga’umsa',
+    rideWord: 'Imala',
+    deliveryWord: 'Geejjiba',
+    gpsPingSent: (lat, lng) => `GPS kallattii ergameera (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+    trackFetchFailed: 'Odeeffannoo hordoffii fiduun hin danda’amne.',
+    enterTrackingFirst: 'Jalqaba Koodii Hordoffii (fkn NY-DEL-...) galchi.',
+    selectPinsFirst: 'Jalqaba kaartaa irratti iddoo ka’umsaa fi ga’umsaa filadhu.',
+    failedSubmitRequest: 'Gaaffii erguun hin danda’amne.',
+    dispatchedSuccess: (code, fee, pickupOtp, deliveryOtp) =>
+      `${code} ergameera (${fee}). OTP Ka’umsaa: ${pickupOtp} · OTP Fudhataa: ${deliveryOtp}`,
+    requestFailed: 'Gaaffiin hin milkoofne.',
+    dispatchTitle: (kind, code) => `${kind} ${code}`,
+    groupClaimed: 'Gareen daandii fudhatameera! Buufata #1, #2, ... tartiibaan hordofi.',
+    groupClaimFailed: 'Garee daandii fudhachuun hin danda’amne.',
+    enterStopOtp: 'Jalqaba OTP dijiitii 6 buufata kanaaf galchi.',
+    stopUpdated: (status) => `Haalli buufataa gara ${status}tti haaromeera.`,
+    stopUpdateFailed: 'Haala buufataa haaromsuun hin danda’amne.',
+    enterHandoverOtpErr: 'Jalqaba koodii OTP dijiitii 6 galchi.',
+    assignmentUpdated: (status, escrow) => `Hojiin gara ${status}tti haaromeera${escrow ? ` (${escrow})` : ''}.`,
+    transitionRejected: 'Jijjiirramni didameera.',
+    networkErrorUpdate: 'Dogoggora neetwoorkii ergaa haaromsuu.',
+    conflictOpened: (code) => `${code} irratti wal-dhabdeen banamee Iskiroon qabameera.`,
+    couldNotFreeze: 'Iskiroo qabuun hin danda’amne.',
+    networkErrorConflict: 'Dogoggora neetwoorkii wal-dhabdee gabaasuu.',
+    counterRecorded: (code) => `Deebiin konkolaachisaa ${code}f galmaa’eera.`,
+    couldNotSubmitCounter: 'Deebii erguun hin danda’amne.',
+    networkErrorCounter: 'Dogoggora neetwoorkii deebii erguu.',
+    feeSharingRules: {
+      EQUAL_SPLIT: 'Qoodinsa Walqixaa',
+      DISTANCE_PROPORTIONAL: 'Qoodinsa Fageenyaa',
+      WEIGHTED_SPLIT: 'Qoodinsa Ulfaatinaa',
+    },
   },
 };
 
@@ -607,7 +743,25 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   // Partner GPS + Nearest Matching Radius
   const [partnerAvailable, setPartnerAvailable] = useState(true);
   const [driverGps, setDriverGps] = useState<{ lat: number; lng: number } | null>(null);
-  const [gpsStatusText, setGpsStatusText] = useState<string>(copy.gpsDetecting);
+  const [gpsBanner, setGpsBanner] = useState<
+    | { kind: 'detecting' | 'fallback' | 'acquiring' | 'blocked' }
+    | { kind: 'live'; lat: number; lng: number; decimals: 4 | 5 }
+    | { kind: 'hub'; name: string; lat: number; lng: number }
+  >({ kind: 'detecting' });
+  const gpsStatusText =
+    gpsBanner.kind === 'detecting'
+      ? copy.gpsDetecting
+      : gpsBanner.kind === 'fallback'
+        ? copy.gpsFallbackCenter
+        : gpsBanner.kind === 'acquiring'
+          ? copy.gpsAcquiring
+          : gpsBanner.kind === 'blocked'
+            ? copy.gpsBlocked
+            : gpsBanner.kind === 'hub'
+              ? `${copy.gpsActiveHub}: ${gpsBanner.name} (${gpsBanner.lat.toFixed(4)}, ${gpsBanner.lng.toFixed(4)})`
+              : gpsBanner.kind === 'live'
+                ? `${copy.gpsLivePrefix}: ${gpsBanner.lat.toFixed(gpsBanner.decimals)}, ${gpsBanner.lng.toFixed(gpsBanner.decimals)}`
+                : '';
   const [matchRadiusKm, setMatchRadiusKm] = useState<number>(policy.deliveryMatchRadiusKm || 5);
   const [queue, setQueue] = useState<DeliveryRecord[]>([]);
   const [groupQueue, setGroupQueue] = useState<DeliveryGroupRecord[]>([]);
@@ -658,33 +812,36 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   const driverGpsRef = useRef(driverGps);
   driverGpsRef.current = driverGps;
 
+  const fallbackCoords = useMemo(() => {
+    const first = extractSubCitiesFromKnownLocations(resolvedKnownLocations)[0];
+    return first ? { lat: first.lat, lng: first.lng } : { lat: 9.0108, lng: 38.7613 };
+  }, [resolvedKnownLocations]);
+
   // Acquire partner GPS coordinates automatically when entering PARTNER tab
   const refreshPartnerGps = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setDriverGps({ lat: ADDIS_SUB_CITIES[0].lat, lng: ADDIS_SUB_CITIES[0].lng });
-      setGpsStatusText(copy.gpsFallbackCenter);
+      setDriverGps(fallbackCoords);
+      setGpsBanner({ kind: 'fallback' });
       return;
     }
     setLocatingGps(true);
-    setGpsStatusText(copy.gpsAcquiring);
+    setGpsBanner({ kind: 'acquiring' });
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         setDriverGps({ lat, lng });
-        setGpsStatusText(`${copy.gpsLivePrefix}: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        setGpsBanner({ kind: 'live', lat, lng, decimals: 5 });
         setLocatingGps(false);
       },
       () => {
-        setDriverGps((prev) =>
-          prev || { lat: ADDIS_SUB_CITIES[0].lat, lng: ADDIS_SUB_CITIES[0].lng }
-        );
-        setGpsStatusText(copy.gpsBlocked);
+        setDriverGps((prev) => prev || fallbackCoords);
+        setGpsBanner({ kind: 'blocked' });
         setLocatingGps(false);
       },
       { enableHighAccuracy: true, timeout: 7000 }
     );
-  }, [copy.gpsAcquiring, copy.gpsBlocked, copy.gpsFallbackCenter, copy.gpsLivePrefix]);
+  }, [fallbackCoords]);
 
   useEffect(() => {
     if (mode === 'PARTNER' && !driverGps) {
@@ -752,12 +909,12 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
           body: JSON.stringify({ latitude: lat, longitude: lng }),
         });
         if (res.ok && !quiet) {
-          onNotify(`Live GPS ping sent (${lat.toFixed(5)}, ${lng.toFixed(5)})`);
+          onNotify(copy.gpsPingSent(lat, lng));
           loadQueue();
         }
       } catch {}
     },
-    [authFetch, onNotify, loadQueue]
+    [authFetch, onNotify, loadQueue, copy]
   );
 
   useEffect(() => {
@@ -772,7 +929,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
           const lat = Number(pos.coords.latitude.toFixed(6));
           const lng = Number(pos.coords.longitude.toFixed(6));
           setDriverGps({ lat, lng });
-          setGpsStatusText(`Live GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+          setGpsBanner({ kind: 'live', lat, lng, decimals: 5 });
         },
         () => {},
         { enableHighAccuracy: true, maximumAge: 5000 }
@@ -810,12 +967,12 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
         setTrackedDelivery(data);
         setTrackError(null);
       } catch (err) {
-        setTrackError(err instanceof Error ? err.message : 'Tracking fetch failed.');
+        setTrackError(err instanceof Error ? err.message : copy.trackFetchFailed);
       } finally {
         if (showSpinner) setLoadingTrack(false);
       }
     },
-    [firebaseUser, authFetch]
+    [copy.trackFetchFailed]
   );
 
   useEffect(() => {
@@ -830,7 +987,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   const handleStartLiveTrack = (e: React.FormEvent) => {
     e.preventDefault();
     if (!trackCodeInput.trim()) {
-      onNotify('Enter a Delivery Tracking Code (e.g., NY-DEL-...) first.');
+      onNotify(copy.enterTrackingFirst);
       return;
     }
     setActiveTrackQuery({
@@ -924,7 +1081,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pickup || !destination) {
-      onNotify('Select or pin both Start (Pickup) and Destination locations on the map first.');
+      onNotify(copy.selectPinsFirst);
       return;
     }
     if (!firebaseUser) {
@@ -963,24 +1120,32 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to submit request.');
+      if (!res.ok) throw new Error(data.error || copy.failedSubmitRequest);
       onNotify(
-        `${data.trackingCode} dispatched (${formatEtb(data.totalFee)}). Pickup OTP: ${data.pickupOtp} · Receiver OTP: ${data.deliveryOtp}`
+        copy.dispatchedSuccess(
+          String(data.trackingCode),
+          formatEtb(data.totalFee),
+          String(data.pickupOtp),
+          String(data.deliveryOtp)
+        )
       );
       if ((paymentMethod === 'CHAPA' || paymentMethod === 'PAYO') && data?.id) {
         onOpenPayment?.({
           gateway: paymentMethod,
           transactionType: requestType === 'RIDE' ? 'RIDE' : 'DELIVERY',
-          referenceId: Number(data.id),
+          referenceId: parseEntityId(data.id) as number,
           referenceCode: String(data.trackingCode),
-          title: `${requestType === 'RIDE' ? 'Ride' : 'Delivery'} Dispatch ${data.trackingCode}`,
+          title: copy.dispatchTitle(
+            requestType === 'RIDE' ? copy.rideWord : copy.deliveryWord,
+            String(data.trackingCode)
+          ),
           amountEtb: Number(data.totalFee),
         });
       }
       setDetails('');
       await loadQueue();
     } catch (err: unknown) {
-      onNotify(err instanceof Error ? err.message : 'Request failed.');
+      onNotify(err instanceof Error ? err.message : copy.requestFailed);
     } finally {
       setSubmitting(false);
     }
@@ -994,10 +1159,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
         groupId,
         driverGps ? { driverLat: driverGps.lat, driverLng: driverGps.lng } : undefined
       );
-      onNotify('Grouped road route claimed! Follow stops #1, #2, ... in sequence.');
+      onNotify(copy.groupClaimed);
       await loadQueue();
     } catch (err: any) {
-      onNotify(err?.response?.data?.error || 'Could not claim grouped route.');
+      onNotify(err?.response?.data?.error || copy.groupClaimFailed);
       await loadQueue();
     } finally {
       setClaimingGroupId(null);
@@ -1014,7 +1179,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
     if (busyStopKey === key) return;
     const otp = (stopOtpInputs[stopId] || '').trim();
     if (requiresOtp && otp.length < 4) {
-      onNotify('Enter the 6-digit handover OTP for this stop first.');
+      onNotify(copy.enterStopOtp);
       return;
     }
     setBusyStopKey(key);
@@ -1030,10 +1195,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
         delete next[stopId];
         return next;
       });
-      onNotify(`Route stop updated to ${nextStatus.replace('_', ' ')}.`);
+      onNotify(copy.stopUpdated(translateStatus(nextStatus, language)));
       await loadQueue();
     } catch (err: any) {
-      onNotify(err?.response?.data?.error || 'Could not update stop status.');
+      onNotify(err?.response?.data?.error || copy.stopUpdateFailed);
     } finally {
       setBusyStopKey(null);
     }
@@ -1044,7 +1209,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
     if (busyTransitionKey === key) return;
     const otp = (otpInputs[id] || '').trim();
     if (requiresOtp && otp.length < 4) {
-      onNotify('Enter the 6-digit handover OTP code first.');
+      onNotify(copy.enterHandoverOtpErr);
       return;
     }
     setBusyTransitionKey(key);
@@ -1071,16 +1236,21 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
           delete next[id];
           return next;
         });
-        onNotify(`Assignment updated to ${status.replace('_', ' ')} (${data.escrowStatus || ''}).`);
+        onNotify(
+          copy.assignmentUpdated(
+            translateStatus(status, language),
+            data.escrowStatus ? translateStatus(data.escrowStatus, language) : ''
+          )
+        );
         await loadQueue();
       } else {
-        onNotify(data.error || 'Transition rejected.');
+        onNotify(data.error || copy.transitionRejected);
         if (res.status === 409) {
           await loadQueue();
         }
       }
     } catch {
-      onNotify('Network error updating delivery assignment.');
+      onNotify(copy.networkErrorUpdate);
     } finally {
       setBusyTransitionKey(null);
       if (status === 'ASSIGNED') {
@@ -1094,7 +1264,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
     const finishPing = async (lat: number, lng: number) => {
       try {
         setDriverGps({ lat, lng });
-        setGpsStatusText(`Live GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        setGpsBanner({ kind: 'live', lat, lng, decimals: 5 });
         await sendDriverLocationPing(deliveryId, lat, lng, false);
       } finally {
         setBroadcastingGpsId(null);
@@ -1105,13 +1275,15 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
       navigator.geolocation.getCurrentPosition(
         (pos) => finishPing(Number(pos.coords.latitude.toFixed(6)), Number(pos.coords.longitude.toFixed(6))),
         () => {
-          const fallback = driverGps || { lat: ADDIS_SUB_CITIES[0].lat, lng: ADDIS_SUB_CITIES[0].lng };
+          const fallbackSub = extractSubCitiesFromKnownLocations(resolvedKnownLocations)[0];
+          const fallback = driverGps || { lat: fallbackSub.lat, lng: fallbackSub.lng };
           finishPing(fallback.lat, fallback.lng);
         },
         { enableHighAccuracy: true, timeout: 6000 }
       );
     } else {
-      const fallback = driverGps || { lat: ADDIS_SUB_CITIES[0].lat, lng: ADDIS_SUB_CITIES[0].lng };
+      const fallbackSub = extractSubCitiesFromKnownLocations(resolvedKnownLocations)[0];
+      const fallback = driverGps || { lat: fallbackSub.lat, lng: fallbackSub.lng };
       await finishPing(fallback.lat, fallback.lng);
     }
   };
@@ -1130,15 +1302,15 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        onNotify(`Conflict opened & Escrow frozen on ${conflictTarget.trackingCode}.`);
+        onNotify(copy.conflictOpened(conflictTarget.trackingCode));
         setConflictTarget(null);
         setConflictReason('');
         await loadQueue();
       } else {
-        onNotify(data.error || 'Could not freeze escrow.');
+        onNotify(data.error || copy.couldNotFreeze);
       }
     } catch {
-      onNotify('Network error reporting conflict.');
+      onNotify(copy.networkErrorConflict);
     } finally {
       setSubmittingConflict(false);
     }
@@ -1155,15 +1327,15 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        onNotify(`Driver counter-statement recorded for ${counterTarget.trackingCode}.`);
+        onNotify(copy.counterRecorded(counterTarget.trackingCode));
         setCounterTarget(null);
         setCounterText('');
         await loadQueue();
       } else {
-        onNotify(data.error || 'Could not submit counter-statement.');
+        onNotify(data.error || copy.couldNotSubmitCounter);
       }
     } catch {
-      onNotify('Network error submitting counter-statement.');
+      onNotify(copy.networkErrorCounter);
     } finally {
       setSubmittingCounter(false);
     }
@@ -1274,10 +1446,12 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 <span className="font-semibold text-[#172B3A]">{t.distanceFromMap}</span>
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3 font-mono font-bold tabular-nums text-[#176B52]">
                   <span>{distanceKm} km</span>
-                  {durationMin && <span className="text-[#172B3A]/70">· ~{durationMin} min</span>}
+                  {durationMin && (
+                    <span className="text-[#172B3A]/70">· ~{durationMin} {copy.minUnit}</span>
+                  )}
                   {routeSource === 'OSRM' && (
                     <span className="text-[11px] font-medium text-[#176B52]">
-                      · OpenStreetMap / OSRM Route
+                      · {TRANSLATIONS[language].map.osrmRouteLabel}
                     </span>
                   )}
                 </div>
@@ -1447,7 +1621,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] text-[#172B3A]/65">
-                        {t.standardDesc} · ~{groupQuote?.standardEstimatedMinutes || durationMin || 25} min
+                        {t.standardDesc} · ~{groupQuote?.standardEstimatedMinutes || durationMin || 25} {copy.minUnit}
                       </p>
                     </button>
 
@@ -1474,7 +1648,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       </div>
                       <p className="mt-1 text-[11px] text-[#172B3A]/75">
                         {groupQuote?.eligible
-                          ? `${t.savePrefix} ${formatEtb(groupQuote.savingsEtb)} (${groupQuote.savingsPercent}% ${t.lowerFeeSuffix}) · ~${groupQuote.estimatedDeliveryMinutes || 35} min`
+                          ? `${t.savePrefix} ${formatEtb(groupQuote.savingsEtb)} (${groupQuote.savingsPercent}% ${t.lowerFeeSuffix}) · ~${groupQuote.estimatedDeliveryMinutes || 35} ${copy.minUnit}`
                           : groupQuote?.reason || copy.batchNearbyHint}
                       </p>
                     </button>
@@ -1489,7 +1663,9 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                           : `${copy.opensBatchOn} ${groupQuote.roadName} · ${groupQuote.maxWaitMinutes || 12} ${copy.maxWaitSuffix}`}
                       </span>
                       <span className="font-mono font-semibold text-[#176B52] tabular-nums">
-                        {groupQuote.feeSharingRule?.replace(/_/g, ' ') || 'EQUAL SPLIT'}
+                        {copy.feeSharingRules[groupQuote.feeSharingRule || 'EQUAL_SPLIT'] ||
+                          groupQuote.feeSharingRule?.replace(/_/g, ' ') ||
+                          copy.feeSharingRules.EQUAL_SPLIT}
                       </span>
                     </div>
                   )}
@@ -1591,10 +1767,10 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-bold text-[#172B3A]">
-                        {d.trackingCode} · {d.status}
+                        {d.trackingCode} · {translateStatus(d.status, language)}
                       </span>
                       <span className="font-mono font-semibold text-[#176B52]">
-                        {t.escrowStatus}: {d.escrowStatus || 'HELD_IN_ESCROW'}
+                        {t.escrowStatus}: {translateStatus(d.escrowStatus || 'HELD_IN_ESCROW', language)}
                       </span>
                     </div>
                     <p className="break-words text-[#172B3A]/75">
@@ -1636,7 +1812,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                 transactionType: d.requestType === 'RIDE' ? 'RIDE' : 'DELIVERY',
                                 referenceId: d.id,
                                 referenceCode: d.trackingCode,
-                                title: `${d.requestType === 'RIDE' ? 'Ride' : 'Delivery'} ${d.trackingCode}`,
+                                title: `${d.requestType === 'RIDE' ? copy.rideWord : copy.deliveryWord} ${d.trackingCode}`,
                                 amountEtb: Number(d.totalFee),
                               })
                             }
@@ -1727,7 +1903,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                     }}
                     className="min-h-[36px] rounded-lg border border-[#176B52]/30 bg-emerald-50/50 px-3 py-1 font-mono text-[11px] font-semibold text-[#176B52] hover:bg-emerald-100"
                   >
-                    {d.trackingCode} ({d.status})
+                    {d.trackingCode} ({translateStatus(d.status, language)})
                   </button>
                 ))}
               </div>
@@ -1793,11 +1969,11 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       {trackedDelivery.trackingCode}
                     </span>
                     <span className="rounded bg-[#176B52]/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#176B52]">
-                      {trackedDelivery.status}
+                      {translateStatus(trackedDelivery.status, language)}
                     </span>
                     {trackedDelivery.viewerRole && (
                       <span className="rounded bg-[#172B3A]/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#172B3A]">
-                        {copy.viewerWord}: {trackedDelivery.viewerRole}
+                        {copy.viewerWord}: {translateRole(trackedDelivery.viewerRole, language)}
                       </span>
                     )}
                   </div>
@@ -1809,7 +1985,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
 
                 <div className="min-w-0 flex flex-col items-start sm:items-end gap-1.5 font-mono text-xs">
                   <p className="font-semibold text-[#176B52]">
-                    {copy.escrowWord}: {trackedDelivery.escrowStatus}
+                    {copy.escrowWord}: {translateStatus(trackedDelivery.escrowStatus, language)}
                   </p>
                   <p className="break-words text-[#172B3A]/65">
                     {copy.driverWord}: {trackedDelivery.driverName || copy.waitingNearestPartner}
@@ -1845,14 +2021,14 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 pickupLng={
                   trackedDelivery.pickupLng ? Number(trackedDelivery.pickupLng) : null
                 }
-                pickupLabel={trackedDelivery.pickupLocation || 'Pickup'}
+                pickupLabel={trackedDelivery.pickupLocation || copy.pickupFallback}
                 destinationLat={
                   trackedDelivery.destinationLat ? Number(trackedDelivery.destinationLat) : null
                 }
                 destinationLng={
                   trackedDelivery.destinationLng ? Number(trackedDelivery.destinationLng) : null
                 }
-                destinationLabel={trackedDelivery.destinationLocation || 'Destination'}
+                destinationLabel={trackedDelivery.destinationLocation || copy.destFallback}
                 driverLat={
                   trackedDelivery.driverLat ? Number(trackedDelivery.driverLat) : null
                 }
@@ -1861,6 +2037,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                 }
                 driverName={trackedDelivery.driverName}
                 driverUpdatedAt={trackedDelivery.driverLocationUpdatedAt}
+                language={language}
                 heightClass="h-[260px] sm:h-[380px]"
               />
 
@@ -1931,7 +2108,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
 
             <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center lg:w-auto">
               <select
-                aria-label="Known Location GPS Hub"
+                aria-label={copy.hubAriaLabel}
                 value=""
                 onChange={(e) => {
                   const val = e.target.value;
@@ -1942,20 +2119,24 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       const lat = Number(kl.latitude);
                       const lng = Number(kl.longitude);
                       setDriverGps({ lat, lng });
-                      setGpsStatusText(`${copy.gpsActiveHub}: ${kl.name} (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+                      setGpsBanner({ kind: 'hub', name: kl.name, lat, lng });
                     }
                     return;
                   }
-                  const found = ADDIS_SUB_CITIES.find((s) => s.name === val);
+                  const subCitiesList = extractSubCitiesFromKnownLocations(resolvedKnownLocations);
+                  const found = subCitiesList.find((s) => s.name === val);
                   if (found) {
                     setDriverGps({ lat: found.lat, lng: found.lng });
-                    setGpsStatusText(`${copy.gpsActiveHub}: ${found.name} (${found.lat.toFixed(4)}, ${found.lng.toFixed(4)})`);
+                    setGpsBanner({ kind: 'hub', name: found.name, lat: found.lat, lng: found.lng });
                   }
                 }}
                 className="h-11 w-full min-w-0 max-w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-medium text-[#172B3A] sm:w-64"
               >
                 <option value="" disabled>
-                  {copy.selectHubPlaceholder(resolvedKnownLocations.length || ADDIS_SUB_CITIES.length)}
+                  {copy.selectHubPlaceholder(
+                    resolvedKnownLocations.length ||
+                      extractSubCitiesFromKnownLocations(resolvedKnownLocations).length
+                  )}
                 </option>
                 {groupedKnownLocations.length > 0
                   ? groupedKnownLocations.map(([groupLabel, items]) => (
@@ -1967,7 +2148,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         ))}
                       </optgroup>
                     ))
-                  : ADDIS_SUB_CITIES.map((s) => (
+                  : extractSubCitiesFromKnownLocations(resolvedKnownLocations).map((s) => (
                       <option key={s.name} value={s.name}>
                         {s.name} ({s.lat.toFixed(3)}, {s.lng.toFixed(3)})
                       </option>
@@ -2070,7 +2251,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                   {grp.groupCode}
                                 </span>
                                 <span className="rounded bg-[#176B52]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#176B52]">
-                                  {grp.status.replace(/_/g, ' ')}
+                                  {translateStatus(grp.status, language)}
                                 </span>
                               </div>
                               <p className="mt-1 font-semibold text-[#172B3A]">
@@ -2080,7 +2261,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                               <p className="font-mono text-[11px] tabular-nums text-[#172B3A]/65">
                                 {grp.memberCount}/{grp.maxCapacity} {copy.ordersWord} ·{' '}
                                 {grp.totalRouteDistanceKm || '—'} {copy.optimizedRouteWord} · ~
-                                {grp.estimatedRouteMinutes || 25} min
+                                {grp.estimatedRouteMinutes || 25} {copy.minUnit}
                               </p>
                             </div>
                             <div className="text-right font-mono">
@@ -2133,7 +2314,9 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                             )}
                           </div>
 
-                          {mapOpen && <GroupedRouteMap group={grp} heightClass="h-[220px]" />}
+                          {mapOpen && (
+                            <GroupedRouteMap group={grp} language={language} heightClass="h-[220px]" />
+                          )}
 
                           <div className="space-y-2 pt-1">
                             {sortedStops.map((st) => {
@@ -2158,7 +2341,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                                       </p>
                                     </div>
                                     <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#172B3A]">
-                                      {st.stopStatus}
+                                      {translateStatus(st.stopStatus, language)}
                                     </span>
                                   </div>
 
@@ -2257,7 +2440,8 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                       <div className="min-w-0">
                         <p className="font-mono font-bold text-[#172B3A]">{d.trackingCode}</p>
                         <p className="text-[11px] font-medium text-[#176B52]">
-                          {d.escrowStatus || 'HELD_IN_ESCROW'} · {d.status.replace('_', ' ')}
+                          {translateStatus(d.escrowStatus || 'HELD_IN_ESCROW', language)} ·{' '}
+                          {translateStatus(d.status, language)}
                         </p>
                       </div>
                       <div className="shrink-0 text-right font-mono">
@@ -2275,8 +2459,9 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         {d.pickupLocation} → {d.destinationLocation}
                       </p>
                       <p className="break-words text-[#172B3A]/65">
-                        {d.packageOrRideDetails} · {d.vehicleType} · {d.distanceKm} km · {copy.valuePrefix}:{' '}
-                        {formatEtb(d.declaredValue || 0)}
+                        {d.packageOrRideDetails} ·{' '}
+                        {copy.vehicles[d.vehicleType as keyof typeof copy.vehicles] || d.vehicleType} ·{' '}
+                        {d.distanceKm} km · {copy.valuePrefix}: {formatEtb(d.declaredValue || 0)}
                       </p>
                     </div>
 
@@ -2380,7 +2565,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-red-900">
                           <p className="inline-flex items-center gap-1 font-mono font-bold">
                             <Lock className="h-3.5 w-3.5" />
-                            {copy.conflictFrozen} ({d.conflictStatus || 'OPEN'})
+                            {copy.conflictFrozen} ({translateStatus(d.conflictStatus || 'OPEN', language)})
                           </p>
                           <p>{d.disputeReason}</p>
                           {d.conflictRaisedByRole === 'SENDER' &&
@@ -2450,7 +2635,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         <td className="px-4 py-3.5">
                           <p className="font-mono font-semibold text-[#172B3A]">{d.trackingCode}</p>
                           <p className="text-[11px] font-medium text-[#176B52]">
-                            {d.escrowStatus || 'HELD_IN_ESCROW'}
+                            {translateStatus(d.escrowStatus || 'HELD_IN_ESCROW', language)}
                           </p>
                         </td>
                         <td className="px-4 py-3.5">
@@ -2463,7 +2648,8 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                         </td>
                         <td className="px-4 py-3.5 font-mono tabular-nums text-[#172B3A]">
                           <p>
-                            {d.vehicleType} · {d.distanceKm} km
+                            {copy.vehicles[d.vehicleType as keyof typeof copy.vehicles] || d.vehicleType} ·{' '}
+                            {d.distanceKm} km
                           </p>
                           {d.distanceToPickupKm != null && (
                             <p className="text-[11px] font-semibold text-[#176B52]">
@@ -2475,7 +2661,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                           {formatEtb(d.totalFee)}
                         </td>
                         <td className="px-4 py-3.5 font-medium text-[#172B3A]">
-                          {d.status.replace('_', ' ')}
+                          {translateStatus(d.status, language)}
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -2574,7 +2760,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                             {d.status === 'COMPLETED' && (
                               <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#176B52]">
                                 <CheckCircle2 className="h-3.5 w-3.5" />
-                                {d.escrowStatus || 'RELEASED'}
+                                {translateStatus(d.escrowStatus || 'RELEASED', language)}
                               </span>
                             )}
 
@@ -2582,7 +2768,7 @@ export const DeliveryTransportView: React.FC<DeliveryTransportViewProps> = ({
                               <div className="flex flex-wrap items-center justify-end gap-2">
                                 <span className="inline-flex items-center gap-1 font-mono font-semibold text-red-700">
                                   <Lock className="h-3.5 w-3.5" />
-                                  {copy.frozenLabel} ({d.conflictStatus || 'OPEN'})
+                                  {copy.frozenLabel} ({translateStatus(d.conflictStatus || 'OPEN', language)})
                                 </span>
                                 {d.conflictRaisedByRole === 'SENDER' &&
                                   !d.conflictCounterStatement &&

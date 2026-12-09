@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -14,16 +14,22 @@ import {
   X,
 } from 'lucide-react';
 import { paymentApi, userApi } from '../api/index.ts';
-import type { BankDirectoryItem } from '../types/nearestyou.ts';
+import type { BankDirectoryItem, KnownLocationRecord } from '../types/nearestyou.ts';
 import { useAuth } from '../context/AuthContext.tsx';
-import { ADDIS_SUB_CITIES } from '../utils/geo.ts';
-import { TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
+import { extractSubCitiesFromKnownLocations } from '../utils/geo.ts';
+import {
+  translateRole,
+  translateStatus,
+  TRANSLATIONS,
+  type AppLanguage,
+} from '../utils/i18n.ts';
 
 interface AccountProfileModalProps {
   open: boolean;
   onClose: () => void;
   language: AppLanguage;
   selectedSubCity: string;
+  knownLocations?: KnownLocationRecord[];
   onChangeLanguage: (lang: AppLanguage) => void;
   onChangeSubCity: (name: string) => void;
   onOpenProviderKyc: () => void;
@@ -65,12 +71,14 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
   onClose,
   language,
   selectedSubCity,
+  knownLocations,
   onChangeLanguage,
   onChangeSubCity,
   onOpenProviderKyc,
   onOpenActivity,
   onNotify,
 }) => {
+  const subCities = useMemo(() => extractSubCitiesFromKnownLocations(knownLocations), [knownLocations]);
   const {
     firebaseUser,
     dbUser,
@@ -171,7 +179,15 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
       setProfilePhotoUrl(compressed);
       setLocalMsg(null);
     } catch {
-      setLocalMsg({ type: 'err', text: 'Could not process the selected photo.' });
+      setLocalMsg({
+        type: 'err',
+        text:
+          language === 'am'
+            ? 'የተመረጠውን ፎቶ ማዘጋጀት አልተቻለም።'
+            : language === 'om'
+              ? 'Suuraa filatame qopheessuun hin danda’amne.'
+              : 'Could not process the selected photo.',
+      });
     }
   };
 
@@ -179,10 +195,18 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
     e.preventDefault();
     setLocalMsg(null);
     if (!fullName.trim()) {
-      setLocalMsg({ type: 'err', text: 'Full Name is required.' });
+      setLocalMsg({
+        type: 'err',
+        text:
+          language === 'am'
+            ? 'ሙሉ ስም ያስፈልጋል።'
+            : language === 'om'
+              ? 'Maqaan guutuun barbaachisaa dha.'
+              : 'Full Name is required.',
+      });
       return;
     }
-    const sc = ADDIS_SUB_CITIES.find((c) => c.name === defaultSubCity) || ADDIS_SUB_CITIES[0];
+    const sc = subCities.find((c) => c.name === defaultSubCity) || subCities[0];
     setSaving(true);
     try {
       const updated = await updateAccountProfile({
@@ -197,8 +221,22 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
       if (updated) {
         onChangeLanguage(preferredLanguage);
         onChangeSubCity(sc.name);
-        setLocalMsg({ type: 'ok', text: 'Profile saved and synchronized.' });
-        onNotify('Profile updated.');
+        setLocalMsg({
+          type: 'ok',
+          text:
+            preferredLanguage === 'am'
+              ? 'መገለጫው ተቀምጧል እና ተመሳስሏል።'
+              : preferredLanguage === 'om'
+                ? 'Piroofayiliin olkaa’ameera; wal-simsiifameera.'
+                : 'Profile saved and synchronized.',
+        });
+        onNotify(
+          preferredLanguage === 'am'
+            ? 'መገለጫው ታድሷል።'
+            : preferredLanguage === 'om'
+              ? 'Piroofayiliin haaromfameera.'
+              : 'Profile updated.'
+        );
       }
     } finally {
       setSaving(false);
@@ -209,11 +247,27 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
     e.preventDefault();
     setLocalMsg(null);
     if (newPassword.length < 6) {
-      setLocalMsg({ type: 'err', text: 'New password must be at least 6 characters.' });
+      setLocalMsg({
+        type: 'err',
+        text:
+          language === 'am'
+            ? 'አዲሱ የይለፍ ቃል ቢያንስ 6 ፊደላት/ቁጥሮች መሆን አለበት።'
+            : language === 'om'
+              ? 'Jechi darbii haaraan yoo xiqqaate qubee 6 qabaachuu qaba.'
+              : 'New password must be at least 6 characters.',
+      });
       return;
     }
     if (newPassword !== confirmNewPassword) {
-      setLocalMsg({ type: 'err', text: 'New passwords do not match.' });
+      setLocalMsg({
+        type: 'err',
+        text:
+          language === 'am'
+            ? 'አዲሶቹ የይለፍ ቃላት አይመሳሰሉም።'
+            : language === 'om'
+              ? 'Jechi darbii haaraan wal hin simne.'
+              : 'New passwords do not match.',
+      });
       return;
     }
     setSaving(true);
@@ -228,10 +282,24 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
         setLocalMsg({
           type: 'ok',
           text: hasPasswordProvider
-            ? 'Password updated successfully.'
-            : 'Email & password sign-in linked to your account.',
+            ? language === 'am'
+              ? 'የይለፍ ቃል በተሳካ ሁኔታ ተዘምኗል።'
+              : language === 'om'
+                ? 'Jechi darbii milkaa’inaan haaromfameera.'
+                : 'Password updated successfully.'
+            : language === 'am'
+              ? 'ኢሜይል እና የይለፍ ቃል መግቢያ ከመለያዎ ጋር ተገናኝቷል።'
+              : language === 'om'
+                ? 'Iimeeyilii fi jecha darbiin seenuun akkaawuntii keessanitti hidhameera.'
+                : 'Email & password sign-in linked to your account.',
         });
-        onNotify('Account security updated.');
+        onNotify(
+          language === 'am'
+            ? 'የመለያ ደህንነት ታድሷል።'
+            : language === 'om'
+              ? 'Nageenyi akkaawuntii haaromfameera.'
+              : 'Account security updated.'
+        );
       }
     } finally {
       setSaving(false);
@@ -247,7 +315,12 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
       if (ok) {
         setLocalMsg({
           type: 'ok',
-          text: `Password reset email sent to ${firebaseUser.email}.`,
+          text:
+            language === 'am'
+              ? `የይለፍ ቃል ዳግም ማስጀመሪያ ኢሜይል ወደ ${firebaseUser.email} ተልኳል።`
+              : language === 'om'
+                ? `Iimeeyiliin jecha darbii haaromsuu gara ${firebaseUser.email} ergameera.`
+                : `Password reset email sent to ${firebaseUser.email}.`,
         });
       }
     } finally {
@@ -261,7 +334,12 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
     if (!payoutAccountNumber.trim() && !payoutTelebirrNumber.trim() && !payoAccountHandle.trim()) {
       setLocalMsg({
         type: 'err',
-        text: 'Enter at least one payout account (Bank Account, Telebirr, or Payo handle).',
+        text:
+          language === 'am'
+            ? 'ቢያንስ አንድ የክፍያ መቀበያ ሂሳብ ያስገቡ (ባንክ፣ ቴሌብር ወይም ፓዮ)።'
+            : language === 'om'
+              ? 'Yoo xiqqaate akkaawuntii kaffaltii tokko galchi (Baankii, Telebirr ykn Payo).'
+              : 'Enter at least one payout account (Bank Account, Telebirr, or Payo handle).',
       });
       return;
     }
@@ -282,14 +360,34 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
       setLocalMsg({
         type: 'ok',
         text: subId
-          ? `Own payout account saved & Chapa subaccount (${subId}) provisioned.`
-          : 'Own payout account saved for direct sales settlement.',
+          ? language === 'am'
+            ? `የግል የክፍያ ሂሳብ ተቀምጦ የቻፓ ንዑስ ሂሳብ (${subId}) ተዘጋጅቷል።`
+            : language === 'om'
+              ? `Akkaawuntiin kaffaltii olkaa’ameera; subaccount Chapa (${subId}) qophaa’eera.`
+              : `Own payout account saved & Chapa subaccount (${subId}) provisioned.`
+          : language === 'am'
+            ? 'የግል የሽያጭ ክፍያ መቀበያ ሂሳብ ተቀምጧል።'
+            : language === 'om'
+              ? 'Akkaawuntiin kaffaltii gurgurtaa kallattii olkaa’ameera.'
+              : 'Own payout account saved for direct sales settlement.',
       });
-      onNotify('Personal sales payout account saved.');
+      onNotify(
+        language === 'am'
+          ? 'የግል የሽያጭ ክፍያ ሂሳብ ተቀምጧል።'
+          : language === 'om'
+            ? 'Akkaawuntiin kaffaltii dhuunfaa olkaa’ameera.'
+            : 'Personal sales payout account saved.'
+      );
     } catch (err: any) {
       setLocalMsg({
         type: 'err',
-        text: err?.response?.data?.error || 'Could not save payout account.',
+        text:
+          err?.response?.data?.error ||
+          (language === 'am'
+            ? 'የክፍያ ሂሳብን ማስቀመጥ አልተቻለም።'
+            : language === 'om'
+              ? 'Akkaawuntii kaffaltii olkaa’uun hin danda’amne.'
+              : 'Could not save payout account.'),
       });
     } finally {
       setSaving(false);
@@ -458,7 +556,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                     onChange={(e) => setDefaultSubCity(e.target.value)}
                     className="h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] pl-8 pr-2 text-xs font-medium focus:border-[#176B52] focus:outline-none"
                   >
-                    {ADDIS_SUB_CITIES.map((sc) => (
+                    {subCities.map((sc) => (
                       <option key={sc.name} value={sc.name}>
                         {sc.name}
                       </option>
@@ -734,19 +832,19 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[#172B3A]/65">{t.accountStatus}</span>
                 <span className="font-mono font-bold text-[#176B52]">
-                  {dbUser?.accountStatus || 'ACTIVE'}
+                  {translateStatus(dbUser?.accountStatus || 'ACTIVE', language)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#172B3A]/65">{t.providerKyc}</span>
                 <span className="font-mono font-semibold text-[#172B3A]">
-                  {dbUser?.providerVerificationStatus || 'UNREGISTERED'}
+                  {translateStatus(dbUser?.providerVerificationStatus || 'UNREGISTERED', language)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#172B3A]/65">{t.livenessCheck}</span>
                 <span className="font-mono font-semibold text-[#172B3A]">
-                  {dbUser?.livenessStatus || 'NOT_STARTED'}
+                  {translateStatus(dbUser?.livenessStatus || 'NOT_STARTED', language)}
                 </span>
               </div>
               {dbUser?.faydaIdNumber && (
@@ -774,7 +872,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
                       className="inline-flex items-center gap-1 rounded border border-[#176B52]/25 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#176B52]"
                     >
                       <ShieldCheck className="h-3 w-3" />
-                      {role}
+                      {translateRole(role, language)}
                     </span>
                   ))}
                 </div>
@@ -829,7 +927,13 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               try {
                 await logout();
                 onClose();
-                onNotify('Signed out.');
+                onNotify(
+                  language === 'am'
+                    ? 'ወጥተዋል።'
+                    : language === 'om'
+                      ? 'Baateerta.'
+                      : 'Signed out.'
+                );
               } finally {
                 setSigningOut(false);
               }

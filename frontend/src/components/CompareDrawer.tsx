@@ -143,17 +143,25 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                 </tr>
                 <tr>
                   <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.additionalFees}</td>
-                  {listings.map((item) => (
-                    <td key={item.id} className="px-4 py-3 font-mono tabular-nums text-[#172B3A]">
-                      {item.calloutFee
-                        ? `Call-out: ${formatEtb(item.calloutFee)}`
-                        : item.depositAmount
-                          ? `Deposit: ${formatEtb(item.depositAmount)}`
-                          : item.minimumCharge
-                            ? `Min charge: ${formatEtb(item.minimumCharge)}`
-                            : t.none}
-                    </td>
-                  ))}
+                  {listings.map((item) => {
+                    const calloutLabel =
+                      language === 'am' ? 'መነሻ ክፍያ፡' : language === 'om' ? 'Kaffaltii Waamichaa:' : 'Call-out:';
+                    const depositLabel =
+                      language === 'am' ? 'ማስያዣ፡' : language === 'om' ? 'Qabsiisa:' : 'Deposit:';
+                    const minChargeLabel =
+                      language === 'am' ? 'ዝቅተኛ ክፍያ፡' : language === 'om' ? 'Kaffaltii Xiqqaa:' : 'Min charge:';
+                    return (
+                      <td key={item.id} className="px-4 py-3 font-mono tabular-nums text-[#172B3A]">
+                        {item.calloutFee
+                          ? `${calloutLabel} ${formatEtb(item.calloutFee)}`
+                          : item.depositAmount
+                            ? `${depositLabel} ${formatEtb(item.depositAmount)}`
+                            : item.minimumCharge
+                              ? `${minChargeLabel} ${formatEtb(item.minimumCharge)}`
+                              : t.none}
+                      </td>
+                    );
+                  })}
                 </tr>
                 <tr>
                   <td className="py-3 pr-4 font-medium text-[#172B3A]/65">{t.deliveryAcceptance}</td>
@@ -167,10 +175,11 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                       );
                     }
                     const pol = getListingPolicy(item);
+                    const minUnit = language === 'am' ? 'ደቂቃ' : language === 'om' ? 'daq' : 'min';
                     return (
                       <td key={item.id} className="px-4 py-3 text-[#172B3A]">
                         {pol.deliveryAvailable
-                          ? `${t.withDelivery} (~${pol.estimatedDeliveryMinutes} min${
+                          ? `${t.withDelivery} (~${pol.estimatedDeliveryMinutes} ${minUnit}${
                               pol.freeDeliveryMaxKm > 0
                                 ? ` · ${tc.free} 0–${pol.freeDeliveryMaxKm} km`
                                 : ` · ${t.buyerPaysDelivery}`
@@ -180,7 +189,7 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                         {pol.isFood
                           ? t.orderRequest
                           : pol.immediateAcceptance
-                            ? `${t.immediateAccept} (~${pol.estimatedReadyMinutes} min)`
+                            ? `${t.immediateAccept} (~${pol.estimatedReadyMinutes} ${minUnit})`
                             : t.sellerAccept}
                       </td>
                     );
@@ -217,10 +226,11 @@ export const CompareDrawer: React.FC<CompareDrawerProps> = ({
                       );
                     }
                     const pol = getListingPolicy(item);
+                    const dayUnit = language === 'am' ? ' ቀን' : language === 'om' ? 'g' : 'd';
                     return (
                       <td key={item.id} className="px-4 py-3 font-mono tabular-nums text-[#172B3A]">
                         {pol.returnable
-                          ? `${pol.returnWindowDays}d · ${pol.returnLossPercent}% + ${formatEtb(pol.returnLossFixedEtb)}${
+                          ? `${pol.returnWindowDays}${dayUnit} · ${pol.returnLossPercent}% + ${formatEtb(pol.returnLossFixedEtb)}${
                               pol.deliveryAvailable
                                 ? pol.deliveryFeeNonRefundableOnReturn
                                   ? ` · ${t.lossesDeliveryFee}`

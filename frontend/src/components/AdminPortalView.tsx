@@ -20,26 +20,28 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type {
-  AuditLogRecord,
-  BankDirectoryItem,
-  BookingRecord,
-  Business,
-  Category,
-  CategoryDocumentRequirement,
-  CommissionRecord,
-  DbUserRecord,
-  DeliveryGroupRecord,
-  DeliveryRecord,
-  DocumentType,
-  GovernmentTaxReport,
-  GroupDeliveryPolicy,
-  Listing,
-  OnboardingGovernance,
-  OrderRecord,
-  PlatformCommissionAccountConfig,
-  PlatformPolicy,
-  ProviderRegistration,
+import {
+  parseEntityId,
+  sameEntityId,
+  type AuditLogRecord,
+  type BankDirectoryItem,
+  type BookingRecord,
+  type Business,
+  type Category,
+  type CategoryDocumentRequirement,
+  type CommissionRecord,
+  type DbUserRecord,
+  type DeliveryGroupRecord,
+  type DeliveryRecord,
+  type DocumentType,
+  type GovernmentTaxReport,
+  type GroupDeliveryPolicy,
+  type Listing,
+  type OnboardingGovernance,
+  type OrderRecord,
+  type PlatformCommissionAccountConfig,
+  type PlatformPolicy,
+  type ProviderRegistration,
 } from '../types/nearestyou.ts';
 import { adminApi, paymentApi } from '../api/index.ts';
 import { formatEtb } from '../utils/geo.ts';
@@ -47,6 +49,8 @@ import {
   TRANSLATIONS,
   getCategoryLabel,
   getDocumentLabel,
+  translateRole,
+  translateStatus,
   type AppLanguage,
 } from '../utils/i18n.ts';
 import { useAuth } from '../context/AuthContext.tsx';
@@ -70,6 +74,861 @@ const ALL_PLATFORM_ROLES = [
   'ADMIN',
 ] as const;
 
+const ADMIN_EXTRA_COPY: Record<AppLanguage, Record<string, string>> = {
+  en: {
+    adminRequired: 'Administrator privileges required.',
+    docNameRequired: 'Document Name (English) is required.',
+    docUpdated: 'Document Type "{name}" updated.',
+    docRegistered: 'Document Type "{name}" registered. You can now map it to services below.',
+    docSaveErr: 'Could not save document type.',
+    docSaveNetErr: 'Network error saving document type.',
+    docMarked: 'Document Type "{name}" marked {status}.',
+    docStatusErr: 'Could not update document type status.',
+    docStatusNetErr: 'Network error updating document type status.',
+    docUnmappedDeleted: 'Document Type "{name}" unmapped from services and deleted.',
+    docDeleted: 'Document Type "{name}" deleted.',
+    docDeleteErr: 'Could not delete document type.',
+    unmapAllDeleteBtn: 'Unmap from All Services & Delete',
+    reqUpdated: 'Mapped service document requirement updated.',
+    reqUpdateErr: 'Could not update document requirement.',
+    selectActiveDocFirst: 'Register and select an active Document Type first before mapping.',
+    reqMapped: 'Mapped "{name}" to service.',
+    reqMapErr: 'Could not map document requirement.',
+    reqMapNetErr: 'Network error mapping document requirement.',
+    reqRemoved: 'Service document mapping removed.',
+    reqRemoveErr: 'Could not remove document mapping.',
+    providerRevokedMsg: 'Provider authority and roles revoked.',
+    providerKycMarked: 'Provider KYC registration marked {status}.',
+    providerVerifyErr: 'Could not update provider verification status.',
+    providerVerifyNetErr: 'Network error updating provider verification status.',
+    bizRevokedMsg: 'Business approval authority revoked.',
+    bizVerifyMarked: 'Business verification set to {status}.',
+    bizVerifyErr: 'Could not update business verification status.',
+    bizVerifyNetErr: 'Network error updating business verification status.',
+    serviceNameRequired: 'Service Name (English) is required.',
+    catCommissionRange: 'Category commission rate must be between 0% and 50%.',
+    catMinPriceErr: 'Minimum price must be 0 ETB or greater.',
+    serviceUpdated: 'Service "{name}" updated dynamically.',
+    serviceRegistered: 'Service "{name}" registered dynamically.',
+    serviceSaveErr: 'Could not save dynamic service.',
+    serviceSaveNetErr: 'Network error saving dynamic service.',
+    serviceMarked: 'Service "{name}" marked {status}.',
+    serviceStatusErr: 'Could not change service status.',
+    serviceStatusNetErr: 'Network error changing service status.',
+    serviceDeleted: 'Service "{name}" deleted.',
+    serviceDeleteErr: 'Could not delete service.',
+    setInactiveAction: 'Set "{name}" INACTIVE',
+    policyCommissionRange: 'Platform commission percentage must be between 0% and 50%.',
+    policyUpdatedAll: 'Platform policy and {rate}% commission updated across all categories.',
+    policyUpdated: 'Platform pricing, commission rate, VAT, and delivery match radius updated.',
+    policyUpdateErr: 'Could not update platform policy.',
+    policyUpdateNetErr: 'Network error updating platform policy.',
+    govSaved: 'Onboarding Peer QR & Role Approval governance saved.',
+    govSaveErr: 'Could not save onboarding governance.',
+    govSaveNetErr: 'Network error saving onboarding governance.',
+    commAcctRequired: 'Enter the Platform Commission Collection Account number.',
+    commAcctSaved: 'Single Platform Commission Account updated for Chapa & Payo.',
+    commAcctErr: 'Could not update platform commission account.',
+    groupPolicySaved: 'Smart Group Delivery routing and fee-sharing policy saved.',
+    groupPolicyErr: 'Could not update Smart Group Delivery policy.',
+    groupDispatched: 'Batch {code} force-dispatched to partner queue.',
+    groupDispatchErr: 'Could not force dispatch batch.',
+    userStatusMarked: 'User {email} marked {status}.',
+    userStatusErr: 'Could not update user status.',
+    userStatusNetErr: 'Network error updating user status.',
+    adminGranted: '{email} Admin access granted.',
+    adminRevoked: '{email} Admin access revoked.',
+    adminRoleErr: 'Could not update admin role.',
+    adminRoleNetErr: 'Network error updating admin role.',
+    vouchEarlyGranted: '{email} 1-month tenure bypass granted (can vouch early).',
+    vouchEarlyRevoked: '{email} 1-month tenure bypass revoked.',
+    vouchEarlyErr: 'Could not update early vouch privilege.',
+    vouchEarlyNetErr: 'Network error updating early vouch privilege.',
+    rolesUpdated: 'Updated roles for {email}: {roles}',
+    rolesUpdateErr: 'Could not update user roles.',
+    rolesUpdateNetErr: 'Network error updating user roles.',
+    conflictResolved: 'Conflict resolved: {resolution}.',
+    conflictResolveErr: 'Could not resolve delivery conflict.',
+    conflictResolveNetErr: 'Network error resolving delivery conflict.',
+    docNameEnLabel: 'Document Name (EN) *',
+    docNameEnPlaceholder: 'e.g., Commercial Trade License',
+    docCodeLabel: 'Document Code',
+    docCodePlaceholder: 'Auto-generated if blank (e.g., TRADE_LICENSE)',
+    docNameAmLabel: 'Document Name (አማርኛ)',
+    docNameOmLabel: 'Document Name (Afaan Oromoo)',
+    defaultGuidanceLabel: 'Default Verification Guidance',
+    defaultGuidancePlaceholder: 'Default instructions shown to providers when uploading this document...',
+    defaultMandatory: 'Default Mandatory',
+    defaultRequireDocNum: 'Default Require Document #',
+    statusLabel: 'Status',
+    activeOptionMapping: 'ACTIVE (Available for Service Mapping)',
+    docCatalogTitle: 'Registered Document Type Catalog',
+    docCatalogSubtitle: 'All reusable document types available to map to dynamic services.',
+    activeSlashTotal: '{active} active / {total} total',
+    noDocTypes: 'No Document Types registered yet. Register your first Document Type on the left.',
+    servicesMappedSuffix: 'service(s) mapped',
+    selectToMap: 'Select to Map ↓',
+    targetServiceLabel: 'Target Dynamic Service Name',
+    manageServiceNames: '+ Manage Service Names',
+    registeredDocTypeLabel: 'Registered Document Type (from Step 1)',
+    selectRegisteredDocPlaceholder: 'Select a registered Document Type...',
+    alreadyMappedSuffix: ' — Already Mapped',
+    serviceGuidanceLabel: 'Service-Specific Verification Guidance (Optional)',
+    serviceGuidancePlaceholder: "Leave blank to inherit the Document Type's default guidance...",
+    mandatoryForService: 'Mandatory for this Service',
+    requireDocNumber: 'Require Document / License Number',
+    mappedReqsFor: 'Mapped Requirements for {service}',
+    selectedServiceFallback: 'Selected Service',
+    mappedReqsSubtitle: 'Providers onboarding under this service must upload these documents.',
+    mappedCountSuffix: 'mapped',
+    noMappedReqs: 'No documents mapped to this service yet. Select a Document Type on the left to map it.',
+    mandatoryBadge: 'MANDATORY',
+    optionalBadge: 'OPTIONAL',
+    codeLabel: 'Code',
+    docNumberLabel: 'Doc Number',
+    requiredLabel: 'Required',
+    optionalLabel: 'Optional',
+    noKycSubmissions: 'No users have submitted self-service Provider KYC registrations yet.',
+    categoryFallback: 'Category #{id}',
+    faydaIdLabel: 'Fayda ID',
+    phoneLabel: 'Phone',
+    aliveScoreLabel: 'Alive Score',
+    gpsLabel: 'GPS',
+    peerAuthBy: 'Peer Authenticated by',
+    awaitingPeerQr: 'Awaiting 10-Min Peer QR Scan',
+    expiresLabel: 'Expires',
+    finalApprovalRole: 'Final Approval Role',
+    optionalRevokeReason: 'Optional revocation reason...',
+    optionalReviewNote: 'Optional review note...',
+    verifiedProvider: 'Verified Provider',
+    revokeAuthority: 'Revoke Authority',
+    authorityRevoked: 'Authority Revoked',
+    rejected: 'Rejected',
+    reApproveProvider: 'Re-Approve Provider',
+    approveProvider: 'Approve Provider',
+    reject: 'Reject',
+    faydaCardHeading: 'Fayda National ID Card',
+    portraitHeading: 'Provider Portrait Photo',
+    livenessHeading: 'Alive / Liveness Frame',
+    submittedDocsHeading: 'Submitted Service Documents',
+    inspect: 'Inspect',
+    bizQueueTitle: 'Business Verification Queue',
+    tinLabel: 'TIN',
+    approved: 'Approved',
+    reApprove: 'Re-Approve',
+    approve: 'Approve',
+    thBizSubCity: 'Business & Sub-City',
+    thLicenseTinGps: 'License · TIN · GPS',
+    thModeration: 'Moderation',
+    usersTitle: 'Platform Users, Roles & Peer QR Exemptions',
+    usersSubtitle: 'Configure roles (Provider, Delivery Partner, Peer Voucher, Provider Approver, Admin) and exceptional 1-month tenure bypass for QR authentication.',
+    kycLabel: 'KYC',
+    livenessLabel: 'Liveness',
+    earlyVouchChecked: '✓ Early Vouch',
+    earlyVouch: 'Early Vouch',
+    allowEarlyVouch: 'Allow Early Vouch',
+    revokeAdmin: 'Revoke Admin',
+    makeAdmin: 'Make Admin',
+    suspend: 'Suspend',
+    restore: 'Restore',
+    thNameEmail: 'Name & Email',
+    thRolesQr: 'Roles & QR Governance',
+    thKycLiveness: 'Provider KYC / Liveness',
+    thAccountStatus: 'Account Status',
+    thActions: 'Actions',
+    superAdminLabel: 'SUPER ADMIN',
+    adminUserLabel: 'ADMIN USER',
+    standardUserLabel: 'Standard User',
+    oneMoQrBypass: '1-Mo QR Bypass',
+    serviceNameEnLabel: 'Service Name (English) *',
+    serviceNameEnPlaceholder: 'e.g., Shops & Retail, Water Delivery, Veterinary Clinic',
+    serviceNameAmLabel: 'Service Name (አማርኛ)',
+    serviceNameOmLabel: 'Service Name (Afaan Oromoo)',
+    serviceDescLabel: 'Service Description',
+    serviceDescPlaceholder: 'Brief summary of providers and offerings in this service...',
+    dynamicServiceTypeLabel: 'Dynamic Service Code / Type',
+    defaultWorkflowLabel: 'Default Workflow / Listing Mode',
+    commissionPctLabel: 'Commission %',
+    minPriceEtbLabel: 'Min Price (ETB)',
+    displayOrderLabel: 'Display Order',
+    requireKycDocs: 'Require KYC & Document Verification',
+    registeredDynamicServices: 'Registered Dynamic Services',
+    registeredDynamicServicesSub: 'Rename services, map documents, or toggle availability without static presets.',
+    docsSuffix: 'doc(s)',
+    mapDocs: 'Map Docs',
+    activate: 'Activate',
+    deactivate: 'Deactivate',
+    thServiceNames: 'Service Name (EN / AM / OM)',
+    thTypeMode: 'Type & Mode',
+    thFeeMin: 'Fee / Min',
+    thDocsStatus: 'Docs / Status',
+    policyFormTitle: 'Pricing, Commission, Delivery Radius & Fee Rules',
+    policyFormDesc: 'Admin-only configuration. Platform commission applies to new orders, bookings, and deliveries (per-category overrides can also be set in the Categories tab, and the collection account is configured below). Commission rates and totals remain hidden from customers and service providers.',
+    defaultCommPctLabel: 'Default Platform Commission (%)',
+    defaultCommPctHint: 'Fallback rate (0–50%) used when a category has no custom override and for deliveries/rides.',
+    vatRateLabel: 'VAT Rate (%)',
+    deliveryMatchRadiusLabel: 'Delivery Match Radius (km)',
+    deliveryBaseFeeLabel: 'Delivery Base Fee (ETB)',
+    deliveryPerKmLabel: 'Delivery Per-km (ETB)',
+    rideBaseFareLabel: 'Ride Base Fare (ETB)',
+    ridePerKmLabel: 'Ride Per-km (ETB)',
+    applyCommAllPrefix: 'Also apply',
+    applyCommAllSuffix: 'commission rate to all existing service categories on save',
+    govFormTitle: 'Peer QR Authentication & Approver Role Governance',
+    govFormDesc: 'Control who can scan 10-minute Peer QR codes to authenticate new service providers (requiring 1-month tenure unless granted an exceptional role) and who performs final role-based KYC approval.',
+    minAgeDaysLabel: 'Minimum Account Age to Vouch (Days)',
+    qrExpiryMinLabel: 'QR Token Expiry (Minutes)',
+    requirePeerQrLabel: 'Require Peer QR Vouching after First Provider Bootstrap',
+    rolesPermittedQr: 'Roles Permitted to Scan Peer QR Codes',
+    exceptionalVoucherRolesLabel: 'Exceptional Voucher Roles (Bypass {days}-Day Age Rule)',
+    rolesAuthorizedApprove: 'Roles Authorized for Final Provider KYC Approval',
+    commAcctTitle: 'Single Platform Commission Collection Account (Chapa & Payo)',
+    commAcctDesc: 'All platform commission across every merchant order, service booking, and delivery routes into this single centralized account while service providers collect their net sales in their own accounts.',
+    chapaEnabled: 'Chapa Enabled',
+    payoEnabled: 'Payo Enabled',
+    commHolderLabel: 'Commission Account Holder',
+    settlementBankLabel: 'Ethiopian Settlement Bank',
+    centralCommAcctLabel: 'Central Commission Account Number',
+    telebirrWalletLabel: 'Telebirr Commission Wallet',
+    chapaLabelField: 'Chapa Settlement Label',
+    payoHandleField: 'Payo Pool Account Handle',
+    groupPolicyTitle: 'Smart Group Delivery Policy (Same Road / Corridor Batching)',
+    groupPolicyDesc: 'Configure grouping radius, road-network detour ratio, waiting time before automatic dispatch, and fair fee distribution rule across Ethiopia corridors.',
+    groupEnabledLabel: 'Group Delivery Enabled',
+    maxGroupingRadiusLabel: 'Max Grouping Radius (km)',
+    maxDetourRatioLabel: 'Max Road Detour Ratio',
+    maxOrdersBatchLabel: 'Max Orders / Batch',
+    maxWaitWindowLabel: 'Max Wait Window (min)',
+    feeSharingRuleLabel: 'Fee Sharing Rule',
+    routeDiscountFactorLabel: 'Route Discount Factor',
+    minCustomerSavingsLabel: 'Min Customer Savings (%)',
+    eligibleSubCitiesLabel: 'Eligible Sub-Cities (Optional CSV)',
+    eligibleSubCitiesPlaceholder: 'All if empty (e.g. Bole, Yeka)',
+    eligibleRoadsLabel: 'Eligible Roads / Corridors (Optional comma-separated; leave empty for all roads)',
+    eligibleRoadsPlaceholder: 'e.g. Bole Road, Churchill Avenue, Ring Road',
+    noGroupedBatches: 'No grouped delivery batches created yet.',
+    thBatchStatus: 'Batch & Status',
+    thRoadCorridor: 'Road Corridor',
+    thStops: 'Stops',
+    thCombinedFeeSaved: 'Combined Fee / Saved',
+    thPartner: 'Partner',
+    thAction: 'Action',
+    savedPrefix: 'Saved',
+    refreshingBtn: 'Refreshing...',
+    disputesColon: 'Disputes:',
+    digitalPaymentsTitle: 'Digital Payments (Chapa / Payo / Telebirr / CBE / Bank)',
+    grossTraceableVol: 'Gross Traceable Volume:',
+    traceableSuffix: 'Traceable',
+    cashCodTitle: 'Cash / COD Declared Transactions',
+    grossCashVol: 'Gross Cash Volume:',
+    commissionPrefix: 'Commission:',
+    categoryColon: 'Category:',
+    raisedByColon: 'Raised By:',
+    statusColon: 'Status:',
+    escrowFrozenColon: 'Escrow Frozen:',
+    valueColon: 'Value:',
+    claimColon: 'Claim:',
+    disputeReportedFallback: 'Dispute reported',
+    counterStatementColon: 'Opposing Counter-Statement:',
+    conflictNotePlaceholder: 'Optional investigation resolution note...',
+    splitSettlementBtn: 'Split Settlement',
+    reassignDriverBtn: 'Reassign Driver',
+    noTaxableTx: 'No taxable transactions matched the selected filters.',
+    txShort: 'tx',
+    baseColon: 'Base:',
+    thTaxpayerEntity: 'Taxpayer / Entity',
+    thTinLicense: 'TIN & Trade License',
+    thTxCount: 'Tx Count',
+    thTaxableBase: 'Taxable Base',
+    thVat15: 'VAT (15%)',
+    thWht2: 'WHT (2%)',
+    thTotalTaxDue: 'Total Tax Due',
+    thFiscalReceipt: 'Fiscal Receipt',
+    thTxRefSource: 'Tx Ref & Source',
+    thTaxpayerTin: 'Taxpayer / TIN',
+    thPaymentSplit: 'Payment & Split Accounts',
+    thTaxable: 'Taxable',
+    thVatShort: 'VAT 15%',
+    thWhtShort: 'WHT 2%',
+    thTotalTax: 'Total Tax',
+    providerColon: 'Provider:',
+    commColon: 'Comm:',
+    platformFallback: 'Platform',
+    thTimestamp: 'Timestamp',
+    thEntity: 'Entity',
+    thDetails: 'Details',
+    closePreviewAria: 'Close image preview',
+  },
+  am: {
+    adminRequired: 'የአስተዳዳሪ ፈቃድ ያስፈልጋል።',
+    docNameRequired: 'የሰነድ ስም (እንግሊዝኛ) ያስፈልጋል።',
+    docUpdated: 'የሰነድ አይነት "{name}" ተዘምኗል።',
+    docRegistered: 'የሰነድ አይነት "{name}" ተመዝግቧል። አሁን ከአገልግሎቶች ጋር ማገናኘት ይችላሉ።',
+    docSaveErr: 'የሰነድ አይነቱን ማስቀመጥ አልተቻለም።',
+    docSaveNetErr: 'የሰነድ አይነቱን በማስቀመጥ ላይ የኔትወርክ ስህተት አጋጥሟል።',
+    docMarked: 'የሰነድ አይነት "{name}" ወደ {status} ተቀይሯል።',
+    docStatusErr: 'የሰነድ አይነት ሁኔታን ማዘመን አልተቻለም።',
+    docStatusNetErr: 'የሰነድ አይነት ሁኔታን በማዘመን ላይ የኔትወርክ ስህተት አጋጥሟል።',
+    docUnmappedDeleted: 'የሰነድ አይነት "{name}" ከአገልግሎቶች ተነስቶ ተሰርዟል።',
+    docDeleted: 'የሰነድ አይነት "{name}" ተሰርዟል።',
+    docDeleteErr: 'የሰነድ አይነቱን መሰረዝ አልተቻለም።',
+    unmapAllDeleteBtn: 'ከሁሉም አገልግሎቶች አንሳ እና ሰርዝ',
+    reqUpdated: 'የተገናኘ የአገልግሎት ሰነድ መስፈርት ተዘምኗል።',
+    reqUpdateErr: 'የሰነድ መስፈርቱን ማዘመን አልተቻለም።',
+    selectActiveDocFirst: 'ከማገናኘትዎ በፊት መጀመሪያ ንቁ የሰነድ አይነት ይመዝግቡ እና ይምረጡ።',
+    reqMapped: '"{name}" ከአገልግሎቱ ጋር ተገናኝቷል።',
+    reqMapErr: 'የሰነድ መስፈርቱን ማገናኘት አልተቻለም።',
+    reqMapNetErr: 'የሰነድ መስፈርቱን በማገናኘት ላይ የኔትወርክ ስህተት።',
+    reqRemoved: 'የአገልግሎት ሰነድ ግንኙነት ተወግዷል።',
+    reqRemoveErr: 'የሰነድ ግንኙነቱን ማስወገድ አልተቻለም።',
+    providerRevokedMsg: 'የአቅራቢው ስልጣን እና ሚናዎች ተሰርዘዋል።',
+    providerKycMarked: 'የአቅራቢ KYC ምዝገባ ወደ {status} ተቀይሯል።',
+    providerVerifyErr: 'የአቅራቢ ማረጋገጫ ሁኔታን ማዘመን አልተቻለም።',
+    providerVerifyNetErr: 'የአቅራቢ ማረጋገጫን በማዘመን ላይ የኔትወርክ ስህተት።',
+    bizRevokedMsg: 'የንግድ ማጽደቂያ ስልጣን ተሰርዟል።',
+    bizVerifyMarked: 'የንግድ ማረጋገጫ ወደ {status} ተቀይሯል።',
+    bizVerifyErr: 'የንግድ ማረጋገጫ ሁኔታን ማዘመን አልተቻለም።',
+    bizVerifyNetErr: 'የንግድ ማረጋገጫን በማዘመን ላይ የኔትወርክ ስህተት።',
+    serviceNameRequired: 'የአገልግሎት ስም (እንግሊዝኛ) ያስፈልጋል።',
+    catCommissionRange: 'የምድብ ኮሚሽን መጠን ከ0% እስከ 50% መሆን አለበት።',
+    catMinPriceErr: 'ዝቅተኛው ዋጋ 0 ብር ወይም ከዚያ በላይ መሆን አለበት።',
+    serviceUpdated: 'አገልግሎት "{name}" ተዘምኗል።',
+    serviceRegistered: 'አገልግሎት "{name}" ተመዝግቧል።',
+    serviceSaveErr: 'አገልግሎቱን ማስቀመጥ አልተቻለም።',
+    serviceSaveNetErr: 'አገልግሎቱን በማስቀመጥ ላይ የኔትወርክ ስህተት።',
+    serviceMarked: 'አገልግሎት "{name}" ወደ {status} ተቀይሯል።',
+    serviceStatusErr: 'የአገልግሎቱን ሁኔታ መቀየር አልተቻለም።',
+    serviceStatusNetErr: 'የአገልግሎቱን ሁኔታ በመቀየር ላይ የኔትወርክ ስህተት።',
+    serviceDeleted: 'አገልግሎት "{name}" ተሰርዟል።',
+    serviceDeleteErr: 'አገልግሎቱን መሰረዝ አልተቻለም።',
+    setInactiveAction: '"{name}" ን የቦዘነ አድርግ',
+    policyCommissionRange: 'የመድረክ ኮሚሽን መጠን ከ0% እስከ 50% መሆን አለበት።',
+    policyUpdatedAll: 'የመድረክ ፖሊሲ እና የ{rate}% ኮሚሽን በሁሉም ምድቦች ላይ ተዘምኗል።',
+    policyUpdated: 'የመድረክ ዋጋ፣ ኮሚሽን፣ VAT እና የመላኪያ ርቀት ተዘምኗል።',
+    policyUpdateErr: 'የመድረክ ፖሊሲውን ማዘመን አልተቻለም።',
+    policyUpdateNetErr: 'የመድረክ ፖሊሲውን በማዘመን ላይ የኔትወርክ ስህተት።',
+    govSaved: 'የQR ማረጋገጫ እና የማጽደቅ ሚና መመሪያ ተቀምጧል።',
+    govSaveErr: 'የQR ማረጋገጫ መመሪያን ማስቀመጥ አልተቻለም።',
+    govSaveNetErr: 'የQR ማረጋገጫ መመሪያን በማስቀመጥ ላይ የኔትወርክ ስህተት።',
+    commAcctRequired: 'የመድረክ ኮሚሽን መሰብሰቢያ ሂሳብ ቁጥር ያስገቡ።',
+    commAcctSaved: 'የመድረክ ኮሚሽን ሂሳብ ለChapa እና Payo ተዘምኗል።',
+    commAcctErr: 'የኮሚሽን ሂሳቡን ማዘመን አልተቻለም።',
+    groupPolicySaved: 'የብልህ የቡድን መላኪያ እና የክፍያ መጋራት ፖሊሲ ተቀምጧል።',
+    groupPolicyErr: 'የቡድን መላኪያ ፖሊሲውን ማዘመን አልተቻለም።',
+    groupDispatched: 'ቡድን {code} በአስቸኳይ ወደ አሽከርካሪዎች ተልኳል።',
+    groupDispatchErr: 'ቡድኑን መላክ አልተቻለም።',
+    userStatusMarked: 'ተጠቃሚ {email} ወደ {status} ተቀይሯል።',
+    userStatusErr: 'የተጠቃሚ ሁኔታን ማዘመን አልተቻለም።',
+    userStatusNetErr: 'የተጠቃሚ ሁኔታን በማዘመን ላይ የኔትወርክ ስህተት።',
+    adminGranted: 'ለ {email} የአስተዳዳሪ ፈቃድ ተሰጥቷል።',
+    adminRevoked: 'የ {email} የአስተዳዳሪ ፈቃድ ተሰርዟል።',
+    adminRoleErr: 'የአስተዳዳሪ ሚናን ማዘመን አልተቻለም።',
+    adminRoleNetErr: 'የአስተዳዳሪ ሚናን በማዘመን ላይ የኔትወርክ ስህተት።',
+    vouchEarlyGranted: 'ለ {email} የ1 ወር ቆይታ ነጻነት ተሰጥቷል (ቀድሞ ማረጋገጥ ይችላል)።',
+    vouchEarlyRevoked: 'የ {email} የ1 ወር ቆይታ ነጻነት ተሰርዟል።',
+    vouchEarlyErr: 'የቀድሞ QR ማረጋገጫ መብትን ማዘመን አልተቻለም።',
+    vouchEarlyNetErr: 'የቀድሞ QR ማረጋገጫ መብትን በማዘመን ላይ የኔትወርክ ስህተት።',
+    rolesUpdated: 'የ {email} ሚናዎች ተዘምነዋል፡ {roles}',
+    rolesUpdateErr: 'የተጠቃሚ ሚናዎችን ማዘመን አልተቻለም።',
+    rolesUpdateNetErr: 'የተጠቃሚ ሚናዎችን በማዘመን ላይ የኔትወርክ ስህተት።',
+    conflictResolved: 'አለመግባባቱ ተፈቷል፡ {resolution}።',
+    conflictResolveErr: 'የመላኪያ አለመግባባቱን መፍታት አልተቻለም።',
+    conflictResolveNetErr: 'አለመግባባቱን በመፍታት ላይ የኔትወርክ ስህተት።',
+    docNameEnLabel: 'የሰነድ ስም (እንግሊዝኛ) *',
+    docNameEnPlaceholder: 'ለምሳሌ፡ Commercial Trade License',
+    docCodeLabel: 'የሰነድ ኮድ',
+    docCodePlaceholder: 'ባዶ ከተተወ በራሱ ይፈጠራል (TRADE_LICENSE)',
+    docNameAmLabel: 'የሰነድ ስም (አማርኛ)',
+    docNameOmLabel: 'የሰነድ ስም (Afaan Oromoo)',
+    defaultGuidanceLabel: 'ነባሪ የማረጋገጫ መመሪያ',
+    defaultGuidancePlaceholder: 'አቅራቢዎች ይህን ሰነድ ሲጭኑ የሚታይ ነባሪ መመሪያ...',
+    defaultMandatory: 'በነባሪ ግዴታዊ',
+    defaultRequireDocNum: 'በነባሪ የሰነድ ቁጥር ያስፈልጋል',
+    statusLabel: 'ሁኔታ',
+    activeOptionMapping: 'ንቁ (ከአገልግሎት ጋር ለማገናኘት ዝግጁ)',
+    docCatalogTitle: 'የተመዘገቡ የሰነድ አይነቶች ካታሎግ',
+    docCatalogSubtitle: 'ከተለዋዋጭ አገልግሎቶች ጋር ሊገናኙ የሚችሉ የሰነድ አይነቶች።',
+    activeSlashTotal: '{active} ንቁ / {total} ጠቅላላ',
+    noDocTypes: 'እስካሁን ምንም የሰነድ አይነት አልተመዘገበም። በግራ በኩል ይመዝግቡ።',
+    servicesMappedSuffix: 'አገልግሎት(ቶች) ተገናኝተዋል',
+    selectToMap: 'ለማገናኘት ምረጥ ↓',
+    targetServiceLabel: 'የሚገናኝበት ተለዋዋጭ አገልግሎት ስም',
+    manageServiceNames: '+ የአገልግሎት ስሞችን አስተዳድር',
+    registeredDocTypeLabel: 'የተመዘገበ የሰነድ አይነት (ከደረጃ 1)',
+    selectRegisteredDocPlaceholder: 'የተመዘገበ የሰነድ አይነት ይምረጡ...',
+    alreadyMappedSuffix: ' — አስቀድሞ ተገናኝቷል',
+    serviceGuidanceLabel: 'ለአገልግሎቱ የተለየ መመሪያ (አማራጭ)',
+    serviceGuidancePlaceholder: 'የሰነድ አይነቱን ነባሪ መመሪያ ለመጠቀም ባዶ ይተዉት...',
+    mandatoryForService: 'ለዚህ አገልግሎት ግዴታዊ',
+    requireDocNumber: 'የሰነድ / የፈቃድ ቁጥር ያስፈልጋል',
+    mappedReqsFor: 'ለ {service} የተገናኙ መስፈርቶች',
+    selectedServiceFallback: 'የተመረጠ አገልግሎት',
+    mappedReqsSubtitle: 'በዚህ አገልግሎት የሚመዘገቡ አቅራቢዎች እነዚህን ሰነዶች መጫን አለባቸው።',
+    mappedCountSuffix: 'ተገናኝተዋል',
+    noMappedReqs: 'ለዚህ አገልግሎት እስካሁን ሰነድ አልተገናኘም። በግራ በኩል የሰነድ አይነት ይምረጡ።',
+    mandatoryBadge: 'ግዴታዊ',
+    optionalBadge: 'አማራጭ',
+    codeLabel: 'ኮድ',
+    docNumberLabel: 'የሰነድ ቁጥር',
+    requiredLabel: 'ያስፈልጋል',
+    optionalLabel: 'አማራጭ',
+    noKycSubmissions: 'እስካሁን ማንም የአቅራቢ KYC ምዝገባ አላቀረበም።',
+    categoryFallback: 'ምድብ #{id}',
+    faydaIdLabel: 'ፋይዳ መታወቂያ',
+    phoneLabel: 'ስልክ',
+    aliveScoreLabel: 'የህያውነት ነጥብ',
+    gpsLabel: 'ጂፒኤስ',
+    peerAuthBy: 'በQR ያረጋገጠው',
+    awaitingPeerQr: 'የ10-ደቂቃ QR ቅኝት በመጠባበቅ ላይ',
+    expiresLabel: 'ያበቃል',
+    finalApprovalRole: 'የመጨረሻ አጽዳቂ ሚና',
+    optionalRevokeReason: 'የስረዛ ምክንያት (አማራጭ)...',
+    optionalReviewNote: 'የግምገማ ማስታወሻ (አማራጭ)...',
+    verifiedProvider: 'የተረጋገጠ አቅራቢ',
+    revokeAuthority: 'ስልጣን ሰርዝ',
+    authorityRevoked: 'ስልጣን ተሰርዟል',
+    rejected: 'ውድቅ የተደረገ',
+    reApproveProvider: 'አቅራቢውን እንደገና አጽድቅ',
+    approveProvider: 'አቅራቢውን አጽድቅ',
+    reject: 'ውድቅ አድርግ',
+    faydaCardHeading: 'የፋይዳ ብሄራዊ መታወቂያ ካርድ',
+    portraitHeading: 'የአቅራቢው ፎቶ',
+    livenessHeading: 'የህያውነት (Liveness) ፎቶ',
+    submittedDocsHeading: 'የቀረቡ የአገልግሎት ሰነዶች',
+    inspect: 'መርምር',
+    bizQueueTitle: 'የንግድ ማረጋገጫ ወረፋ',
+    tinLabel: 'ቲን (TIN)',
+    approved: 'የተፈቀደ',
+    reApprove: 'እንደገና አጽድቅ',
+    approve: 'አጽድቅ',
+    thBizSubCity: 'ንግድ እና ክፍለ ከተማ',
+    thLicenseTinGps: 'ፈቃድ · TIN · ጂፒኤስ',
+    thModeration: 'ማጽደቅ',
+    usersTitle: 'የመድረክ ተጠቃሚዎች፣ ሚናዎች እና የQR ነጻነቶች',
+    usersSubtitle: 'ሚናዎችን (አቅራቢ፣ የመላኪያ አጋር፣ የQR አረጋጋጭ፣ አጽዳቂ፣ አስተዳዳሪ) እና የ1 ወር ልዩ QR ማረጋገጫ ነጻነትን ያቀናብሩ።',
+    kycLabel: 'KYC',
+    livenessLabel: 'ህያውነት',
+    earlyVouchChecked: '✓ ቀድሞ ማረጋገጥ',
+    earlyVouch: 'ቀድሞ ማረጋገጥ',
+    allowEarlyVouch: 'ቀድሞ ማረጋገጥን ፍቀድ',
+    revokeAdmin: 'አስተዳዳሪነትን አንሳ',
+    makeAdmin: 'አስተዳዳሪ አድርግ',
+    suspend: 'አግድ',
+    restore: 'መልስ',
+    thNameEmail: 'ስም እና ኢሜይል',
+    thRolesQr: 'ሚናዎች እና QR ህግ',
+    thKycLiveness: 'አቅራቢ KYC / ህያውነት',
+    thAccountStatus: 'የመለያ ሁኔታ',
+    thActions: 'ድርጊቶች',
+    superAdminLabel: 'ዋና አስተዳዳሪ',
+    adminUserLabel: 'አስተዳዳሪ',
+    standardUserLabel: 'መደበኛ ተጠቃሚ',
+    oneMoQrBypass: 'የ1 ወር QR ነጻነት',
+    serviceNameEnLabel: 'የአገልግሎት ስም (እንግሊዝኛ) *',
+    serviceNameEnPlaceholder: 'ለምሳሌ፡ Shops & Retail, Water Delivery',
+    serviceNameAmLabel: 'የአገልግሎት ስም (አማርኛ)',
+    serviceNameOmLabel: 'የአገልግሎት ስም (Afaan Oromoo)',
+    serviceDescLabel: 'የአገልግሎት መግለጫ',
+    serviceDescPlaceholder: 'በዚህ አገልግሎት ውስጥ ያሉ አቅራቢዎች እና ስራዎች አጭር መግለጫ...',
+    dynamicServiceTypeLabel: 'ተለዋዋጭ የአገልግሎት ኮድ / አይነት',
+    defaultWorkflowLabel: 'ነባሪ የስራ ሂደት / የዝርዝር ሁኔታ',
+    commissionPctLabel: 'ኮሚሽን %',
+    minPriceEtbLabel: 'ዝቅተኛ ዋጋ (ብር)',
+    displayOrderLabel: 'የማሳያ ቅደም ተከተል',
+    requireKycDocs: 'KYC እና የሰነድ ማረጋገጫ ያስፈልጋል',
+    registeredDynamicServices: 'የተመዘገቡ ተለዋዋጭ አገልግሎቶች',
+    registeredDynamicServicesSub: 'ያለ ቋሚ ቅንብር ስሞችን ይቀይሩ፣ ሰነዶችን ያገናኙ ወይም ያብሩ/ያጥፉ።',
+    docsSuffix: 'ሰነድ(ዶች)',
+    mapDocs: 'ሰነድ አገናኝ',
+    activate: 'አንቃ',
+    deactivate: 'አቦዝን',
+    thServiceNames: 'የአገልግሎት ስም (EN / AM / OM)',
+    thTypeMode: 'አይነት እና ሁኔታ',
+    thFeeMin: 'ክፍያ / ዝቅተኛ',
+    thDocsStatus: 'ሰነዶች / ሁኔታ',
+    policyFormTitle: 'ዋጋ፣ ኮሚሽን፣ የመላኪያ ርቀት እና የክፍያ ደንቦች',
+    policyFormDesc: 'የአስተዳዳሪ ቅንብር። የመድረክ ኮሚሽን ለአዲስ ትዕዛዞች፣ ቀጠሮዎች እና መላኪያዎች ይተገበራል (የኮሚሽን ተመኖች ለደንበኞች እና አቅራቢዎች ተደብቀው ይቆያሉ)።',
+    defaultCommPctLabel: 'ነባሪ የመድረክ ኮሚሽን (%)',
+    defaultCommPctHint: 'ምድቡ የተለየ ተመን ከሌለው እና ለመላኪያ/ጉዞ የሚያገለግል ተመን (0–50%)።',
+    vatRateLabel: 'የVAT ተመን (%)',
+    deliveryMatchRadiusLabel: 'የመላኪያ ማገናኛ ርቀት (ኪ.ሜ)',
+    deliveryBaseFeeLabel: 'መነሻ የመላኪያ ክፍያ (ብር)',
+    deliveryPerKmLabel: 'በኪ.ሜ የመላኪያ ዋጋ (ብር)',
+    rideBaseFareLabel: 'መነሻ የጉዞ ክፍያ (ብር)',
+    ridePerKmLabel: 'በኪ.ሜ የጉዞ ዋጋ (ብር)',
+    applyCommAllPrefix: 'በማስቀመጥ ጊዜ',
+    applyCommAllSuffix: 'ኮሚሽን በሁሉም ነባር የአገልግሎት ምድቦች ላይ ተግብር',
+    govFormTitle: 'የQR ማረጋገጫ እና የአጽዳቂ ሚና አስተዳደር',
+    govFormDesc: 'አዳዲስ አቅራቢዎችን ለማረጋገጥ የ10-ደቂቃ QR ኮድ መቃኘት የሚችሉትን እና የመጨረሻውን የKYC ማጽደቂያ የሚሰጡ ሚናዎችን ይቆጣጠሩ።',
+    minAgeDaysLabel: 'ለማረጋገጥ ዝቅተኛ የመለያ ቆይታ (ቀናት)',
+    qrExpiryMinLabel: 'የQR ኮድ የሚያበቃበት ጊዜ (ደቂቃዎች)',
+    requirePeerQrLabel: 'ከመጀመሪያው አቅራቢ በኋላ የQR ማረጋገጫ ይጠየቅ',
+    rolesPermittedQr: 'የQR ኮድ መቃኘት የሚችሉ ሚናዎች',
+    exceptionalVoucherRolesLabel: 'ልዩ አረጋጋጭ ሚናዎች (የ{days}-ቀን ደንብ ነጻነት)',
+    rolesAuthorizedApprove: 'የመጨረሻ KYC ማጽደቅ የሚችሉ ሚናዎች',
+    commAcctTitle: 'ነጠላ የመድረክ ኮሚሽን መሰብሰቢያ ሂሳብ (Chapa እና Payo)',
+    commAcctDesc: 'ከእያንዳንዱ ትዕዛዝ፣ ቀጠሮ እና መላኪያ የሚገኘው የመድረክ ኮሚሽን ወደዚህ ማዕከላዊ ሂሳብ ይገባል፤ አቅራቢዎች የተጣራ ገቢያቸውን በራሳቸው ሂሳብ ይቀበላሉ።',
+    chapaEnabled: 'Chapa ነቅቷል',
+    payoEnabled: 'Payo ነቅቷል',
+    commHolderLabel: 'የኮሚሽን ሂሳብ ባለቤት',
+    settlementBankLabel: 'የኢትዮጵያ መክፈያ ባንክ',
+    centralCommAcctLabel: 'ማዕከላዊ የኮሚሽን ሂሳብ ቁጥር',
+    telebirrWalletLabel: 'የቴሌብር ኮሚሽን ዋሌት',
+    chapaLabelField: 'የChapa መለያ ስም',
+    payoHandleField: 'የPayo ሂሳብ መለያ',
+    groupPolicyTitle: 'ብልህ የቡድን መላኪያ ፖሊሲ (ተመሳሳይ መንገድ ማሰባሰብ)',
+    groupPolicyDesc: 'የመሰብሰቢያ ርቀትን፣ የመንገድ መጠምዘዝ ሬሾን፣ የመጠበቂያ ጊዜን እና የጋራ ክፍያ ክፍፍል ደንብን ያዋቅሩ።',
+    groupEnabledLabel: 'የቡድን መላኪያ ነቅቷል',
+    maxGroupingRadiusLabel: 'ከፍተኛ የመሰብሰቢያ ርቀት (ኪ.ሜ)',
+    maxDetourRatioLabel: 'ከፍተኛ የመንገድ መጠምዘዝ ሬሾ',
+    maxOrdersBatchLabel: 'ከፍተኛ ትዕዛዞች / ቡድን',
+    maxWaitWindowLabel: 'ከፍተኛ የመጠበቂያ ጊዜ (ደቂቃ)',
+    feeSharingRuleLabel: 'የክፍያ መጋራት ደንብ',
+    routeDiscountFactorLabel: 'የመስመር ቅናሽ ሁኔታ',
+    minCustomerSavingsLabel: 'ዝቅተኛ የደንበኛ ቁጠባ (%)',
+    eligibleSubCitiesLabel: 'የተፈቀዱ ክፍለ ከተሞች (አማራጭ በኮማ)',
+    eligibleSubCitiesPlaceholder: 'ባዶ ከሆነ ሁሉም (ምሳሌ፡ Bole, Yeka)',
+    eligibleRoadsLabel: 'የተፈቀዱ መንገዶች (አማራጭ በኮማ፤ ለሁሉም ባዶ ይተዉት)',
+    eligibleRoadsPlaceholder: 'ምሳሌ፡ Bole Road, Churchill Avenue, Ring Road',
+    noGroupedBatches: 'እስካሁን ምንም የተሰባሰቡ የቡድን መላኪያዎች የሉም።',
+    thBatchStatus: 'ቡድን እና ሁኔታ',
+    thRoadCorridor: 'የመንገድ መስመር',
+    thStops: 'መቆሚያዎች',
+    thCombinedFeeSaved: 'ጠቅላላ ክፍያ / ቁጠባ',
+    thPartner: 'አሽከርካሪ',
+    thAction: 'ድርጊት',
+    savedPrefix: 'ተቆጥቧል',
+    refreshingBtn: 'በማደስ ላይ...',
+    disputesColon: 'አለመግባባቶች:',
+    digitalPaymentsTitle: 'ዲጂታል ክፍያዎች (Chapa / Payo / ቴሌብር / CBE / ባንክ)',
+    grossTraceableVol: 'ጠቅላላ ክትትል የሚደረግበት ገቢ:',
+    traceableSuffix: 'ተከታታይ',
+    cashCodTitle: 'በጥሬ ገንዘብ / ሲደርስ የተመዘገቡ ግብይቶች',
+    grossCashVol: 'ጠቅላላ የጥሬ ገንዘብ መጠን:',
+    commissionPrefix: 'ኮሚሽን:',
+    categoryColon: 'ምድብ:',
+    raisedByColon: 'ያቀረበው:',
+    statusColon: 'ሁኔታ:',
+    escrowFrozenColon: 'የታገደ ኤስክሮ:',
+    valueColon: 'ዋጋ:',
+    claimColon: 'ቅሬታ:',
+    disputeReportedFallback: 'አለመግባባት ቀርቧል',
+    counterStatementColon: 'የተቃራኒ ወገን ምላሽ:',
+    conflictNotePlaceholder: 'የምርመራ ውሳኔ ማስታወሻ (አማራጭ)...',
+    splitSettlementBtn: 'ክፍያ ክፈል',
+    reassignDriverBtn: 'አሽከርካሪ ቀይር',
+    noTaxableTx: 'ከተመረጡት ማጣሪያዎች ጋር የሚዛመድ ታክስ የሚከፈልበት ግብይት የለም።',
+    txShort: 'ግብይት',
+    baseColon: 'መነሻ:',
+    thTaxpayerEntity: 'ታክስ ከፋይ / ድርጅት',
+    thTinLicense: 'TIN እና ንግድ ፈቃድ',
+    thTxCount: 'የግብይት ብዛት',
+    thTaxableBase: 'ታክስ የሚከፈልበት መጠን',
+    thVat15: 'VAT (15%)',
+    thWht2: 'WHT (2%)',
+    thTotalTaxDue: 'ጠቅላላ ግብር',
+    thFiscalReceipt: 'የግብር ደረሰኝ',
+    thTxRefSource: 'መለያ እና ምንጭ',
+    thTaxpayerTin: 'ከፋይ / TIN',
+    thPaymentSplit: 'ክፍያ እና የተከፋፈሉ ሂሳቦች',
+    thTaxable: 'ታክስ የሚከፈልበት',
+    thVatShort: 'VAT 15%',
+    thWhtShort: 'WHT 2%',
+    thTotalTax: 'ጠቅላላ ግብር',
+    providerColon: 'አቅራቢ:',
+    commColon: 'ኮሚሽን:',
+    platformFallback: 'መድረክ',
+    thTimestamp: 'ጊዜ',
+    thEntity: 'አካል',
+    thDetails: 'ዝርዝር',
+    closePreviewAria: 'የምስል እይታን ዝጋ',
+  },
+  om: {
+    adminRequired: 'Hayyamni bulchaa ni barbaachisa.',
+    docNameRequired: 'Maqaan sanadaa (Ingilizii) dirqama.',
+    docUpdated: 'Gosti sanadaa "{name}" haaromfameera.',
+    docRegistered: 'Gosti sanadaa "{name}" galmaaʼeera. Amma tajaajilootaan walqabsiisuu dandeessu.',
+    docSaveErr: 'Gosa sanadaa olkaaʼuun hin dandaʼamne.',
+    docSaveNetErr: 'Yeroo gosa sanadaa olkaaʼan rakkoon interneetii uumame.',
+    docMarked: 'Gosti sanadaa "{name}" gara {status} jijjiirameera.',
+    docStatusErr: 'Haala gosa sanadaa haaromsuun hin dandaʼamne.',
+    docStatusNetErr: 'Yeroo haala gosa sanadaa haaromsan rakkoon interneetii uumame.',
+    docUnmappedDeleted: 'Gosti sanadaa "{name}" tajaajiloota irraa hiikamee haqameera.',
+    docDeleted: 'Gosti sanadaa "{name}" haqameera.',
+    docDeleteErr: 'Gosa sanadaa haquun hin dandaʼamne.',
+    unmapAllDeleteBtn: 'Tajaajila Hunda Irraa Hiikii Haqi',
+    reqUpdated: 'Ulaagaan sanada tajaajilaa haaromfameera.',
+    reqUpdateErr: 'Ulaagaa sanadaa haaromsuun hin dandaʼamne.',
+    selectActiveDocFirst: 'Walqabsiisuu dura gosa sanadaa hojjetu galmeessiitii filadhu.',
+    reqMapped: '"{name}" tajaajilaan walqabsiifameera.',
+    reqMapErr: 'Ulaagaa sanadaa walqabsiisuun hin dandaʼamne.',
+    reqMapNetErr: 'Yeroo ulaagaa sanadaa walqabsiisan rakkoon interneetii uumame.',
+    reqRemoved: 'Walqabsiifamni sanada tajaajilaa kaafameera.',
+    reqRemoveErr: 'Walqabsiifama sanadaa kaasuu hin dandeenye.',
+    providerRevokedMsg: 'Aangoo fi gaheen dhiyeessaa haqameera.',
+    providerKycMarked: 'Galmeen KYC dhiyeessaa gara {status} jijjiirameera.',
+    providerVerifyErr: 'Haala mirkaneessa dhiyeessaa haaromsuun hin dandaʼamne.',
+    providerVerifyNetErr: 'Yeroo mirkaneessa dhiyeessaa haaromsan rakkoon interneetii uumame.',
+    bizRevokedMsg: 'Hayyamni mirkaneessa daldalaa haqameera.',
+    bizVerifyMarked: 'Mirkaneessi daldalaa gara {status} jijjiirameera.',
+    bizVerifyErr: 'Haala mirkaneessa daldalaa haaromsuun hin dandaʼamne.',
+    bizVerifyNetErr: 'Yeroo mirkaneessa daldalaa haaromsan rakkoon interneetii uumame.',
+    serviceNameRequired: 'Maqaan tajaajilaa (Ingilizii) dirqama.',
+    catCommissionRange: 'Koomishiniin gosa tajaajilaa 0% fi 50% gidduu taʼuu qaba.',
+    catMinPriceErr: 'Gatiin xiqqaan ETB 0 ykn isaa ol taʼuu qaba.',
+    serviceUpdated: 'Tajaajilli "{name}" haaromfameera.',
+    serviceRegistered: 'Tajaajilli "{name}" galmaaʼeera.',
+    serviceSaveErr: 'Tajaajila olkaaʼuun hin dandaʼamne.',
+    serviceSaveNetErr: 'Yeroo tajaajila olkaaʼan rakkoon interneetii uumame.',
+    serviceMarked: 'Tajaajilli "{name}" gara {status} jijjiirameera.',
+    serviceStatusErr: 'Haala tajaajilaa jijjiiruun hin dandaʼamne.',
+    serviceStatusNetErr: 'Yeroo haala tajaajilaa jijjiiran rakkoon interneetii uumame.',
+    serviceDeleted: 'Tajaajilli "{name}" haqameera.',
+    serviceDeleteErr: 'Tajaajila haquun hin dandaʼamne.',
+    setInactiveAction: '"{name}" Dhaabi',
+    policyCommissionRange: 'Koomishiniin sirnaa 0% fi 50% gidduu taʼuu qaba.',
+    policyUpdatedAll: 'Imaammanni sirnaa fi koomishiniin {rate}% gosoota hunda irratti haaromfameera.',
+    policyUpdated: 'Gatiin sirnaa, koomishiniin, VAT fi fageenyi ergaa haaromfameera.',
+    policyUpdateErr: 'Imaammata sirnaa haaromsuun hin dandaʼamne.',
+    policyUpdateNetErr: 'Yeroo imaammata sirnaa haaromsan rakkoon interneetii uumame.',
+    govSaved: 'Seerri mirkaneessa QR hiriyaa fi hayyama gahee olkaaʼameera.',
+    govSaveErr: 'Seera mirkaneessa QR olkaaʼuun hin dandaʼamne.',
+    govSaveNetErr: 'Yeroo seera QR olkaaʼan rakkoon interneetii uumame.',
+    commAcctRequired: 'Lakkoofsa herrega walitti qabama koomishinii sirnaa galchi.',
+    commAcctSaved: 'Herregni koomishinii sirnaa Chapa fi Payoʼf haaromfameera.',
+    commAcctErr: 'Herrega koomishinii haaromsuun hin dandaʼamne.',
+    groupPolicySaved: 'Imaammanni ergaa garee qaroo fi qoodinsa kaffaltii olkaaʼameera.',
+    groupPolicyErr: 'Imaammata ergaa garee haaromsuun hin dandaʼamne.',
+    groupDispatched: 'Gareen {code} dirqamaan gara tarree konkolaachisaa ergameera.',
+    groupDispatchErr: 'Garee battalaan erguun hin dandaʼamne.',
+    userStatusMarked: 'Fayyadamaan {email} gara {status} jijjiirameera.',
+    userStatusErr: 'Haala fayyadamaa haaromsuun hin dandaʼamne.',
+    userStatusNetErr: 'Yeroo haala fayyadamaa haaromsan rakkoon interneetii uumame.',
+    adminGranted: 'Hayyamni bulchaa {email}ʼf kennameera.',
+    adminRevoked: 'Hayyamni bulchaa {email} irraa kaafameera.',
+    adminRoleErr: 'Gahee bulchaa haaromsuun hin dandaʼamne.',
+    adminRoleNetErr: 'Yeroo gahee bulchaa haaromsan rakkoon interneetii uumame.',
+    vouchEarlyGranted: 'Darbiinsi jiʼa 1 {email}ʼf kennameera (dursaa mirkaneessuu dandaʼa).',
+    vouchEarlyRevoked: 'Darbiinsi jiʼa 1 {email} irraa kaafameera.',
+    vouchEarlyErr: 'Mirga dursaa mirkaneessuu haaromsuun hin dandaʼamne.',
+    vouchEarlyNetErr: 'Yeroo mirga QR haaromsan rakkoon interneetii uumame.',
+    rolesUpdated: 'Gaheen {email} haaromfameera: {roles}',
+    rolesUpdateErr: 'Gaheewwan fayyadamaa haaromsuun hin dandaʼamne.',
+    rolesUpdateNetErr: 'Yeroo gaheewwan fayyadamaa haaromsan rakkoon interneetii uumame.',
+    conflictResolved: 'Waldhabdeen furameera: {resolution}.',
+    conflictResolveErr: 'Waldhabdee ergaa furuun hin dandaʼamne.',
+    conflictResolveNetErr: 'Yeroo waldhabdee furan rakkoon interneetii uumame.',
+    docNameEnLabel: 'Maqaa Sanadaa (EN) *',
+    docNameEnPlaceholder: 'fkn: Commercial Trade License',
+    docCodeLabel: 'Koodii Sanadaa',
+    docCodePlaceholder: 'Duwwaa yoo taʼe ofumaan uumama (TRADE_LICENSE)',
+    docNameAmLabel: 'Maqaa Sanadaa (አማርኛ)',
+    docNameOmLabel: 'Maqaa Sanadaa (Afaan Oromoo)',
+    defaultGuidanceLabel: 'Qajeelfama Mirkaneessaa Idilee',
+    defaultGuidancePlaceholder: 'Qajeelfama yeroo dhiyeessitoonni sanada kana olkaaʼan mulʼatu...',
+    defaultMandatory: 'Idileen Dirqama',
+    defaultRequireDocNum: 'Idileen Lakkoofsa Sanadaa Barbaada',
+    statusLabel: 'Haala',
+    activeOptionMapping: 'HOJJETAA (Tajaajilaan Walqabsiisuuf Qophaaʼaa)',
+    docCatalogTitle: 'Tarree Gosoota Sanadaa Galmaaʼan',
+    docCatalogSubtitle: 'Gosoonni sanadaa tajaajiloota jijjiiramaatti hidhamuu dandaʼan hundi.',
+    activeSlashTotal: '{active} hojjetaa / {total} waliigala',
+    noDocTypes: 'Hanga ammaatti gosti sanadaa hin galmoofne. Bitaa irratti galmeessi.',
+    servicesMappedSuffix: 'tajaajila(oota) hidhame',
+    selectToMap: 'Hidhuuf Filadhu ↓',
+    targetServiceLabel: 'Maqaa Tajaajilaa Hidhamu',
+    manageServiceNames: '+ Maqaalee Tajaajilaa Bulchi',
+    registeredDocTypeLabel: 'Gosa Sanadaa Galmaaʼe (Tarkaanfii 1 irraa)',
+    selectRegisteredDocPlaceholder: 'Gosa sanadaa galmaaʼe filadhu...',
+    alreadyMappedSuffix: ' — Duraan Hidhameera',
+    serviceGuidanceLabel: 'Qajeelfama Tajaajilaa Addaa (Dirqama Miti)',
+    serviceGuidancePlaceholder: 'Qajeelfama idilee gosa sanadaa fayyadamuuf duwwaa dhiisi...',
+    mandatoryForService: 'Tajaajila Kanaaf Dirqama',
+    requireDocNumber: 'Lakkoofsa Sanadaa / Hayyamaa Barbaada',
+    mappedReqsFor: 'Ulaagaalee {service}ʼf Hidhaman',
+    selectedServiceFallback: 'Tajaajila Filatame',
+    mappedReqsSubtitle: 'Dhiyeessitoonni tajaajila kana jalatti galmaaʼan sanadoota kana olkaaʼuu qabu.',
+    mappedCountSuffix: 'hidhame',
+    noMappedReqs: 'Tajaajila kanaaf sanadni hin hidhamne. Bitaa irraa gosa sanadaa filadhu.',
+    mandatoryBadge: 'DIRQAMA',
+    optionalBadge: 'FILANNOO',
+    codeLabel: 'Koodii',
+    docNumberLabel: 'Lakkoofsa Sanadaa',
+    requiredLabel: 'Dirqama',
+    optionalLabel: 'Filannoo',
+    noKycSubmissions: 'Hanga ammaatti eenyullee galmee KYC dhiyeessaa hin ergine.',
+    categoryFallback: 'Gosa #{id}',
+    faydaIdLabel: 'Waraqaa Faydaa',
+    phoneLabel: 'Bilbila',
+    aliveScoreLabel: 'Qabxii Lubbuu',
+    gpsLabel: 'GPS',
+    peerAuthBy: 'QR Hiriyaan Mirkanaaʼe',
+    awaitingPeerQr: 'Skaanii QR Daqiiqaa 10 Eegaa Jira',
+    expiresLabel: 'Yeroon Darbu',
+    finalApprovalRole: 'Gahee Mirkaneessaa Dhumaa',
+    optionalRevokeReason: 'Sababa haquu (dirqama miti)...',
+    optionalReviewNote: 'Yaadannoo gamaaggamaa (dirqama miti)...',
+    verifiedProvider: 'Dhiyeessaa Mirkaneeffame',
+    revokeAuthority: 'Aangoo Haqi',
+    authorityRevoked: 'Aangoon Haqame',
+    rejected: 'Didame',
+    reApproveProvider: 'Irra Deebiʼii Hayyami',
+    approveProvider: 'Dhiyeessaa Hayyami',
+    reject: 'Didi',
+    faydaCardHeading: 'Kaardii Eenyummaa Biyyaalessaa Faydaa',
+    portraitHeading: 'Suuraa Dhiyeessaa',
+    livenessHeading: 'Suuraa Lubbuu (Liveness)',
+    submittedDocsHeading: 'Sanadoota Tajaajilaa Dhiyaatan',
+    inspect: 'Sakattaʼi',
+    bizQueueTitle: 'Tarree Mirkaneessa Daldalaa',
+    tinLabel: 'TIN',
+    approved: 'Hayyamame',
+    reApprove: 'Irra Deebiʼii Hayyami',
+    approve: 'Hayyami',
+    thBizSubCity: 'Daldalaa fi Kutaa Magaalaa',
+    thLicenseTinGps: 'Hayyama · TIN · GPS',
+    thModeration: 'Mirkaneessa',
+    usersTitle: 'Fayyadamtoota Sirnaa, Gaheewwan fi Darbiinsa QR',
+    usersSubtitle: 'Gaheewwan (Dhiyeessaa, Hiriyaa Ergaa, Mirkaneessaa QR, Hayyamaa, Bulchaa) fi darbiinsa jiʼa 1 qindeessaa.',
+    kycLabel: 'KYC',
+    livenessLabel: 'Lubbuu',
+    earlyVouchChecked: '✓ Dursaa Mirkaneessuu',
+    earlyVouch: 'Dursaa Mirkaneessuu',
+    allowEarlyVouch: 'Dursaa Mirkaneessuu Hayyami',
+    revokeAdmin: 'Bulchummaa Kaasi',
+    makeAdmin: 'Bulchaa Taasisi',
+    suspend: 'Dhorki',
+    restore: 'Deebisi',
+    thNameEmail: 'Maqaa fi Iimeeyilii',
+    thRolesQr: 'Gaheewwan fi Seera QR',
+    thKycLiveness: 'KYC Dhiyeessaa / Lubbuu',
+    thAccountStatus: 'Haala Herregaa',
+    thActions: 'Tarkaanfiiwwan',
+    superAdminLabel: 'BULCHAA OLAANAA',
+    adminUserLabel: 'BULCHAA',
+    standardUserLabel: 'Fayyadamaa Idilee',
+    oneMoQrBypass: 'Darbiinsa QR Jiʼa 1',
+    serviceNameEnLabel: 'Maqaa Tajaajilaa (Ingilizii) *',
+    serviceNameEnPlaceholder: 'fkn: Shops & Retail, Water Delivery',
+    serviceNameAmLabel: 'Maqaa Tajaajilaa (አማርኛ)',
+    serviceNameOmLabel: 'Maqaa Tajaajilaa (Afaan Oromoo)',
+    serviceDescLabel: 'Ibsa Tajaajilaa',
+    serviceDescPlaceholder: 'Ibsa gabaabaa dhiyeessitootaa fi hojii tajaajila kanaa...',
+    dynamicServiceTypeLabel: 'Koodii / Gosa Tajaajilaa Jijjiiramaa',
+    defaultWorkflowLabel: 'Haala Hojii / Tarree Idilee',
+    commissionPctLabel: 'Koomishinii %',
+    minPriceEtbLabel: 'Gatii Xiqqaa (ETB)',
+    displayOrderLabel: 'Tartiiba Mulʼataa',
+    requireKycDocs: 'KYC fi Mirkaneessa Sanadaa Barbaada',
+    registeredDynamicServices: 'Tajaajiloota Jijjiiramaa Galmaaʼan',
+    registeredDynamicServicesSub: 'Maqaalee jijjiiraa, sanadoota hidhaa ykn banaa/dhaabaa.',
+    docsSuffix: 'sanada',
+    mapDocs: 'Sanada Hidhi',
+    activate: 'Bani',
+    deactivate: 'Dhaabi',
+    thServiceNames: 'Maqaa Tajaajilaa (EN / AM / OM)',
+    thTypeMode: 'Gosa fi Haala',
+    thFeeMin: 'Kaffaltii / Xiqqaa',
+    thDocsStatus: 'Sanada / Haala',
+    policyFormTitle: 'Gatii, Koomishinii, Fageenya Ergaa fi Seera Kaffaltii',
+    policyFormDesc: 'Qindaaʼina bulchaa qofa. Koomishiniin sirnaa ajajoota, qabannaa fi ergaa haaraa irratti hojjeta (hammi koomishinii maamilaa fi dhiyeessitoota jalaa dhokfama).',
+    defaultCommPctLabel: 'Koomishinii Sirnaa Idilee (%)',
+    defaultCommPctHint: 'Hamma (0–50%) yeroo gosti tajaajilaa tilmaama addaa hin qabneef fayyadu.',
+    vatRateLabel: 'Hamma VAT (%)',
+    deliveryMatchRadiusLabel: 'Fageenya Walitti Fidinsa Ergaa (km)',
+    deliveryBaseFeeLabel: 'Kaffaltii Buʼuuraa Ergaa (ETB)',
+    deliveryPerKmLabel: 'Ergaa Km Tokkoof (ETB)',
+    rideBaseFareLabel: 'Kaffaltii Buʼuuraa Imalaa (ETB)',
+    ridePerKmLabel: 'Imala Km Tokkoof (ETB)',
+    applyCommAllPrefix: 'Yeroo olkaaʼamu koomishinii',
+    applyCommAllSuffix: 'gosoota tajaajilaa hunda irratti hojii irra oolchi',
+    govFormTitle: 'Mirkaneessa QR Hiriyaa fi Bulchiinsa Gahee Hayyamaa',
+    govFormDesc: 'Eenyu koodii QR daqiiqaa 10 skaanii gochuu akka dandaʼuu fi eenyu hayyama KYC dhumaa akka kennu toʼadhaa.',
+    minAgeDaysLabel: 'Umurii Herregaa Xiqqaa Mirkaneessaaf (Guyyaa)',
+    qrExpiryMinLabel: 'Yeroo Darbiinsa Token QR (Daqiiqaa)',
+    requirePeerQrLabel: 'Dhiyeessaa Jalqabaa Booda QR Hiriyaa Gaafadhu',
+    rolesPermittedQr: 'Gaheewwan Koodii QR Skaanii Gochuu Dandaʼan',
+    exceptionalVoucherRolesLabel: 'Gaheewwan Addaa (Seera Guyyaa {days} Irra Darban)',
+    rolesAuthorizedApprove: 'Gaheewwan Hayyama KYC Dhumaa Kennuu Dandaʼan',
+    commAcctTitle: 'Herrega Walitti Qabama Koomishinii Sirnaa Tokko (Chapa fi Payo)',
+    commAcctDesc: 'Koomishiniin ajaja daldalaa, qabannaa fi ergaa hunda irraa argamu gara herrega wiirtuu kanaatti gala; dhiyeessitoonni galii qulqulluu herrega isaaniitti fudhatu.',
+    chapaEnabled: 'Chapa Banaa',
+    payoEnabled: 'Payo Banaa',
+    commHolderLabel: 'Abbaa Herrega Koomishinii',
+    settlementBankLabel: 'Baankii Kaffaltii Itoophiyaa',
+    centralCommAcctLabel: 'Lakkoofsa Herrega Koomishinii Wiirtuu',
+    telebirrWalletLabel: 'Waletii Koomishinii Telebirr',
+    chapaLabelField: 'Maqaa Kaffaltii Chapa',
+    payoHandleField: 'Herrega Pool Payo',
+    groupPolicyTitle: 'Imaammata Ergaa Garee Qaroo (Daandii Tokkoo)',
+    groupPolicyDesc: 'Fageenya walitti qabamaa, reeshiyoo jallina daandii, yeroo eeggannoo fi seera qoodinsa kaffaltii qindeessaa.',
+    groupEnabledLabel: 'Ergaan Garee Banaa Dha',
+    maxGroupingRadiusLabel: 'Fageenya Guddaa Walitti Qabamaa (km)',
+    maxDetourRatioLabel: 'Reeshiyoo Jallina Daandii Guddaa',
+    maxOrdersBatchLabel: 'Ajaja Guddaa / Garee',
+    maxWaitWindowLabel: 'Yeroo Eeggannoo Guddaa (daq)',
+    feeSharingRuleLabel: 'Seera Qoodinsa Kaffaltii',
+    routeDiscountFactorLabel: 'Hamma Hirʼina Daandii',
+    minCustomerSavingsLabel: 'Qusannoo Maamilaa Xiqqaa (%)',
+    eligibleSubCitiesLabel: 'Kutaalee Magaalaa Hayyamaman (CSV)',
+    eligibleSubCitiesPlaceholder: 'Duwwaa yoo taʼe hunda (fkn Bole, Yeka)',
+    eligibleRoadsLabel: 'Daandiiwwan Hayyamaman (koomaan adda baafaman; hundaaf duwwaa dhiisi)',
+    eligibleRoadsPlaceholder: 'fkn Bole Road, Churchill Avenue, Ring Road',
+    noGroupedBatches: 'Hanga ammaatti gareen ergaa daandii tokkoo hin uumamne.',
+    thBatchStatus: 'Garee fi Haala',
+    thRoadCorridor: 'Daandii Waloo',
+    thStops: 'Buufata',
+    thCombinedFeeSaved: 'Kaffaltii Waliigalaa / Qusannoo',
+    thPartner: 'Konkolaachisaa',
+    thAction: 'Tarkaanfii',
+    savedPrefix: 'Qusatame',
+    refreshingBtn: 'Haaromsaa jira...',
+    disputesColon: 'Waldhabdee:',
+    digitalPaymentsTitle: 'Kaffaltii Diijitaalaa (Chapa / Payo / Telebirr / CBE / Baankii)',
+    grossTraceableVol: 'Hamma Hordofamu Waliigalaa:',
+    traceableSuffix: 'Kan Hordofamu',
+    cashCodTitle: 'Daddabarsa Maallaqa Callaa / COD Labsame',
+    grossCashVol: 'Hamma Maallaqa Callaa Waliigalaa:',
+    commissionPrefix: 'Koomishinii:',
+    categoryColon: 'Gosa:',
+    raisedByColon: 'Kan Dhiyeesse:',
+    statusColon: 'Haala:',
+    escrowFrozenColon: 'Eeskroo Dhaabbate:',
+    valueColon: 'Gatii:',
+    claimColon: 'Himata:',
+    disputeReportedFallback: 'Waldhabdeen gabaafameera',
+    counterStatementColon: 'Deebii Faallaa:',
+    conflictNotePlaceholder: 'Yaadannoo furmaata qorannoo (dirqama miti)...',
+    splitSettlementBtn: 'Kaffaltii Qoodi',
+    reassignDriverBtn: 'Konkolaachisaa Jijjiiri',
+    noTaxableTx: 'Daddabarsi gibirri irra jiru calaltuu filatameen wal simu hin jiru.',
+    txShort: 'daddabarsa',
+    baseColon: 'Buʼuura:',
+    thTaxpayerEntity: 'Gibira Kaffalaa / Dhaabbata',
+    thTinLicense: 'TIN fi Hayyama Daldalaa',
+    thTxCount: 'Lakkoofsa Daddabarsaa',
+    thTaxableBase: 'Buʼuura Gibiraa',
+    thVat15: 'VAT (15%)',
+    thWht2: 'WHT (2%)',
+    thTotalTaxDue: 'Gibira Waliigalaa',
+    thFiscalReceipt: 'Nagahee Gibiraa',
+    thTxRefSource: 'Lakk. Wabii fi Madda',
+    thTaxpayerTin: 'Kaffalaa / TIN',
+    thPaymentSplit: 'Kaffaltii fi Herrega Qoodame',
+    thTaxable: 'Gibira Irratti',
+    thVatShort: 'VAT 15%',
+    thWhtShort: 'WHT 2%',
+    thTotalTax: 'Gibira Waliigalaa',
+    providerColon: 'Dhiyeessaa:',
+    commColon: 'Koom:',
+    platformFallback: 'Sirna',
+    thTimestamp: 'Yeroo',
+    thEntity: 'Qaama',
+    thDetails: 'Balʼina',
+    closePreviewAria: 'Mulʼata suuraa cufi',
+  },
+};
+
 export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   policy,
   groupDeliveryPolicy,
@@ -80,6 +939,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 }) => {
   const t = TRANSLATIONS[language].admin;
   const tc = TRANSLATIONS[language].common;
+  const ex = ADMIN_EXTRA_COPY[language];
+  const lvTypes = TRANSLATIONS[language].listingVisual.types;
+  const fmt = (tpl: string, vars: Record<string, string | number>) =>
+    Object.entries(vars).reduce(
+      (acc, [k, v]) => acc.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v)),
+      tpl
+    );
   const { firebaseUser, dbUser, refreshProfile, openAuthModal, authFetch } = useAuth();
   const [tab, setTab] = useState<
     'REQUIREMENTS' | 'PROVIDER_KYC' | 'VERIFICATION' | 'CATEGORIES' | 'POLICY' | 'TAX_REPORT' | 'AUDIT'
@@ -209,13 +1075,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   // Single Platform Commission Collection Account state (Chapa & Payo)
   const [banks, setBanks] = useState<BankDirectoryItem[]>([]);
   const [commAcct, setCommAcct] = useState<PlatformCommissionAccountConfig>({
-    accountHolderName: 'Nearest You Platform Commission Pool',
-    bankCode: '128',
-    bankName: 'Commercial Bank of Ethiopia (CBE)',
-    accountNumber: '1000458921403',
-    telebirrNumber: '+251911000111',
-    chapaSettlementLabel: 'NearestYou-Commission-Main',
-    payoAccountHandle: '@nearestyou_commission',
+    accountHolderName: '',
+    bankCode: '',
+    bankName: '',
+    accountNumber: '',
+    telebirrNumber: '',
+    chapaSettlementLabel: '',
+    payoAccountHandle: '',
     chapaEnabled: true,
     payoEnabled: true,
   });
@@ -286,7 +1152,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       const res = await authFetch('/api/v1/admin/portal');
       if (res.status === 403) {
         const err = await res.json().catch(() => ({}));
-        setAccessDeniedMsg(err.error || 'Administrator privileges required.');
+        setAccessDeniedMsg(err.error || ex.adminRequired);
         return;
       }
       if (res.ok) {
@@ -363,10 +1229,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         }
 
         const effectiveCatId =
-          loadedCats.length && !loadedCats.some((c) => c.id === reqCategoryId)
+          loadedCats.length && !loadedCats.some((c) => sameEntityId(c.id, reqCategoryId))
             ? loadedCats[0].id
             : reqCategoryId;
-        if (effectiveCatId !== reqCategoryId) {
+        if (!sameEntityId(effectiveCatId, reqCategoryId)) {
           setReqCategoryId(effectiveCatId);
         }
 
@@ -468,7 +1334,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const handleSaveDocumentType = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!dtName.trim()) {
-      showFeedback('error', 'Document Name (English) is required.');
+      showFeedback('error', ex.docNameRequired);
       return;
     }
     setBusyKey('doc-type-save');
@@ -492,11 +1358,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       });
       if (res.ok) {
         const saved: DocumentType = await res.json();
+        const docLabel = getDocumentLabel(saved, language);
         showFeedback(
           'success',
-          isEdit
-            ? `Document Type "${saved.documentName}" updated.`
-            : `Document Type "${saved.documentName}" registered. You can now map it to services below.`
+          fmt(isEdit ? ex.docUpdated : ex.docRegistered, { name: docLabel })
         );
         if (!isEdit && saved.status === 'ACTIVE') {
           setReqDocumentTypeId(saved.id);
@@ -508,10 +1373,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        showFeedback('error', err.error || err.message || 'Could not save document type.');
+        showFeedback('error', err.error || err.message || ex.docSaveErr);
       }
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Network error saving document type.'));
+      showFeedback('error', extractAxiosError(err, ex.docSaveNetErr));
     } finally {
       setBusyKey(null);
     }
@@ -535,15 +1400,21 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         }),
       });
       if (res.ok) {
-        showFeedback('success', `Document Type "${dt.documentName}" marked ${nextStatus}.`);
+        showFeedback(
+          'success',
+          fmt(ex.docMarked, {
+            name: getDocumentLabel(dt, language),
+            status: translateStatus(nextStatus, language),
+          })
+        );
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        showFeedback('error', err.error || err.message || 'Could not update document type status.');
+        showFeedback('error', err.error || err.message || ex.docStatusErr);
       }
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Network error updating document type status.'));
+      showFeedback('error', extractAxiosError(err, ex.docStatusNetErr));
     } finally {
       setBusyKey(null);
     }
@@ -554,24 +1425,23 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     setConfirmDeleteDocTypeId(null);
     try {
       await adminApi.deleteDocumentType(dt.id, force);
+      const docLabel = getDocumentLabel(dt, language);
       showFeedback(
         'success',
-        force
-          ? `Document Type "${dt.documentName}" unmapped from services and deleted.`
-          : `Document Type "${dt.documentName}" deleted.`
+        fmt(force ? ex.docUnmappedDeleted : ex.docDeleted, { name: docLabel })
       );
       if (editingDocTypeId === dt.id) resetDocTypeForm();
       loadAdminData();
       onRefreshCatalog();
     } catch (err: any) {
-      const msg = extractAxiosError(err, 'Could not delete document type.');
+      const msg = extractAxiosError(err, ex.docDeleteErr);
       const isMappedBlock = /mapped to \d+ service/i.test(msg);
       showFeedback(
         'error',
         msg,
         isMappedBlock
           ? {
-              actionLabel: 'Unmap from All Services & Delete',
+              actionLabel: ex.unmapAllDeleteBtn,
               onAction: () => handleDeleteDocType(dt, true),
             }
           : undefined
@@ -651,12 +1521,12 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           isMandatory: reqMandatory,
           requiresDocumentNumber: reqDocNumber,
         });
-        showFeedback('success', 'Mapped service document requirement updated.');
+        showFeedback('success', ex.reqUpdated);
         resetRequirementForm();
         loadAdminData();
         onRefreshCatalog();
       } catch (err: any) {
-        showFeedback('error', extractAxiosError(err, 'Could not update document requirement.'));
+        showFeedback('error', extractAxiosError(err, ex.reqUpdateErr));
       } finally {
         setBusyKey(null);
       }
@@ -664,7 +1534,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     }
 
     if (!reqDocumentTypeId) {
-      showFeedback('error', 'Register and select an active Document Type first before mapping.');
+      showFeedback('error', ex.selectActiveDocFirst);
       return;
     }
     setBusyKey('req-add');
@@ -681,16 +1551,21 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         }),
       });
       if (res.ok) {
-        showFeedback('success', `Mapped "${chosenDoc?.documentName || 'Document Type'}" to service.`);
+        showFeedback(
+          'success',
+          fmt(ex.reqMapped, {
+            name: chosenDoc ? getDocumentLabel(chosenDoc, language) : ex.registeredDocTypeLabel,
+          })
+        );
         resetRequirementForm();
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        showFeedback('error', err.error || err.message || 'Could not map document requirement.');
+        showFeedback('error', err.error || err.message || ex.reqMapErr);
       }
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Network error mapping document requirement.'));
+      showFeedback('error', extractAxiosError(err, ex.reqMapNetErr));
     } finally {
       setBusyKey(null);
     }
@@ -702,11 +1577,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     try {
       await adminApi.deleteRequirement(id);
       if (editingRequirementId === id) resetRequirementForm();
-      showFeedback('success', 'Service document mapping removed.');
+      showFeedback('success', ex.reqRemoved);
       loadAdminData();
       onRefreshCatalog();
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Could not remove document mapping.'));
+      showFeedback('error', extractAxiosError(err, ex.reqRemoveErr));
     } finally {
       setBusyKey(null);
     }
@@ -729,18 +1604,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         showFeedback(
           'success',
           status === 'REVOKED'
-            ? 'Provider authority and roles revoked.'
-            : `Provider KYC registration marked ${status}.`
+            ? ex.providerRevokedMsg
+            : fmt(ex.providerKycMarked, { status: translateStatus(status, language) })
         );
         await refreshProfile();
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        showFeedback('error', err.error || err.message || 'Could not update provider verification status.');
+        showFeedback('error', err.error || err.message || ex.providerVerifyErr);
       }
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Network error updating provider verification status.'));
+      showFeedback('error', extractAxiosError(err, ex.providerVerifyNetErr));
     } finally {
       setBusyKey(null);
     }
@@ -760,17 +1635,17 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         showFeedback(
           'success',
           verificationStatus === 'REVOKED'
-            ? 'Business approval authority revoked.'
-            : `Business verification set to ${verificationStatus}.`
+            ? ex.bizRevokedMsg
+            : fmt(ex.bizVerifyMarked, { status: translateStatus(verificationStatus, language) })
         );
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        showFeedback('error', err.error || err.message || 'Could not update business verification status.');
+        showFeedback('error', err.error || err.message || ex.bizVerifyErr);
       }
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Network error updating business verification status.'));
+      showFeedback('error', extractAxiosError(err, ex.bizVerifyNetErr));
     } finally {
       setBusyKey(null);
     }
@@ -813,18 +1688,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!catName.trim()) {
-      showFeedback('error', 'Service Name (English) is required.');
+      showFeedback('error', ex.serviceNameRequired);
       return;
     }
     const parsedComm = Number(catCommission);
     const parsedMin = Number(catMinPrice);
     const parsedOrder = Number(catDisplayOrder);
     if (!Number.isFinite(parsedComm) || parsedComm < 0 || parsedComm > 50) {
-      showFeedback('error', 'Category commission rate must be between 0% and 50%.');
+      showFeedback('error', ex.catCommissionRange);
       return;
     }
     if (!Number.isFinite(parsedMin) || parsedMin < 0) {
-      showFeedback('error', 'Minimum price must be 0 ETB or greater.');
+      showFeedback('error', ex.catMinPriceErr);
       return;
     }
     setBusyKey('cat-save');
@@ -850,21 +1725,25 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         }),
       });
       if (res.ok) {
+        const displayName =
+          language === 'am'
+            ? catNameAm.trim() || catName.trim()
+            : language === 'om'
+              ? catNameOm.trim() || catName.trim()
+              : catName.trim();
         showFeedback(
           'success',
-          isEdit
-            ? `Service "${catName.trim()}" updated dynamically.`
-            : `Service "${catName.trim()}" registered dynamically.`
+          fmt(isEdit ? ex.serviceUpdated : ex.serviceRegistered, { name: displayName })
         );
         resetCategoryForm();
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        showFeedback('error', err.error || err.message || 'Could not save dynamic service.');
+        showFeedback('error', err.error || err.message || ex.serviceSaveErr);
       }
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Network error saving dynamic service.'));
+      showFeedback('error', extractAxiosError(err, ex.serviceSaveNetErr));
     } finally {
       setBusyKey(null);
     }
@@ -879,15 +1758,21 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         body: JSON.stringify({ status: nextStatus }),
       });
       if (res.ok) {
-        showFeedback('success', `Service "${c.name}" marked ${nextStatus}.`);
+        showFeedback(
+          'success',
+          fmt(ex.serviceMarked, {
+            name: getCategoryLabel(c, language),
+            status: translateStatus(nextStatus, language),
+          })
+        );
         loadAdminData();
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        showFeedback('error', err.error || err.message || 'Could not change service status.');
+        showFeedback('error', err.error || err.message || ex.serviceStatusErr);
       }
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Network error changing service status.'));
+      showFeedback('error', extractAxiosError(err, ex.serviceStatusNetErr));
     } finally {
       setBusyKey(null);
     }
@@ -898,19 +1783,19 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     setConfirmDeleteCategoryId(null);
     try {
       await adminApi.deleteCategory(c.id);
-      showFeedback('success', `Service "${c.name}" deleted.`);
+      showFeedback('success', fmt(ex.serviceDeleted, { name: getCategoryLabel(c, language) }));
       if (editingCategoryId === c.id) resetCategoryForm();
       loadAdminData();
       onRefreshCatalog();
     } catch (err: any) {
-      const msg = extractAxiosError(err, 'Could not delete service.');
+      const msg = extractAxiosError(err, ex.serviceDeleteErr);
       const isReferenced = /referenced by/i.test(msg);
       showFeedback(
         'error',
         msg,
         isReferenced && c.status === 'ACTIVE'
           ? {
-              actionLabel: `Set "${c.name}" INACTIVE`,
+              actionLabel: fmt(ex.setInactiveAction, { name: getCategoryLabel(c, language) }),
               onAction: () => handleToggleCategoryStatus(c, 'INACTIVE'),
             }
           : undefined
@@ -925,7 +1810,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     const safeTax = Number.isFinite(Number(taxRate)) ? Math.max(0, Number(taxRate)) : 15;
     const rawComm = Number(defaultCommissionPercent);
     if (!Number.isFinite(rawComm) || rawComm < 0 || rawComm > 50) {
-      showFeedback('error', 'Platform commission percentage must be between 0% and 50%.');
+      showFeedback('error', ex.policyCommissionRange);
       return;
     }
     setBusyKey('policy-save');
@@ -949,18 +1834,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         showFeedback(
           'success',
           applyCommissionToAllCategories
-            ? `Platform policy and ${rawComm}% commission updated across all categories.`
-            : 'Platform pricing, commission rate, VAT, and delivery match radius updated.'
+            ? fmt(ex.policyUpdatedAll, { rate: rawComm })
+            : ex.policyUpdated
         );
         setApplyCommissionToAllCategories(false);
         onRefreshCatalog();
         loadAdminData();
       } else {
         const err = await res.json().catch(() => ({}));
-        showFeedback('error', err.error || err.message || 'Could not update platform policy.');
+        showFeedback('error', err.error || err.message || ex.policyUpdateErr);
       }
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Network error updating platform policy.'));
+      showFeedback('error', extractAxiosError(err, ex.policyUpdateNetErr));
     } finally {
       setBusyKey(null);
     }
@@ -996,15 +1881,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         }),
       });
       if (res.ok) {
-        showFeedback('success', 'Onboarding Peer QR & Role Approval governance saved.');
+        showFeedback('success', ex.govSaved);
         onRefreshCatalog();
         loadAdminData();
       } else {
         const err = await res.json().catch(() => ({}));
-        showFeedback('error', err.error || err.message || 'Could not save onboarding governance.');
+        showFeedback('error', err.error || err.message || ex.govSaveErr);
       }
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Network error saving onboarding governance.'));
+      showFeedback('error', extractAxiosError(err, ex.govSaveNetErr));
     } finally {
       setBusyKey(null);
     }
@@ -1013,7 +1898,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   const handleSaveCommissionAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!commAcct.accountNumber.trim()) {
-      showFeedback('error', 'Enter the Platform Commission Collection Account number.');
+      showFeedback('error', ex.commAcctRequired);
       return;
     }
     setSavingCommAcct(true);
@@ -1027,10 +1912,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       if (updatedCfg && typeof updatedCfg === 'object' && 'accountNumber' in updatedCfg) {
         setCommAcct((prev) => ({ ...prev, ...updatedCfg }));
       }
-      showFeedback('success', 'Single Platform Commission Account updated for Chapa & Payo.');
+      showFeedback('success', ex.commAcctSaved);
       loadAdminData();
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Could not update platform commission account.'));
+      showFeedback('error', extractAxiosError(err, ex.commAcctErr));
     } finally {
       setSavingCommAcct(false);
     }
@@ -1057,11 +1942,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         eligibleRoads: parseCommaList(grpEligibleRoadsText),
         eligibleZones: parseCommaList(grpEligibleZonesText),
       });
-      showFeedback('success', 'Smart Group Delivery routing and fee-sharing policy saved.');
+      showFeedback('success', ex.groupPolicySaved);
       onRefreshCatalog();
       loadAdminData();
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Could not update Smart Group Delivery policy.'));
+      showFeedback('error', extractAxiosError(err, ex.groupPolicyErr));
     } finally {
       setBusyKey(null);
     }
@@ -1071,10 +1956,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
     setBusyKey(`grp-dispatch-${groupId}`);
     try {
       await adminApi.forceDispatchDeliveryGroup(groupId);
-      showFeedback('success', `Batch ${groupCode} force-dispatched to partner queue.`);
+      showFeedback('success', fmt(ex.groupDispatched, { code: groupCode }));
       loadAdminData();
     } catch (err: any) {
-      showFeedback('error', extractAxiosError(err, 'Could not force dispatch batch.'));
+      showFeedback('error', extractAxiosError(err, ex.groupDispatchErr));
     } finally {
       setBusyKey(null);
     }
@@ -1090,13 +1975,16 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        onNotify(`User ${u.email} marked ${next}.`);
+        onNotify(
+          fmt(ex.userStatusMarked, { email: u.email, status: translateStatus(next, language) }),
+          'success'
+        );
         loadAdminData();
       } else {
-        onNotify(data.error || 'Could not update user status.');
+        onNotify(data.error || ex.userStatusErr, 'error');
       }
     } catch {
-      onNotify('Network error updating user status.');
+      onNotify(ex.userStatusNetErr, 'error');
     } finally {
       setBusyKey(null);
     }
@@ -1112,14 +2000,17 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        onNotify(`${u.email} Admin access ${nextAdmin ? 'granted' : 'revoked'}.`);
+        onNotify(
+          fmt(nextAdmin ? ex.adminGranted : ex.adminRevoked, { email: u.email }),
+          'success'
+        );
         await refreshProfile();
         loadAdminData();
       } else {
-        onNotify(data.error || 'Could not update admin role.');
+        onNotify(data.error || ex.adminRoleErr, 'error');
       }
     } catch {
-      onNotify('Network error updating admin role.');
+      onNotify(ex.adminRoleNetErr, 'error');
     } finally {
       setBusyKey(null);
     }
@@ -1136,15 +2027,16 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         onNotify(
-          `${u.email} 1-month tenure bypass ${next ? 'granted (can vouch early)' : 'revoked'}.`
+          fmt(next ? ex.vouchEarlyGranted : ex.vouchEarlyRevoked, { email: u.email }),
+          'success'
         );
         await refreshProfile();
         loadAdminData();
       } else {
-        onNotify(data.error || 'Could not update early vouch privilege.');
+        onNotify(data.error || ex.vouchEarlyErr, 'error');
       }
     } catch {
-      onNotify('Network error updating early vouch privilege.');
+      onNotify(ex.vouchEarlyNetErr, 'error');
     } finally {
       setBusyKey(null);
     }
@@ -1162,14 +2054,20 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        onNotify(`Updated roles for ${u.email}: ${(data.roles || []).join(', ')}`);
+        onNotify(
+          fmt(ex.rolesUpdated, {
+            email: u.email,
+            roles: ((data.roles || []) as string[]).map((r) => translateRole(r, language)).join(', '),
+          }),
+          'success'
+        );
         await refreshProfile();
         loadAdminData();
       } else {
-        onNotify(data.error || 'Could not update user roles.');
+        onNotify(data.error || ex.rolesUpdateErr, 'error');
       }
     } catch {
-      onNotify('Network error updating user roles.');
+      onNotify(ex.rolesUpdateNetErr, 'error');
     } finally {
       setBusyKey(null);
     }
@@ -1188,14 +2086,17 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        onNotify(`Conflict resolved: ${resolution.replace('_', ' ')}.`);
+        onNotify(
+          fmt(ex.conflictResolved, { resolution: translateStatus(resolution, language) }),
+          'success'
+        );
         loadAdminData();
         if (tab === 'TAX_REPORT') loadTaxReport();
       } else {
-        onNotify(data.error || 'Could not resolve delivery conflict.');
+        onNotify(data.error || ex.conflictResolveErr, 'error');
       }
     } catch {
-      onNotify('Network error resolving delivery conflict.');
+      onNotify(ex.conflictResolveNetErr, 'error');
     } finally {
       setBusyKey(null);
     }
@@ -1384,7 +2285,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <button
               type="button"
               onClick={() => setAdminFeedback(null)}
-              aria-label="Dismiss message"
+              aria-label={t.dismissMessageAria}
               className="rounded-md p-1 opacity-70 hover:bg-black/5 hover:opacity-100"
             >
               <X className="h-3.5 w-3.5" />
@@ -1398,11 +2299,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
           <KeyRound className="h-4 w-4 shrink-0 text-[#176B52]" />
           <span className="font-semibold text-[#172B3A] break-all">
-            Active Admin: {dbUser?.email || firebaseUser.email}
+            {t.activeAdminLabel} {dbUser?.email || firebaseUser.email}
           </span>
           <span className="hidden sm:inline text-[#172B3A]/40">·</span>
           <span className="font-semibold text-[#176B52] break-all">
-            Configured Admins ({adminUsers.length}):{' '}
+            {t.configuredAdminsLabel} ({adminUsers.length}):{' '}
             {adminUsers.map((a) => a.email).join(', ') || dbUser?.email || firebaseUser.email}
           </span>
         </div>
@@ -1413,7 +2314,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-red-50 px-3 py-1 font-semibold text-red-700"
           >
             <AlertTriangle className="h-3.5 w-3.5" />
-            {disputedDeliveries.length} Frozen Escrow Dispute(s)
+            {disputedDeliveries.length} {t.frozenDisputesSuffix}
           </button>
         )}
       </div>
@@ -1523,26 +2424,26 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-[#172B3A]/75">
-                    Document Name (EN) *
+                    {ex.docNameEnLabel}
                   </label>
                   <input
                     required
                     type="text"
                     value={dtName}
                     onChange={(e) => setDtName(e.target.value)}
-                    placeholder="e.g., Commercial Trade License"
+                    placeholder={ex.docNameEnPlaceholder}
                     className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#172B3A]/75">
-                    Document Code
+                    {ex.docCodeLabel}
                   </label>
                   <input
                     type="text"
                     value={dtCode}
                     onChange={(e) => setDtCode(e.target.value.toUpperCase())}
-                    placeholder="Auto-generated if blank (e.g., TRADE_LICENSE)"
+                    placeholder={ex.docCodePlaceholder}
                     className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
                   />
                 </div>
@@ -1551,7 +2452,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-[#172B3A]/75">
-                    Document Name (አማርኛ)
+                    {ex.docNameAmLabel}
                   </label>
                   <input
                     type="text"
@@ -1563,7 +2464,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#172B3A]/75">
-                    Document Name (Afaan Oromoo)
+                    {ex.docNameOmLabel}
                   </label>
                   <input
                     type="text"
@@ -1577,13 +2478,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Default Verification Guidance
+                  {ex.defaultGuidanceLabel}
                 </label>
                 <textarea
                   rows={2}
                   value={dtDescription}
                   onChange={(e) => setDtDescription(e.target.value)}
-                  placeholder="Default instructions shown to providers when uploading this document..."
+                  placeholder={ex.defaultGuidancePlaceholder}
                   className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs"
                 />
               </div>
@@ -1596,7 +2497,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     onChange={(e) => setDtDefaultMandatory(e.target.checked)}
                     className="h-4 w-4 accent-[#176B52]"
                   />
-                  Default Mandatory
+                  {ex.defaultMandatory}
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium">
                   <input
@@ -1605,20 +2506,22 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     onChange={(e) => setDtDefaultDocNumber(e.target.checked)}
                     className="h-4 w-4 accent-[#176B52]"
                   />
-                  Default Require Document #
+                  {ex.defaultRequireDocNum}
                 </label>
               </div>
 
               {editingDocTypeId && (
                 <div>
-                  <label className="block text-xs font-medium text-[#172B3A]/75">Status</label>
+                  <label className="block text-xs font-medium text-[#172B3A]/75">
+                    {ex.statusLabel}
+                  </label>
                   <select
                     value={dtStatus}
                     onChange={(e) => setDtStatus(e.target.value as 'ACTIVE' | 'INACTIVE')}
                     className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-semibold"
                   >
-                    <option value="ACTIVE">ACTIVE (Available for Service Mapping)</option>
-                    <option value="INACTIVE">INACTIVE</option>
+                    <option value="ACTIVE">{ex.activeOptionMapping}</option>
+                    <option value="INACTIVE">{tc.inactive}</option>
                   </select>
                 </div>
               )}
@@ -1641,22 +2544,20 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <div className="flex items-center justify-between border-b border-[#172B3A]/10 pb-3">
                 <div>
                   <h2 className="font-display text-lg font-semibold text-[#172B3A]">
-                    Registered Document Type Catalog
+                    {ex.docCatalogTitle}
                   </h2>
-                  <p className="text-xs text-[#172B3A]/60">
-                    All reusable document types available to map to dynamic services.
-                  </p>
+                  <p className="text-xs text-[#172B3A]/60">{ex.docCatalogSubtitle}</p>
                 </div>
                 <span className="font-mono text-xs font-semibold text-[#176B52]">
-                  {documentTypes.filter((d) => d.status === 'ACTIVE').length} active /{' '}
-                  {documentTypes.length} total
+                  {fmt(ex.activeSlashTotal, {
+                    active: documentTypes.filter((d) => d.status === 'ACTIVE').length,
+                    total: documentTypes.length,
+                  })}
                 </span>
               </div>
 
               {documentTypes.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#172B3A]/60">
-                  No Document Types registered yet. Register your first Document Type on the left.
-                </p>
+                <p className="py-8 text-center text-xs text-[#172B3A]/60">{ex.noDocTypes}</p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {documentTypes.map((dt) => {
@@ -1687,7 +2588,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                                   : 'bg-amber-100 text-amber-900'
                               }`}
                             >
-                              {dt.status}
+                              {translateStatus(dt.status, language)}
                             </span>
                           </div>
                           <p className="text-[11px] text-[#172B3A]/65">
@@ -1695,7 +2596,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             {dt.documentNameOm || dt.documentName}
                           </p>
                           <p className="font-mono text-[10px] text-[#172B3A]/55">
-                            {dt.documentCode} · {mappedServicesCount} service(s) mapped
+                            {dt.documentCode} · {mappedServicesCount} {ex.servicesMappedSuffix}
                           </p>
                           <p className="text-[11px] text-[#172B3A]/70 line-clamp-2">
                             {dt.description}
@@ -1709,7 +2610,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             onClick={() => handleSelectDocTypeForMapping(dt.id)}
                             className="rounded border border-[#176B52]/30 bg-white px-2 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-50 disabled:opacity-40"
                           >
-                            Select to Map ↓
+                            {ex.selectToMap}
                           </button>
                           <div className="flex items-center gap-1">
                             {confirmDeleteDocTypeId === dt.id ? (
@@ -1830,25 +2731,25 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <div>
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-medium text-[#172B3A]/75">
-                    Target Dynamic Service Name
+                    {ex.targetServiceLabel}
                   </label>
                   <button
                     type="button"
                     onClick={() => setTab('CATEGORIES')}
                     className="text-[11px] font-semibold text-[#176B52] hover:underline"
                   >
-                    + Manage Service Names
+                    {ex.manageServiceNames}
                   </button>
                 </div>
                 <select
                   value={reqCategoryId}
                   disabled={editingRequirementId !== null}
-                  onChange={(e) => handleChangeReqCategory(Number(e.target.value))}
+                  onChange={(e) => handleChangeReqCategory(parseEntityId(e.target.value) as number)}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-semibold disabled:opacity-70"
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {getCategoryLabel(c, language)} ({c.status})
+                      {getCategoryLabel(c, language)} ({translateStatus(c.status, language)})
                     </option>
                   ))}
                 </select>
@@ -1856,17 +2757,17 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Registered Document Type (from Step 1)
+                  {ex.registeredDocTypeLabel}
                 </label>
                 <select
                   required={editingRequirementId === null}
                   disabled={editingRequirementId !== null}
                   value={reqDocumentTypeId || ''}
-                  onChange={(e) => handleSelectDocTypeForMapping(Number(e.target.value))}
+                  onChange={(e) => handleSelectDocTypeForMapping(parseEntityId(e.target.value) as number)}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-semibold disabled:opacity-70"
                 >
                   <option value="" disabled>
-                    Select a registered Document Type...
+                    {ex.selectRegisteredDocPlaceholder}
                   </option>
                   {documentTypes
                     .filter((d) => d.status === 'ACTIVE' || d.id === reqDocumentTypeId)
@@ -1879,7 +2780,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       return (
                         <option key={dt.id} value={dt.id} disabled={alreadyMapped}>
                           {getDocumentLabel(dt, language)} ({dt.documentCode})
-                          {alreadyMapped ? ' — Already Mapped' : ''}
+                          {alreadyMapped ? ex.alreadyMappedSuffix : ''}
                         </option>
                       );
                     })}
@@ -1888,13 +2789,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Service-Specific Verification Guidance (Optional)
+                  {ex.serviceGuidanceLabel}
                 </label>
                 <textarea
                   rows={2}
                   value={reqDescription}
                   onChange={(e) => setReqDescription(e.target.value)}
-                  placeholder="Leave blank to inherit the Document Type's default guidance..."
+                  placeholder={ex.serviceGuidancePlaceholder}
                   className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs"
                 />
               </div>
@@ -1907,7 +2808,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     onChange={(e) => setReqMandatory(e.target.checked)}
                     className="h-4 w-4 accent-[#176B52]"
                   />
-                  Mandatory for this Service
+                  {ex.mandatoryForService}
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium">
                   <input
@@ -1916,7 +2817,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     onChange={(e) => setReqDocNumber(e.target.checked)}
                     className="h-4 w-4 accent-[#176B52]"
                   />
-                  Require Document / License Number
+                  {ex.requireDocNumber}
                 </label>
               </div>
 
@@ -1942,28 +2843,24 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <div className="flex items-center justify-between border-b border-[#172B3A]/10 pb-3">
                 <div>
                   <h2 className="font-display text-lg font-semibold text-[#172B3A]">
-                    Mapped Requirements for{' '}
-                    {getCategoryLabel(
-                      categories.find((c) => c.id === reqCategoryId),
-                      language,
-                      'Selected Service'
-                    )}
+                    {fmt(ex.mappedReqsFor, {
+                      service: getCategoryLabel(
+                        categories.find((c) => c.id === reqCategoryId),
+                        language,
+                        ex.selectedServiceFallback
+                      ),
+                    })}
                   </h2>
-                  <p className="text-xs text-[#172B3A]/60">
-                    Providers onboarding under this service must upload these documents.
-                  </p>
+                  <p className="text-xs text-[#172B3A]/60">{ex.mappedReqsSubtitle}</p>
                 </div>
                 <span className="font-mono text-xs font-semibold text-[#176B52]">
-                  {selectedCategoryReqs.length} mapped
+                  {selectedCategoryReqs.length} {ex.mappedCountSuffix}
                 </span>
               </div>
 
               <div className="space-y-3">
                 {selectedCategoryReqs.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-[#172B3A]/60">
-                    No documents mapped to this service yet. Select a Document Type on the left to
-                    map it.
-                  </p>
+                  <p className="py-8 text-center text-xs text-[#172B3A]/60">{ex.noMappedReqs}</p>
                 ) : (
                   selectedCategoryReqs.map((req) => (
                     <div
@@ -1978,13 +2875,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         <p className="font-semibold text-[#172B3A]">
                           {getDocumentLabel(req, language)} ·{' '}
                           <span className="font-mono text-[11px] text-[#176B52]">
-                            {req.isMandatory ? 'MANDATORY' : 'OPTIONAL'}
+                            {req.isMandatory ? ex.mandatoryBadge : ex.optionalBadge}
                           </span>
                         </p>
                         <p className="mt-0.5 text-[#172B3A]/70">{req.description}</p>
                         <p className="mt-1 font-mono text-[10px] text-[#172B3A]/50">
-                          Code: {req.documentCode} · Doc Number:{' '}
-                          {req.requiresDocumentNumber ? 'Required' : 'Optional'}
+                          {ex.codeLabel}: {req.documentCode} · {ex.docNumberLabel}:{' '}
+                          {req.requiresDocumentNumber ? ex.requiredLabel : ex.optionalLabel}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
@@ -2049,7 +2946,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
         <div className="space-y-4">
           {providerRegs.length === 0 ? (
             <div className="rounded-2xl border border-[#172B3A]/10 bg-white p-12 text-center text-xs text-[#172B3A]/60">
-              No users have submitted self-service Provider KYC registrations yet.
+              {ex.noKycSubmissions}
             </div>
           ) : (
             providerRegs.map((reg) => {
@@ -2067,39 +2964,46 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         </span>
                         <span>·</span>
                         <span className="font-semibold text-[#176B52]">
-                          {cat?.name || `Category #${reg.serviceCategoryId}`}
+                          {getCategoryLabel(
+                            cat,
+                            language,
+                            fmt(ex.categoryFallback, { id: reg.serviceCategoryId })
+                          )}
                         </span>
                         <span>·</span>
-                        <span className="font-mono font-bold text-[#172B3A]">{reg.status}</span>
+                        <span className="font-mono font-bold text-[#172B3A]">
+                          {translateStatus(reg.status, language)}
+                        </span>
                       </div>
                       <p className="mt-1 font-mono text-xs text-[#172B3A]/70">
-                        Fayda ID: {reg.faydaIdNumber} · Phone: {reg.phoneNumber} · Alive Score:{' '}
-                        {reg.livenessScore}% ({reg.livenessPassed ? 'PASSED' : 'PENDING'})
+                        {ex.faydaIdLabel}: {reg.faydaIdNumber} · {ex.phoneLabel}: {reg.phoneNumber}{' '}
+                        · {ex.aliveScoreLabel}: {reg.livenessScore}% (
+                        {translateStatus(reg.livenessPassed ? 'PASSED' : 'PENDING', language)})
                       </p>
                       <p className="mt-1 flex items-center gap-1.5 text-xs text-[#172B3A]/70">
                         <MapPin className="h-3.5 w-3.5 text-[#176B52]" />
-                        {reg.subCity}, {reg.landmark} · GPS: {Number(reg.latitude).toFixed(5)},{' '}
+                        {reg.subCity}, {reg.landmark} · {ex.gpsLabel}: {Number(reg.latitude).toFixed(5)},{' '}
                         {Number(reg.longitude).toFixed(5)}
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] font-mono text-[#172B3A]/75">
                         {reg.vouchedByName ? (
                           <span className="rounded bg-emerald-50 px-2 py-0.5 text-[#176B52]">
-                            Peer Authenticated by: {reg.vouchedByName}{' '}
+                            {ex.peerAuthBy}: {reg.vouchedByName}{' '}
                             {reg.vouchedAt
                               ? `(${new Date(reg.vouchedAt).toLocaleDateString()})`
                               : ''}
                           </span>
                         ) : reg.status === 'PENDING_PEER_AUTH' ? (
                           <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-900">
-                            Awaiting 10-Min Peer QR Scan{' '}
+                            {ex.awaitingPeerQr}{' '}
                             {reg.qrExpiresAt
-                              ? `(Expires ${new Date(reg.qrExpiresAt).toLocaleTimeString()})`
+                              ? `(${ex.expiresLabel} ${new Date(reg.qrExpiresAt).toLocaleTimeString()})`
                               : ''}
                           </span>
                         ) : null}
                         {reg.approvedByRole && (
                           <span className="rounded bg-[#F4F6F5] px-2 py-0.5">
-                            Final Approval Role: {reg.approvedByRole}
+                            {ex.finalApprovalRole}: {translateRole(reg.approvedByRole, language)}
                           </span>
                         )}
                       </div>
@@ -2113,9 +3017,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           setReviewNoteInput((prev) => ({ ...prev, [reg.id]: e.target.value }))
                         }
                         placeholder={
-                          reg.status === 'VERIFIED'
-                            ? 'Optional revocation reason...'
-                            : 'Optional review note...'
+                          reg.status === 'VERIFIED' ? ex.optionalRevokeReason : ex.optionalReviewNote
                         }
                         className="h-9 rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                       />
@@ -2123,7 +3025,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         <>
                           <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-[#176B52]">
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            Verified Provider
+                            {ex.verifiedProvider}
                           </span>
                           <button
                             type="button"
@@ -2136,13 +3038,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             ) : (
                               <ShieldOff className="h-3.5 w-3.5" />
                             )}
-                            Revoke Authority
+                            {ex.revokeAuthority}
                           </button>
                         </>
                       ) : reg.status === 'REJECTED' || reg.status === 'REVOKED' ? (
                         <>
                           <span className="inline-flex min-h-[36px] items-center rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">
-                            {reg.status === 'REVOKED' ? 'Authority Revoked' : 'Rejected'}
+                            {reg.status === 'REVOKED' ? ex.authorityRevoked : ex.rejected}
                           </span>
                           <button
                             type="button"
@@ -2155,7 +3057,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             ) : (
                               <CheckCircle2 className="h-3.5 w-3.5" />
                             )}
-                            Re-Approve Provider
+                            {ex.reApproveProvider}
                           </button>
                         </>
                       ) : (
@@ -2171,7 +3073,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             ) : (
                               <CheckCircle2 className="h-3.5 w-3.5" />
                             )}
-                            Approve Provider
+                            {ex.approveProvider}
                           </button>
                           <button
                             type="button"
@@ -2182,7 +3084,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             {busyKey === `kyc-${reg.id}-REJECTED` && (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             )}
-                            Reject
+                            {ex.reject}
                           </button>
                         </>
                       )}
@@ -2193,14 +3095,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     {reg.faydaFrontImage && (
                       <div className="space-y-1">
                         <p className="text-[11px] font-semibold text-[#172B3A]/70">
-                          Fayda National ID Card
+                          {ex.faydaCardHeading}
                         </p>
                         <img
                           src={reg.faydaFrontImage}
-                          alt="Fayda ID"
+                          alt={ex.faydaCardHeading}
                           onClick={() =>
                             setPreviewImage({
-                              title: `${reg.fullName} — Fayda ID`,
+                              title: `${reg.fullName} — ${ex.faydaCardHeading}`,
                               url: reg.faydaFrontImage!,
                             })
                           }
@@ -2211,14 +3113,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     {reg.profilePhotoImage && (
                       <div className="space-y-1">
                         <p className="text-[11px] font-semibold text-[#172B3A]/70">
-                          Provider Portrait Photo
+                          {ex.portraitHeading}
                         </p>
                         <img
                           src={reg.profilePhotoImage}
-                          alt="Provider Portrait"
+                          alt={ex.portraitHeading}
                           onClick={() =>
                             setPreviewImage({
-                              title: `${reg.fullName} — Portrait`,
+                              title: `${reg.fullName} — ${ex.portraitHeading}`,
                               url: reg.profilePhotoImage!,
                             })
                           }
@@ -2229,14 +3131,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     {reg.livenessSelfieImage && (
                       <div className="space-y-1">
                         <p className="text-[11px] font-semibold text-[#172B3A]/70">
-                          Alive / Liveness Frame
+                          {ex.livenessHeading}
                         </p>
                         <img
                           src={reg.livenessSelfieImage}
-                          alt="Liveness Frame"
+                          alt={ex.livenessHeading}
                           onClick={() =>
                             setPreviewImage({
-                              title: `${reg.fullName} — Alive Biometric Frame`,
+                              title: `${reg.fullName} — ${ex.livenessHeading}`,
                               url: reg.livenessSelfieImage!,
                             })
                           }
@@ -2248,7 +3150,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-[#172B3A]">
-                      Submitted Service Documents ({reg.documents?.length || 0})
+                      {ex.submittedDocsHeading} ({reg.documents?.length || 0})
                     </p>
                     <div className="grid gap-3 sm:grid-cols-3">
                       {(reg.documents || []).map((doc) => (
@@ -2272,7 +3174,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             className="inline-flex items-center gap-1 rounded border border-[#172B3A]/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#176B52]"
                           >
                             <FileText className="h-3 w-3" />
-                            Inspect
+                            {ex.inspect}
                           </button>
                         </div>
                       ))}
@@ -2291,7 +3193,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           <div className="rounded-2xl border border-[#172B3A]/10 bg-white overflow-hidden">
             <div className="border-b border-[#172B3A]/10 px-5 py-4">
               <h2 className="font-display text-base font-semibold text-[#172B3A]">
-                Business Verification Queue
+                {ex.bizQueueTitle}
               </h2>
             </div>
 
@@ -2306,10 +3208,12 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         {b.subCity} · {b.landmark}
                       </p>
                     </div>
-                    <span className="font-semibold text-[#176B52]">{b.verificationStatus}</span>
+                    <span className="font-semibold text-[#176B52]">
+                      {translateStatus(b.verificationStatus, language)}
+                    </span>
                   </div>
                   <p className="font-mono text-[11px] text-[#172B3A]/75">
-                    {b.licenseNumber} {b.tinNumber ? `· TIN ${b.tinNumber}` : ''} ·{' '}
+                    {b.licenseNumber} {b.tinNumber ? `· ${ex.tinLabel} ${b.tinNumber}` : ''} ·{' '}
                     {Number(b.latitude).toFixed(4)}, {Number(b.longitude).toFixed(4)}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -2317,7 +3221,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       <>
                         <span className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#176B52]/30 bg-emerald-50 px-3 py-1.5 font-semibold text-[#176B52]">
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Approved
+                          {ex.approved}
                         </span>
                         <button
                           type="button"
@@ -2330,7 +3234,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           ) : (
                             <ShieldOff className="h-3.5 w-3.5" />
                           )}
-                          Revoke Authority
+                          {ex.revokeAuthority}
                         </button>
                       </>
                     ) : b.verificationStatus === 'REJECTED' ||
@@ -2345,7 +3249,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         {busyKey === `biz-${b.id}-APPROVED` && (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         )}
-                        Re-Approve
+                        {ex.reApprove}
                       </button>
                     ) : (
                       <>
@@ -2358,7 +3262,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           {busyKey === `biz-${b.id}-APPROVED` && (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           )}
-                          Approve
+                          {ex.approve}
                         </button>
                         <button
                           type="button"
@@ -2369,7 +3273,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           {busyKey === `biz-${b.id}-REJECTED` && (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           )}
-                          Reject
+                          {ex.reject}
                         </button>
                       </>
                     )}
@@ -2383,10 +3287,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Business & Sub-City</th>
-                    <th className="px-4 py-3 font-semibold">License · TIN · GPS</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 font-semibold text-right">Moderation</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thBizSubCity}</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thLicenseTinGps}</th>
+                    <th className="px-4 py-3 font-semibold">{ex.statusLabel}</th>
+                    <th className="px-4 py-3 font-semibold text-right">{ex.thModeration}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#172B3A]/10">
@@ -2400,21 +3304,21 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       </td>
                       <td className="px-4 py-3 font-mono">
                         <p>
-                          {b.licenseNumber} {b.tinNumber ? `· TIN ${b.tinNumber}` : ''}
+                          {b.licenseNumber} {b.tinNumber ? `· ${ex.tinLabel} ${b.tinNumber}` : ''}
                         </p>
                         <p className="text-[11px] text-[#172B3A]/55">
                           {Number(b.latitude).toFixed(4)}, {Number(b.longitude).toFixed(4)}
                         </p>
                       </td>
                       <td className="px-4 py-3 font-semibold text-[#176B52]">
-                        {b.verificationStatus}
+                        {translateStatus(b.verificationStatus, language)}
                       </td>
                       <td className="px-4 py-3 text-right space-x-2">
                         {b.verificationStatus === 'APPROVED' ? (
                           <>
                             <span className="inline-flex items-center gap-1 rounded-md border border-[#176B52]/30 bg-emerald-50 px-2.5 py-1 font-semibold text-[#176B52]">
                               <CheckCircle2 className="h-3.5 w-3.5" />
-                              Approved
+                              {ex.approved}
                             </span>
                             <button
                               type="button"
@@ -2427,7 +3331,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               ) : (
                                 <ShieldOff className="h-3.5 w-3.5" />
                               )}
-                              Revoke Authority
+                              {ex.revokeAuthority}
                             </button>
                           </>
                         ) : b.verificationStatus === 'REJECTED' ||
@@ -2442,7 +3346,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             {busyKey === `biz-${b.id}-APPROVED` && (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             )}
-                            Re-Approve
+                            {ex.reApprove}
                           </button>
                         ) : (
                           <>
@@ -2455,7 +3359,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               {busyKey === `biz-${b.id}-APPROVED` && (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               )}
-                              Approve
+                              {ex.approve}
                             </button>
                             <button
                               type="button"
@@ -2466,7 +3370,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               {busyKey === `biz-${b.id}-REJECTED` && (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               )}
-                              Reject
+                              {ex.reject}
                             </button>
                           </>
                         )}
@@ -2482,12 +3386,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <div className="border-b border-[#172B3A]/10 px-5 py-4 flex items-center justify-between">
               <div>
                 <h2 className="font-display text-base font-semibold text-[#172B3A]">
-                  Platform Users, Roles & Peer QR Exemptions
+                  {ex.usersTitle}
                 </h2>
-                <p className="text-xs text-[#172B3A]/60">
-                  Configure roles (Provider, Delivery Partner, Peer Voucher, Provider Approver,
-                  Admin) and exceptional 1-month tenure bypass for QR authentication.
-                </p>
+                <p className="text-xs text-[#172B3A]/60">{ex.usersSubtitle}</p>
               </div>
               <ShieldCheck className="h-5 w-5 text-[#176B52]" />
             </div>
@@ -2505,11 +3406,12 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         <p className="text-[#172B3A]/60 break-all">{u.email}</p>
                       </div>
                       <span className="shrink-0 font-mono text-[11px] font-bold text-[#176B52]">
-                        {u.accountStatus}
+                        {translateStatus(u.accountStatus, language)}
                       </span>
                     </div>
                     <p className="font-mono text-[11px] text-[#172B3A]/70">
-                      KYC: {u.providerVerificationStatus} · Liveness: {u.livenessStatus}
+                      {ex.kycLabel}: {translateStatus(u.providerVerificationStatus, language)} ·{' '}
+                      {ex.livenessLabel}: {translateStatus(u.livenessStatus, language)}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {(
@@ -2542,7 +3444,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               <Loader2 className="h-3 w-3 animate-spin" />
                             )}
                             {active ? '✓ ' : '+ '}
-                            {r.replace('_', ' ')}
+                            {translateRole(r, language)}
                           </button>
                         );
                       })}
@@ -2561,7 +3463,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         {busyKey === `user-vouch-${u.id}` && (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         )}
-                        {u.canVouchEarly ? '✓ Early Vouch' : 'Early Vouch'}
+                        {u.canVouchEarly ? ex.earlyVouchChecked : ex.earlyVouch}
                       </button>
                       <button
                         type="button"
@@ -2572,7 +3474,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         {busyKey === `user-admin-${u.id}` && (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         )}
-                        {u.isAdmin ? 'Revoke Admin' : 'Make Admin'}
+                        {u.isAdmin ? ex.revokeAdmin : ex.makeAdmin}
                       </button>
                       <button
                         type="button"
@@ -2583,7 +3485,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         {busyKey === `user-status-${u.id}` && (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         )}
-                        {u.accountStatus === 'ACTIVE' ? 'Suspend' : 'Restore'}
+                        {u.accountStatus === 'ACTIVE' ? ex.suspend : ex.restore}
                       </button>
                     </div>
                   </div>
@@ -2596,11 +3498,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <table className="w-full min-w-[880px] text-left text-xs">
                 <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Name & Email</th>
-                    <th className="px-4 py-3 font-semibold">Roles & QR Governance</th>
-                    <th className="px-4 py-3 font-semibold">Provider KYC / Liveness</th>
-                    <th className="px-4 py-3 font-semibold">Account Status</th>
-                    <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thNameEmail}</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thRolesQr}</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thKycLiveness}</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thAccountStatus}</th>
+                    <th className="px-4 py-3 font-semibold text-right">{ex.thActions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#172B3A]/10">
@@ -2616,11 +3518,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         <td className="px-4 py-3 text-[#172B3A]/75 space-y-1.5">
                           <p className="font-semibold text-[#176B52]">
                             {isProtectedSuper
-                              ? 'SUPER ADMIN'
+                              ? ex.superAdminLabel
                               : u.isAdmin
-                                ? 'ADMIN USER'
-                                : 'Standard User'}
-                            {u.canVouchEarly ? ' · 1-Mo QR Bypass' : ''}
+                                ? ex.adminUserLabel
+                                : ex.standardUserLabel}
+                            {u.canVouchEarly ? ` · ${ex.oneMoQrBypass}` : ''}
                           </p>
                           <div className="flex flex-wrap gap-1.5">
                             {(
@@ -2653,16 +3555,19 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                                     <Loader2 className="h-2.5 w-2.5 animate-spin" />
                                   )}
                                   {active ? '✓ ' : '+ '}
-                                  {r.replace('_', ' ')}
+                                  {translateRole(r, language)}
                                 </button>
                               );
                             })}
                           </div>
                         </td>
                         <td className="px-4 py-3 font-mono text-[11px]">
-                          {u.providerVerificationStatus} · Liveness: {u.livenessStatus}
+                          {translateStatus(u.providerVerificationStatus, language)} ·{' '}
+                          {ex.livenessLabel}: {translateStatus(u.livenessStatus, language)}
                         </td>
-                        <td className="px-4 py-3 font-semibold">{u.accountStatus}</td>
+                        <td className="px-4 py-3 font-semibold">
+                          {translateStatus(u.accountStatus, language)}
+                        </td>
                         <td className="px-4 py-3 text-right">
                           <div className="flex flex-wrap justify-end gap-1.5">
                             <button
@@ -2678,7 +3583,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               {busyKey === `user-vouch-${u.id}` && (
                                 <Loader2 className="h-3 w-3 animate-spin" />
                               )}
-                              {u.canVouchEarly ? '✓ Early Vouch' : 'Allow Early Vouch'}
+                              {u.canVouchEarly ? ex.earlyVouchChecked : ex.allowEarlyVouch}
                             </button>
                             <button
                               type="button"
@@ -2691,7 +3596,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               {busyKey === `user-admin-${u.id}` && (
                                 <Loader2 className="h-3 w-3 animate-spin" />
                               )}
-                              {u.isAdmin ? 'Revoke Admin' : 'Make Admin'}
+                              {u.isAdmin ? ex.revokeAdmin : ex.makeAdmin}
                             </button>
                             <button
                               type="button"
@@ -2704,7 +3609,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               {busyKey === `user-status-${u.id}` && (
                                 <Loader2 className="h-3 w-3 animate-spin" />
                               )}
-                              {u.accountStatus === 'ACTIVE' ? 'Suspend' : 'Restore'}
+                              {u.accountStatus === 'ACTIVE' ? ex.suspend : ex.restore}
                             </button>
                           </div>
                         </td>
@@ -2755,14 +3660,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-[#172B3A]/75">
-                Service Name (English) *
+                {ex.serviceNameEnLabel}
               </label>
               <input
                 required
                 type="text"
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
-                placeholder="e.g., Shops & Retail, Water Delivery, Veterinary Clinic"
+                placeholder={ex.serviceNameEnPlaceholder}
                 className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
               />
             </div>
@@ -2770,25 +3675,25 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Service Name (አማርኛ)
+                  {ex.serviceNameAmLabel}
                 </label>
                 <input
                   type="text"
                   value={catNameAm}
                   onChange={(e) => setCatNameAm(e.target.value)}
-                  placeholder="e.g., ሱቆች እና ችርቻሮ"
+                  placeholder="ሱቆች እና ችርቻሮ"
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Service Name (Afaan Oromoo)
+                  {ex.serviceNameOmLabel}
                 </label>
                 <input
                   type="text"
                   value={catNameOm}
                   onChange={(e) => setCatNameOm(e.target.value)}
-                  placeholder="e.g., Suuqiiwwanii fi Daldala"
+                  placeholder="Suuqiiwwanii fi Daldala"
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                 />
               </div>
@@ -2796,13 +3701,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-[#172B3A]/75">
-                Service Description
+                {ex.serviceDescLabel}
               </label>
               <textarea
                 rows={2}
                 value={catDescription}
                 onChange={(e) => setCatDescription(e.target.value)}
-                placeholder="Brief summary of providers and offerings in this service..."
+                placeholder={ex.serviceDescPlaceholder}
                 className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-3 py-2 text-xs"
               />
             </div>
@@ -2810,7 +3715,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Dynamic Service Code / Type
+                  {ex.dynamicServiceTypeLabel}
                 </label>
                 <input
                   type="text"
@@ -2835,21 +3740,21 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Default Workflow / Listing Mode
+                  {ex.defaultWorkflowLabel}
                 </label>
                 <select
                   value={catDefaultListingType}
                   onChange={(e) => setCatDefaultListingType(e.target.value)}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-2 text-xs font-semibold"
                 >
-                  <option value="PRODUCT">PRODUCT (Cart / Retail Checkout)</option>
-                  <option value="FOOD">FOOD (Menu / Prep Time Order)</option>
-                  <option value="SERVICE">SERVICE (Quote / On-Site Booking)</option>
-                  <option value="RENTAL">RENTAL (Date Range Reservation)</option>
-                  <option value="JOB">JOB (Recruitment & Application)</option>
-                  <option value="HEALTHCARE">HEALTHCARE (Clinic / Pharmacy Booking)</option>
-                  <option value="EDUCATION">EDUCATION (Training / Event Seat)</option>
-                  <option value="TRANSPORT">TRANSPORT (Courier / Driver Dispatch)</option>
+                  <option value="PRODUCT">PRODUCT ({lvTypes.PRODUCT})</option>
+                  <option value="FOOD">FOOD ({lvTypes.FOOD})</option>
+                  <option value="SERVICE">SERVICE ({lvTypes.SERVICE})</option>
+                  <option value="RENTAL">RENTAL ({lvTypes.RENTAL})</option>
+                  <option value="JOB">JOB ({lvTypes.JOB})</option>
+                  <option value="HEALTHCARE">HEALTHCARE ({lvTypes.HEALTHCARE})</option>
+                  <option value="EDUCATION">EDUCATION ({lvTypes.EDUCATION})</option>
+                  <option value="TRANSPORT">TRANSPORT ({lvTypes.TRANSPORT})</option>
                 </select>
               </div>
             </div>
@@ -2857,7 +3762,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Commission %
+                  {ex.commissionPctLabel}
                 </label>
                 <input
                   type="number"
@@ -2871,7 +3776,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Min Price (ETB)
+                  {ex.minPriceEtbLabel}
                 </label>
                 <input
                   type="number"
@@ -2883,7 +3788,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Display Order
+                  {ex.displayOrderLabel}
                 </label>
                 <input
                   type="number"
@@ -2903,7 +3808,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                   onChange={(e) => setCatRequiresVerification(e.target.checked)}
                   className="h-4 w-4 accent-[#176B52]"
                 />
-                Require KYC & Document Verification
+                {ex.requireKycDocs}
               </label>
 
               {editingCategoryId && (
@@ -2912,8 +3817,8 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                   onChange={(e) => setCatStatus(e.target.value as 'ACTIVE' | 'INACTIVE')}
                   className="h-9 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-2.5 text-xs font-semibold"
                 >
-                  <option value="ACTIVE">ACTIVE</option>
-                  <option value="INACTIVE">INACTIVE</option>
+                  <option value="ACTIVE">{tc.active}</option>
+                  <option value="INACTIVE">{tc.inactive}</option>
                 </select>
               )}
             </div>
@@ -2936,11 +3841,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <div className="flex items-center justify-between border-b border-[#172B3A]/10 px-5 py-4">
               <div>
                 <h3 className="font-display text-base font-semibold text-[#172B3A]">
-                  Registered Dynamic Services ({categories.length})
+                  {ex.registeredDynamicServices} ({categories.length})
                 </h3>
-                <p className="text-xs text-[#172B3A]/60">
-                  Rename services, map documents, or toggle availability without static presets.
-                </p>
+                <p className="text-xs text-[#172B3A]/60">{ex.registeredDynamicServicesSub}</p>
               </div>
             </div>
 
@@ -2970,12 +3873,12 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             : 'bg-amber-100 text-amber-900'
                         }`}
                       >
-                        {c.status}
+                        {translateStatus(c.status, language)}
                       </span>
                     </div>
                     <p className="font-mono text-[11px] text-[#172B3A]/65">
                       {c.categoryType} → {c.defaultListingType || 'SERVICE'} · {c.commissionRate}%
-                      · {formatEtb(c.minPriceEtb)} · {mappedDocs} doc(s)
+                      · {formatEtb(c.minPriceEtb)} · {mappedDocs} {ex.docsSuffix}
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -2986,14 +3889,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         }}
                         className="rounded border border-[#176B52]/30 px-2.5 py-1 text-[11px] font-semibold text-[#176B52]"
                       >
-                        Map Docs
+                        {ex.mapDocs}
                       </button>
                       <button
                         type="button"
                         onClick={() => startEditCategory(c)}
                         className="rounded border border-[#172B3A]/15 px-2.5 py-1 text-[11px] font-semibold text-[#172B3A]"
                       >
-                        Edit
+                        {tc.edit}
                       </button>
                       <button
                         type="button"
@@ -3004,7 +3907,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         {busyKey === `cat-toggle-${c.id}` && (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         )}
-                        {isActive ? 'Deactivate' : 'Activate'}
+                        {isActive ? ex.deactivate : ex.activate}
                       </button>
                       {confirmDeleteCategoryId === c.id ? (
                         <>
@@ -3051,11 +3954,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <table className="w-full min-w-[720px] text-left text-xs">
                 <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Service Name (EN / AM / OM)</th>
-                    <th className="px-4 py-3 font-semibold">Type & Mode</th>
-                    <th className="px-4 py-3 font-semibold">Fee / Min</th>
-                    <th className="px-4 py-3 font-semibold">Docs / Status</th>
-                    <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thServiceNames}</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thTypeMode}</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thFeeMin}</th>
+                    <th className="px-4 py-3 font-semibold">{ex.thDocsStatus}</th>
+                    <th className="px-4 py-3 font-semibold text-right">{ex.thActions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#172B3A]/10">
@@ -3088,7 +3991,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           <p className="text-[#172B3A]/60">{formatEtb(c.minPriceEtb)}</p>
                         </td>
                         <td className="px-4 py-3 font-mono text-[11px]">
-                          <p>{mappedDocs} doc(s)</p>
+                          <p>
+                            {mappedDocs} {ex.docsSuffix}
+                          </p>
                           <span
                             className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
                               isActive
@@ -3096,7 +4001,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                                 : 'bg-amber-100 text-amber-900'
                             }`}
                           >
-                            {c.status}
+                            {translateStatus(c.status, language)}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -3109,7 +4014,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                               }}
                               className="rounded border border-[#176B52]/30 px-2 py-1 text-[11px] font-semibold text-[#176B52] hover:bg-emerald-50"
                             >
-                              Map Docs
+                              {ex.mapDocs}
                             </button>
                             {confirmDeleteCategoryId === c.id ? (
                               <>
@@ -3189,18 +4094,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6"
           >
             <h2 className="font-display text-lg font-semibold text-[#172B3A]">
-              Pricing, Commission, Delivery Radius &amp; Fee Rules
+              {ex.policyFormTitle}
             </h2>
-            <p className="text-xs text-[#172B3A]/65">
-              Admin-only configuration. Platform commission applies to new orders, bookings, and
-              deliveries (per-category overrides can also be set in the Categories tab, and the
-              collection account is configured below). Commission rates and totals remain hidden
-              from customers and service providers.
-            </p>
+            <p className="text-xs text-[#172B3A]/65">{ex.policyFormDesc}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Default Platform Commission (%)
+                  {ex.defaultCommPctLabel}
                 </label>
                 <input
                   type="number"
@@ -3211,13 +4111,12 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                   onChange={(e) => setDefaultCommissionPercent(Number(e.target.value))}
                   className="mt-1 h-10 w-full rounded-lg border border-[#176B52]/35 bg-emerald-50/30 px-3 font-mono text-xs font-semibold"
                 />
-                <p className="mt-1 text-[11px] text-[#172B3A]/60">
-                  Fallback rate (0–50%) used when a category has no custom override and for
-                  deliveries/rides.
-                </p>
+                <p className="mt-1 text-[11px] text-[#172B3A]/60">{ex.defaultCommPctHint}</p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#172B3A]/75">VAT Rate (%)</label>
+                <label className="block text-xs font-medium text-[#172B3A]/75">
+                  {ex.vatRateLabel}
+                </label>
                 <input
                   type="number"
                   value={taxRate}
@@ -3227,7 +4126,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Delivery Match Radius (km)
+                  {ex.deliveryMatchRadiusLabel}
                 </label>
                 <input
                   type="number"
@@ -3241,7 +4140,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Delivery Base Fee (ETB)
+                  {ex.deliveryBaseFeeLabel}
                 </label>
                 <input
                   type="number"
@@ -3252,7 +4151,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Delivery Per-km (ETB)
+                  {ex.deliveryPerKmLabel}
                 </label>
                 <input
                   type="number"
@@ -3263,7 +4162,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Ride Base Fare (ETB)
+                  {ex.rideBaseFareLabel}
                 </label>
                 <input
                   type="number"
@@ -3274,7 +4173,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Ride Per-km (ETB)
+                  {ex.ridePerKmLabel}
                 </label>
                 <input
                   type="number"
@@ -3292,8 +4191,8 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 className="h-4 w-4 accent-[#176B52]"
               />
               <span>
-                Also apply <strong>{defaultCommissionPercent}%</strong> commission rate to all existing
-                service categories on save
+                {ex.applyCommAllPrefix} <strong>{defaultCommissionPercent}%</strong>{' '}
+                {ex.applyCommAllSuffix}
               </span>
             </label>
             <button
@@ -3312,18 +4211,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             className="space-y-4 rounded-2xl border border-[#172B3A]/10 bg-white p-4 sm:p-6"
           >
             <h2 className="font-display text-lg font-semibold text-[#172B3A]">
-              Peer QR Authentication & Approver Role Governance
+              {ex.govFormTitle}
             </h2>
-            <p className="text-xs text-[#172B3A]/65">
-              Control who can scan 10-minute Peer QR codes to authenticate new service providers
-              (requiring 1-month tenure unless granted an exceptional role) and who performs final
-              role-based KYC approval.
-            </p>
+            <p className="text-xs text-[#172B3A]/65">{ex.govFormDesc}</p>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Minimum Account Age to Vouch (Days)
+                  {ex.minAgeDaysLabel}
                 </label>
                 <input
                   type="number"
@@ -3336,7 +4231,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  QR Token Expiry (Minutes)
+                  {ex.qrExpiryMinLabel}
                 </label>
                 <input
                   type="number"
@@ -3356,13 +4251,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 onChange={(e) => setRequirePeerQrAfterFirstProvider(e.target.checked)}
                 className="h-4 w-4 accent-[#176B52]"
               />
-              Require Peer QR Vouching after First Provider Bootstrap
+              {ex.requirePeerQrLabel}
             </label>
 
             <div className="space-y-2 border-t border-[#172B3A]/10 pt-3">
-              <p className="text-xs font-semibold text-[#172B3A]">
-                Roles Permitted to Scan Peer QR Codes
-              </p>
+              <p className="text-xs font-semibold text-[#172B3A]">{ex.rolesPermittedQr}</p>
               <div className="flex flex-wrap gap-2">
                 {ALL_PLATFORM_ROLES.map((r) => (
                   <label
@@ -3377,7 +4270,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       }
                       className="accent-[#176B52]"
                     />
-                    {r}
+                    {translateRole(r, language)}
                   </label>
                 ))}
               </div>
@@ -3385,7 +4278,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#172B3A]">
-                Exceptional Voucher Roles (Bypass {minAccountAgeDays}-Day Age Rule)
+                {fmt(ex.exceptionalVoucherRolesLabel, { days: minAccountAgeDays })}
               </p>
               <div className="flex flex-wrap gap-2">
                 {ALL_PLATFORM_ROLES.map((r) => (
@@ -3401,16 +4294,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       }
                       className="accent-[#176B52]"
                     />
-                    {r}
+                    {translateRole(r, language)}
                   </label>
                 ))}
               </div>
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-[#172B3A]">
-                Roles Authorized for Final Provider KYC Approval
-              </p>
+              <p className="text-xs font-semibold text-[#172B3A]">{ex.rolesAuthorizedApprove}</p>
               <div className="flex flex-wrap gap-2">
                 {ALL_PLATFORM_ROLES.map((r) => (
                   <label
@@ -3425,7 +4316,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       }
                       className="accent-[#176B52]"
                     />
-                    {r}
+                    {translateRole(r, language)}
                   </label>
                 ))}
               </div>
@@ -3450,13 +4341,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <div>
                 <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#172B3A]">
                   <Landmark className="h-5 w-5 text-[#176B52]" />
-                  Single Platform Commission Collection Account (Chapa &amp; Payo)
+                  {ex.commAcctTitle}
                 </h2>
-                <p className="mt-1 text-xs text-[#172B3A]/65">
-                  All platform commission across every merchant order, service booking, and delivery
-                  routes into this single centralized account while service providers collect their
-                  net sales in their own accounts.
-                </p>
+                <p className="mt-1 text-xs text-[#172B3A]/65">{ex.commAcctDesc}</p>
               </div>
               <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
                 <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -3468,7 +4355,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     }
                     className="h-4 w-4 accent-[#176B52]"
                   />
-                  Chapa Enabled
+                  {ex.chapaEnabled}
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1.5">
                   <input
@@ -3479,7 +4366,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     }
                     className="h-4 w-4 accent-[#176B52]"
                   />
-                  Payo Enabled
+                  {ex.payoEnabled}
                 </label>
               </div>
             </div>
@@ -3487,7 +4374,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Commission Account Holder
+                  {ex.commHolderLabel}
                 </label>
                 <input
                   required
@@ -3501,7 +4388,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Ethiopian Settlement Bank
+                  {ex.settlementBankLabel}
                 </label>
                 <select
                   value={commAcct.bankCode}
@@ -3531,7 +4418,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Central Commission Account Number
+                  {ex.centralCommAcctLabel}
                 </label>
                 <input
                   required
@@ -3545,7 +4432,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Telebirr Commission Wallet
+                  {ex.telebirrWalletLabel}
                 </label>
                 <input
                   type="tel"
@@ -3559,7 +4446,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Chapa Settlement Label
+                  {ex.chapaLabelField}
                 </label>
                 <input
                   type="text"
@@ -3572,7 +4459,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Payo Pool Account Handle
+                  {ex.payoHandleField}
                 </label>
                 <input
                   type="text"
@@ -3604,12 +4491,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <div>
                 <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#172B3A]">
                   <Route className="h-5 w-5 text-[#176B52]" />
-                  Smart Group Delivery Policy (Same Road / Corridor Batching)
+                  {ex.groupPolicyTitle}
                 </h2>
-                <p className="mt-1 text-xs text-[#172B3A]/65">
-                  Configure grouping radius, road-network detour ratio, waiting time before automatic
-                  dispatch, and fair fee distribution rule across Ethiopia corridors.
-                </p>
+                <p className="mt-1 text-xs text-[#172B3A]/65">{ex.groupPolicyDesc}</p>
               </div>
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#176B52]/25 bg-emerald-50/60 px-3 py-2 text-xs font-semibold text-[#176B52]">
                 <input
@@ -3618,14 +4502,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                   onChange={(e) => setGrpEnabled(e.target.checked)}
                   className="h-4 w-4 accent-[#176B52]"
                 />
-                Group Delivery Enabled
+                {ex.groupEnabledLabel}
               </label>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Max Grouping Radius (km)
+                  {ex.maxGroupingRadiusLabel}
                 </label>
                 <input
                   type="number"
@@ -3639,7 +4523,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Max Road Detour Ratio
+                  {ex.maxDetourRatioLabel}
                 </label>
                 <input
                   type="number"
@@ -3653,7 +4537,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Max Orders / Batch
+                  {ex.maxOrdersBatchLabel}
                 </label>
                 <input
                   type="number"
@@ -3666,7 +4550,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Max Wait Window (min)
+                  {ex.maxWaitWindowLabel}
                 </label>
                 <input
                   type="number"
@@ -3679,21 +4563,25 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Fee Sharing Rule
+                  {ex.feeSharingRuleLabel}
                 </label>
                 <select
                   value={grpFeeRule}
                   onChange={(e) => setGrpFeeRule(e.target.value)}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-medium"
                 >
-                  <option value="EQUAL_SPLIT">Equal Split</option>
-                  <option value="DISTANCE_WEIGHTED">Distance Weighted</option>
-                  <option value="BASE_PLUS_MARGINAL">Base + Marginal</option>
+                  <option value="EQUAL_SPLIT">{translateStatus('EQUAL_SPLIT', language)}</option>
+                  <option value="DISTANCE_WEIGHTED">
+                    {translateStatus('DISTANCE_WEIGHTED', language)}
+                  </option>
+                  <option value="BASE_PLUS_MARGINAL">
+                    {translateStatus('BASE_PLUS_MARGINAL', language)}
+                  </option>
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Route Discount Factor
+                  {ex.routeDiscountFactorLabel}
                 </label>
                 <input
                   type="number"
@@ -3707,7 +4595,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Min Customer Savings (%)
+                  {ex.minCustomerSavingsLabel}
                 </label>
                 <input
                   type="number"
@@ -3720,13 +4608,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                  Eligible Sub-Cities (Optional CSV)
+                  {ex.eligibleSubCitiesLabel}
                 </label>
                 <input
                   type="text"
                   value={grpEligibleZonesText}
                   onChange={(e) => setGrpEligibleZonesText(e.target.value)}
-                  placeholder="All if empty (e.g. Bole, Yeka)"
+                  placeholder={ex.eligibleSubCitiesPlaceholder}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                 />
               </div>
@@ -3734,13 +4622,13 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-[#172B3A]/75">
-                Eligible Roads / Corridors (Optional comma-separated; leave empty for all roads)
+                {ex.eligibleRoadsLabel}
               </label>
               <input
                 type="text"
                 value={grpEligibleRoadsText}
                 onChange={(e) => setGrpEligibleRoadsText(e.target.value)}
-                placeholder="e.g. Bole Road, Churchill Avenue, Ring Road"
+                placeholder={ex.eligibleRoadsPlaceholder}
                 className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
               />
             </div>
@@ -3784,20 +4672,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             </div>
 
             {deliveryGroups.length === 0 ? (
-              <p className="py-8 text-center text-xs text-[#172B3A]/60">
-                No grouped delivery batches created yet.
-              </p>
+              <p className="py-8 text-center text-xs text-[#172B3A]/60">{ex.noGroupedBatches}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[780px] text-left text-xs">
                   <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                     <tr>
-                      <th className="px-3 py-2.5 font-semibold">Batch &amp; Status</th>
-                      <th className="px-3 py-2.5 font-semibold">Road Corridor</th>
-                      <th className="px-3 py-2.5 font-semibold">Stops</th>
-                      <th className="px-3 py-2.5 font-semibold">Combined Fee / Saved</th>
-                      <th className="px-3 py-2.5 font-semibold">Partner</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">Action</th>
+                      <th className="px-3 py-2.5 font-semibold">{ex.thBatchStatus}</th>
+                      <th className="px-3 py-2.5 font-semibold">{ex.thRoadCorridor}</th>
+                      <th className="px-3 py-2.5 font-semibold">{ex.thStops}</th>
+                      <th className="px-3 py-2.5 font-semibold">{ex.thCombinedFeeSaved}</th>
+                      <th className="px-3 py-2.5 font-semibold">{ex.thPartner}</th>
+                      <th className="px-3 py-2.5 text-right font-semibold">{ex.thAction}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#172B3A]/10">
@@ -3806,7 +4692,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         <td className="px-3 py-2.5">
                           <p className="font-mono font-bold text-[#172B3A]">{g.groupCode}</p>
                           <p className="text-[11px] font-semibold text-[#176B52]">
-                            {g.status.replace(/_/g, ' ')}
+                            {translateStatus(g.status, language)}
                           </p>
                         </td>
                         <td className="px-3 py-2.5">
@@ -3823,11 +4709,11 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             {formatEtb(g.combinedRouteFee || 0)}
                           </p>
                           <p className="text-[11px] text-[#176B52]">
-                            Saved {formatEtb(g.totalSavingsEtb || 0)}
+                            {ex.savedPrefix} {formatEtb(g.totalSavingsEtb || 0)}
                           </p>
                         </td>
                         <td className="px-3 py-2.5 text-[11px]">
-                          {g.driverName || 'Unassigned'}
+                          {g.driverName || t.unassigned}
                         </td>
                         <td className="px-3 py-2.5 text-right">
                           {g.status === 'FORMING' ? (
@@ -3876,7 +4762,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#172B3A]/15 px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-60"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loadingTax ? 'animate-spin' : ''}`} />
-                  {loadingTax ? 'Refreshing...' : t.refreshReport}
+                  {loadingTax ? ex.refreshingBtn : t.refreshReport}
                 </button>
                 <button
                   type="button"
@@ -3901,7 +4787,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             {/* Tax Filters */}
             <div className="grid gap-3 sm:grid-cols-4 print:hidden">
               <div>
-                <label className="block text-[11px] font-medium text-[#172B3A]/65">From Date</label>
+                <label className="block text-[11px] font-medium text-[#172B3A]/65">
+                  {t.fromDate}
+                </label>
                 <input
                   type="date"
                   value={taxFromDate}
@@ -3910,7 +4798,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-[#172B3A]/65">To Date</label>
+                <label className="block text-[11px] font-medium text-[#172B3A]/65">
+                  {t.toDate}
+                </label>
                 <input
                   type="date"
                   value={taxToDate}
@@ -3920,35 +4810,35 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-[#172B3A]/65">
-                  Payment Channel
+                  {t.paymentChannel}
                 </label>
                 <select
                   value={taxPaymentFilter}
                   onChange={(e) => setTaxPaymentFilter(e.target.value)}
                   className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-2.5 text-xs"
                 >
-                  <option value="ALL">All Payment Methods</option>
-                  <option value="CHAPA">Chapa Split Pay</option>
-                  <option value="PAYO">Payo Direct Transfer</option>
-                  <option value="TELEBIRR">Telebirr (Digital)</option>
-                  <option value="CBE_BIRR">CBE Birr (Digital)</option>
-                  <option value="DIGITAL_BANK">Digital Bank</option>
-                  <option value="CASH">Cash (Tracked)</option>
+                  <option value="ALL">{t.allPaymentMethods}</option>
+                  <option value="CHAPA">{translateStatus('CHAPA', language)}</option>
+                  <option value="PAYO">{translateStatus('PAYO', language)}</option>
+                  <option value="TELEBIRR">{translateStatus('TELEBIRR', language)}</option>
+                  <option value="CBE_BIRR">{translateStatus('CBE_BIRR', language)}</option>
+                  <option value="DIGITAL_BANK">{translateStatus('DIGITAL_BANK', language)}</option>
+                  <option value="CASH">{translateStatus('CASH', language)}</option>
                 </select>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-[#172B3A]/65">
-                  Taxpayer / Business
+                  {t.taxpayerBusiness}
                 </label>
                 <select
                   value={taxBusinessFilter}
                   onChange={(e) => setTaxBusinessFilter(e.target.value)}
                   className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-2.5 text-xs"
                 >
-                  <option value="ALL">All Registered Businesses & Couriers</option>
+                  <option value="ALL">{t.allTaxpayers}</option>
                   {businesses.map((b) => (
                     <option key={b.id} value={String(b.id)}>
-                      {b.businessName} {b.tinNumber ? `(TIN ${b.tinNumber})` : ''}
+                      {b.businessName} {b.tinNumber ? `(${ex.tinLabel} ${b.tinNumber})` : ''}
                     </option>
                   ))}
                 </select>
@@ -3958,7 +4848,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             {loadingTax && !taxReport ? (
               <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#172B3A]/65">
                 <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
-                <span>Aggregating government tax ledger...</span>
+                <span>{t.aggregatingTaxLedger}</span>
               </div>
             ) : (
               taxReport && (
@@ -4003,7 +4893,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         {formatEtb(taxReport.summary.escrowHeldTotalEtb)}
                       </p>
                       <p className="font-mono text-[11px] font-semibold text-red-700">
-                        Disputes: {taxReport.summary.activeDisputeCount}
+                        {ex.disputesColon} {taxReport.summary.activeDisputeCount}
                       </p>
                     </div>
                   </div>
@@ -4013,31 +4903,31 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     <div className="rounded-xl border border-[#176B52]/20 bg-emerald-50/30 p-4 flex flex-wrap justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-semibold text-[#176B52] break-words">
-                          Digital Payments (Chapa / Payo / Telebirr / CBE / Bank)
+                          {ex.digitalPaymentsTitle}
                         </p>
                         <p className="text-[#172B3A]/65">
-                          Gross Traceable Volume: {formatEtb(taxReport.summary.digitalGrossEtb)}
+                          {ex.grossTraceableVol} {formatEtb(taxReport.summary.digitalGrossEtb)}
                         </p>
                         <p className="mt-0.5 font-mono text-[11px] text-[#176B52] break-words">
-                          Chapa: {formatEtb(taxReport.summary.chapaGrossEtb || 0)} · Payo:{' '}
+                          {translateStatus('CHAPA', language)}:{' '}
+                          {formatEtb(taxReport.summary.chapaGrossEtb || 0)} ·{' '}
+                          {translateStatus('PAYO', language)}:{' '}
                           {formatEtb(taxReport.summary.payoGrossEtb || 0)}
                         </p>
                       </div>
                       <p className="font-mono font-bold text-[#176B52] tabular-nums shrink-0">
-                        {taxReport.summary.digitalComplianceRatePercent}% Traceable
+                        {taxReport.summary.digitalComplianceRatePercent}% {ex.traceableSuffix}
                       </p>
                     </div>
                     <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 flex flex-wrap justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-semibold text-amber-900">
-                          Cash / COD Declared Transactions
-                        </p>
+                        <p className="font-semibold text-amber-900">{ex.cashCodTitle}</p>
                         <p className="text-[#172B3A]/65">
-                          Gross Cash Volume: {formatEtb(taxReport.summary.cashGrossEtb)}
+                          {ex.grossCashVol} {formatEtb(taxReport.summary.cashGrossEtb)}
                         </p>
                       </div>
                       <p className="font-mono font-bold text-amber-900 tabular-nums shrink-0">
-                        Commission: {formatEtb(taxReport.summary.totalPlatformCommissionEtb)}
+                        {ex.commissionPrefix} {formatEtb(taxReport.summary.totalPlatformCommissionEtb)}
                       </p>
                     </div>
                   </div>
@@ -4053,9 +4943,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               {t.disputesQueueTitle} ({disputedDeliveries.length})
             </h3>
             {disputedDeliveries.length === 0 ? (
-              <p className="text-xs text-[#172B3A]/60">
-                No frozen delivery or conflict disputes currently pending investigation.
-              </p>
+              <p className="text-xs text-[#172B3A]/60">{t.noFrozenDisputes}</p>
             ) : (
               <div className="space-y-4">
                 {disputedDeliveries.map((d) => (
@@ -4070,28 +4958,31 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         </p>
                         <div className="flex flex-wrap gap-2 text-[11px] font-mono">
                           <span className="rounded bg-red-100 px-2 py-0.5 font-semibold text-red-800">
-                            Category: {d.conflictCategory || 'HANDOVER_DISPUTE'}
+                            {ex.categoryColon}{' '}
+                            {translateStatus(d.conflictCategory || 'HANDOVER_DISPUTE', language)}
                           </span>
                           <span className="rounded bg-white px-2 py-0.5 font-semibold text-[#172B3A]">
-                            Raised By: {d.conflictRaisedByRole || 'PARTY'}
+                            {ex.raisedByColon}{' '}
+                            {translateRole(d.conflictRaisedByRole || 'PARTY', language)}
                           </span>
                           <span className="rounded bg-white px-2 py-0.5 font-semibold text-[#176B52]">
-                            Status: {d.conflictStatus || 'OPEN'}
+                            {ex.statusColon} {translateStatus(d.conflictStatus || 'OPEN', language)}
                           </span>
                         </div>
                       </div>
                       <div className="font-mono font-bold text-red-800">
-                        Escrow Frozen: {formatEtb(d.escrowAmount || d.totalFee)} · Value:{' '}
-                        {formatEtb(d.declaredValue || 0)}
+                        {ex.escrowFrozenColon} {formatEtb(d.escrowAmount || d.totalFee)} ·{' '}
+                        {ex.valueColon} {formatEtb(d.declaredValue || 0)}
                       </div>
                     </div>
 
                     <p className="text-red-900">
-                      <strong>Claim:</strong> {d.disputeReason || 'Dispute reported'}
+                      <strong>{ex.claimColon}</strong>{' '}
+                      {d.disputeReason || ex.disputeReportedFallback}
                     </p>
                     {d.conflictCounterStatement && (
                       <p className="rounded-lg border border-[#172B3A]/15 bg-white p-2.5 text-[#172B3A]">
-                        <strong>Opposing Counter-Statement:</strong> {d.conflictCounterStatement}
+                        <strong>{ex.counterStatementColon}</strong> {d.conflictCounterStatement}
                       </p>
                     )}
 
@@ -4102,7 +4993,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         onChange={(e) =>
                           setConflictNotes((prev) => ({ ...prev, [d.id]: e.target.value }))
                         }
-                        placeholder="Optional investigation resolution note..."
+                        placeholder={ex.conflictNotePlaceholder}
                         className="h-10 flex-1 rounded-lg border border-[#172B3A]/15 bg-white px-3 text-xs"
                       />
                       <div className="flex flex-wrap gap-2">
@@ -4137,7 +5028,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           {busyKey === `conflict-${d.id}-SPLIT_SETTLEMENT` && (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           )}
-                          Split Settlement
+                          {ex.splitSettlementBtn}
                         </button>
                         <button
                           type="button"
@@ -4148,7 +5039,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                           {busyKey === `conflict-${d.id}-REASSIGN_DRIVER` && (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           )}
-                          Reassign Driver
+                          {ex.reassignDriverBtn}
                         </button>
                       </div>
                     </div>
@@ -4170,9 +5061,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               {/* Mobile Cards (< md) */}
               <div className="divide-y divide-[#172B3A]/10 md:hidden">
                 {taxReport.taxpayers.length === 0 ? (
-                  <p className="p-6 text-center text-xs text-[#172B3A]/60">
-                    No taxable transactions matched the selected filters.
-                  </p>
+                  <p className="p-6 text-center text-xs text-[#172B3A]/60">{ex.noTaxableTx}</p>
                 ) : (
                   taxReport.taxpayers.map((tp, idx) => (
                     <div key={`mtp-${idx}`} className="p-4 space-y-1.5 text-xs">
@@ -4183,8 +5072,8 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         </span>
                       </div>
                       <p className="font-mono text-[11px] text-[#172B3A]/65">
-                        TIN: {tp.tinNumber || 'PENDING-TIN'} · {tp.transactionCount} tx · Base:{' '}
-                        {formatEtb(tp.taxableAmount)}
+                        {ex.tinLabel}: {tp.tinNumber || 'PENDING-TIN'} · {tp.transactionCount}{' '}
+                        {ex.txShort} · {ex.baseColon} {formatEtb(tp.taxableAmount)}
                       </p>
                     </div>
                   ))
@@ -4196,20 +5085,20 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 <table className="w-full min-w-[820px] text-left text-xs">
                   <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Taxpayer / Entity</th>
-                      <th className="px-4 py-3 font-semibold">TIN & Trade License</th>
-                      <th className="px-4 py-3 font-semibold text-right">Tx Count</th>
-                      <th className="px-4 py-3 font-semibold text-right">Taxable Base</th>
-                      <th className="px-4 py-3 font-semibold text-right">VAT (15%)</th>
-                      <th className="px-4 py-3 font-semibold text-right">WHT (2%)</th>
-                      <th className="px-4 py-3 font-semibold text-right">Total Tax Due</th>
+                      <th className="px-4 py-3 font-semibold">{ex.thTaxpayerEntity}</th>
+                      <th className="px-4 py-3 font-semibold">{ex.thTinLicense}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{ex.thTxCount}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{ex.thTaxableBase}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{ex.thVat15}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{ex.thWht2}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{ex.thTotalTaxDue}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#172B3A]/10">
                     {taxReport.taxpayers.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-4 py-8 text-center text-[#172B3A]/60">
-                          No taxable transactions matched the selected filters.
+                          {ex.noTaxableTx}
                         </td>
                       </tr>
                     ) : (
@@ -4220,7 +5109,9 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                             <p className="text-[#172B3A]/60">{tp.subCity}</p>
                           </td>
                           <td className="px-4 py-3 font-mono text-[11px]">
-                            <p>TIN: {tp.tinNumber || 'PENDING-TIN'}</p>
+                            <p>
+                              {ex.tinLabel}: {tp.tinNumber || 'PENDING-TIN'}
+                            </p>
                             <p className="text-[#172B3A]/55">{tp.licenseNumber}</p>
                           </td>
                           <td className="px-4 py-3 text-right font-mono tabular-nums">
@@ -4269,10 +5160,12 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                       </span>
                     </div>
                     <p className="text-[#172B3A]/80 break-words">
-                      {row.businessName} · {row.transactionType} · {row.paymentMethod}
+                      {row.businessName} · {translateStatus(row.transactionType, language)} ·{' '}
+                      {translateStatus(row.paymentMethod, language)}
                     </p>
                     <p className="font-mono text-[11px] text-[#172B3A]/60 break-words">
-                      Base: {formatEtb(row.taxableAmount)} · VAT: {formatEtb(row.vatAmount)}
+                      {ex.baseColon} {formatEtb(row.taxableAmount)} · {ex.thVatShort}:{' '}
+                      {formatEtb(row.vatAmount)}
                     </p>
                   </div>
                 ))}
@@ -4283,14 +5176,14 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                 <table className="w-full min-w-[900px] text-left text-xs">
                   <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Fiscal Receipt</th>
-                      <th className="px-4 py-3 font-semibold">Tx Ref & Source</th>
-                      <th className="px-4 py-3 font-semibold">Taxpayer / TIN</th>
-                      <th className="px-4 py-3 font-semibold">Payment &amp; Split Accounts</th>
-                      <th className="px-4 py-3 font-semibold text-right">Taxable</th>
-                      <th className="px-4 py-3 font-semibold text-right">VAT 15%</th>
-                      <th className="px-4 py-3 font-semibold text-right">WHT 2%</th>
-                      <th className="px-4 py-3 font-semibold text-right">Total Tax</th>
+                      <th className="px-4 py-3 font-semibold">{ex.thFiscalReceipt}</th>
+                      <th className="px-4 py-3 font-semibold">{ex.thTxRefSource}</th>
+                      <th className="px-4 py-3 font-semibold">{ex.thTaxpayerTin}</th>
+                      <th className="px-4 py-3 font-semibold">{ex.thPaymentSplit}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{ex.thTaxable}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{ex.thVatShort}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{ex.thWhtShort}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{ex.thTotalTax}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#172B3A]/10">
@@ -4302,26 +5195,28 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                         </td>
                         <td className="px-4 py-3 font-mono text-[11px]">
                           <p>{row.transactionRef}</p>
-                          <p className="text-[#172B3A]/55">{row.transactionType}</p>
+                          <p className="text-[#172B3A]/55">
+                            {translateStatus(row.transactionType, language)}
+                          </p>
                         </td>
                         <td className="px-4 py-3">
                           <p className="font-medium text-[#172B3A]">{row.businessName}</p>
                           <p className="font-mono text-[10px] text-[#172B3A]/55">
-                            TIN: {row.tinNumber || 'Platform'}
+                            {ex.tinLabel}: {row.tinNumber || ex.platformFallback}
                           </p>
                         </td>
                         <td className="px-4 py-3 font-mono text-[11px]">
                           <p className="font-semibold text-[#172B3A]">
-                            {row.gateway || row.paymentMethod}
+                            {translateStatus(row.gateway || row.paymentMethod, language)}
                           </p>
                           {row.providerPayoutAccount && (
                             <p className="text-[10px] text-[#176B52] truncate max-w-[200px]">
-                              Provider: {row.providerPayoutAccount}
+                              {ex.providerColon} {row.providerPayoutAccount}
                             </p>
                           )}
                           {row.platformCommissionAccount && (
                             <p className="text-[10px] text-[#172B3A]/55 truncate max-w-[200px]">
-                              Comm: {row.platformCommissionAccount}
+                              {ex.commColon} {row.platformCommissionAccount}
                             </p>
                           )}
                         </td>
@@ -4356,13 +5251,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           </div>
           <div className="divide-y divide-[#172B3A]/10 md:hidden">
             {auditLogs.length === 0 ? (
-              <p className="px-4 py-10 text-center text-xs text-[#172B3A]/60">
-                {language === 'am'
-                  ? 'እስካሁን ምንም የኦዲት መዝገብ የለም።'
-                  : language === 'om'
-                    ? 'Hanga ammaatti galmeen ooditii hin jiru.'
-                    : 'No audit actions logged yet.'}
-              </p>
+              <p className="px-4 py-10 text-center text-xs text-[#172B3A]/60">{t.noAuditLogs}</p>
             ) : (
               auditLogs.map((log) => (
                 <div key={`maudit-${log.id}`} className="p-4 space-y-1.5 text-xs">
@@ -4386,17 +5275,17 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
             <table className="w-full min-w-[720px] text-left text-xs">
               <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Timestamp</th>
-                  <th className="px-4 py-3 font-semibold">Action</th>
-                  <th className="px-4 py-3 font-semibold">Entity</th>
-                  <th className="px-4 py-3 font-semibold">Details</th>
+                  <th className="px-4 py-3 font-semibold">{ex.thTimestamp}</th>
+                  <th className="px-4 py-3 font-semibold">{ex.thAction}</th>
+                  <th className="px-4 py-3 font-semibold">{ex.thEntity}</th>
+                  <th className="px-4 py-3 font-semibold">{ex.thDetails}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#172B3A]/10">
                 {auditLogs.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-4 py-10 text-center text-[#172B3A]/60">
-                      No audit actions logged yet.
+                      {t.noAuditLogs}
                     </td>
                   </tr>
                 ) : (
@@ -4431,7 +5320,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
               <button
                 type="button"
                 onClick={() => setPreviewImage(null)}
-                aria-label="Close image preview"
+                aria-label={ex.closePreviewAria}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-[#F4F6F5]"
               >
                 <X className="h-4 w-4" />

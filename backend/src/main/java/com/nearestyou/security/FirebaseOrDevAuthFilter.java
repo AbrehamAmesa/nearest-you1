@@ -77,7 +77,11 @@ public class FirebaseOrDevAuthFilter extends OncePerRequestFilter {
                 return;
             }
             resolvedAccount.setLastSeenAt(Instant.now());
-            userSyncService.touchUserPresence(resolvedAccount.getUid(), false);
+            try {
+                userSyncService.touchUserPresence(resolvedAccount.getUid(), false);
+            } catch (Exception ex) {
+                log.debug("Non-fatal presence update skipped for {}: {}", resolvedAccount.getUid(), ex.getMessage());
+            }
             UserPrincipal principal = new UserPrincipal(resolvedAccount);
             var authentication = new UsernamePasswordAuthenticationToken(
                     principal, null, principal.authorities());

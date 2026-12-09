@@ -99,6 +99,34 @@ class AppState extends ChangeNotifier {
       gpsLng ?? detectedLocation?.lng ?? AppConfig.addisCenterLng;
   bool get hasExactGps => gpsLat != null && gpsLng != null;
 
+  List<String> get availableSubCities {
+    final active = knownLocations.where((k) => k.active).toList();
+    if (active.isEmpty) return AppConfig.addisSubCities;
+    final addis = active
+        .where((k) => k.city.toLowerCase().contains('addis'))
+        .toList();
+    final source = addis.isNotEmpty ? addis : active;
+    final seen = <String>{};
+    final result = <String>[];
+    for (final loc in source) {
+      final sc = loc.subCity.trim();
+      if (sc.isNotEmpty && seen.add(sc)) {
+        result.add(sc);
+      }
+    }
+    return result.isEmpty ? AppConfig.addisSubCities : result;
+  }
+
+  ({double lat, double lng})? coordsForSubCity(String subCity) {
+    final norm = subCity.trim().toLowerCase();
+    for (final loc in knownLocations) {
+      if (loc.active && loc.subCity.trim().toLowerCase() == norm) {
+        return (lat: loc.latitude, lng: loc.longitude);
+      }
+    }
+    return null;
+  }
+
   List<Listing> get recentlyViewedListings {
     final result = <Listing>[];
     for (final id in recentlyViewedIds) {

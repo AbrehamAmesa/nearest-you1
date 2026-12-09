@@ -1396,6 +1396,7 @@ function NearestYouWorkspace() {
               businesses={businesses}
               listings={listings}
               governance={governance}
+              knownLocations={knownLocations}
               language={language}
               initialTab={businessInitialTab}
               requestedTab={businessNav.tab}
@@ -1540,6 +1541,7 @@ function NearestYouWorkspace() {
             reviews={reviews}
             userLat={detectedLocation.lat}
             userLng={detectedLocation.lng}
+            language={language}
             initialEditMode={listingInitialEditMode}
             onClose={() => {
               setSelectedListing(null);
@@ -1605,6 +1607,7 @@ function NearestYouWorkspace() {
         <AuthModal
           language={language}
           defaultSubCity={profileSubCity}
+          knownLocations={knownLocations}
           onNotify={notify}
         />
 
@@ -1614,6 +1617,7 @@ function NearestYouWorkspace() {
             onClose={() => setAccountOpen(false)}
             language={language}
             selectedSubCity={profileSubCity}
+            knownLocations={knownLocations}
             onChangeLanguage={handleChangeLanguage}
             onChangeSubCity={setProfileSubCity}
             onOpenProviderKyc={() => {
@@ -1630,6 +1634,7 @@ function NearestYouWorkspace() {
             open={jobSeekerModalOpen}
             categories={categories}
             detectedLocation={detectedLocation}
+            knownLocations={knownLocations}
             language={language}
             onClose={() => setJobSeekerModalOpen(false)}
             onSuccess={() => loadCatalog()}
@@ -1644,6 +1649,7 @@ function NearestYouWorkspace() {
         {paymentTargets.length > 0 && (
           <PaymentGatewayModal
             targets={paymentTargets}
+            language={language}
             onClose={() => setPaymentTargets([])}
             onPaymentSettled={(tx) => {
               setPaymentRefreshSignal((n) => n + 1);
@@ -1671,6 +1677,7 @@ function NearestYouWorkspace() {
         {Boolean(inspectPaymentModal) && (
           <PaymentDetailsModal
             open={Boolean(inspectPaymentModal)}
+            language={language}
             transaction={inspectPaymentModal?.transaction}
             txRef={inspectPaymentModal?.txRef}
             viewerRole={inspectPaymentModal?.viewerRole || 'RECEIVER'}

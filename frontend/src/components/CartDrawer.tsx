@@ -53,16 +53,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const { firebaseUser, openAuthModal, authFetch } = useAuth();
   const t = TRANSLATIONS[language].cart;
   const tc = TRANSLATIONS[language].common;
+  const mainRoadLabel =
+    language === 'am' ? 'ዋና መንገድ አቅራቢያ' : language === 'om' ? 'Daandii Guddaa Bira' : 'Near Main Road';
+  const minUnit = language === 'am' ? 'ደቂቃ' : language === 'om' ? 'daq' : 'min';
   const [fulfillmentType, setFulfillmentType] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY');
   const [deliveryMode, setDeliveryMode] = useState<'STANDARD' | 'GROUP'>('STANDARD');
-  const [deliveryAddress, setDeliveryAddress] = useState(`${subCityName || 'Addis Ababa'}, Near Main Road`);
+  const [deliveryAddress, setDeliveryAddress] = useState(`${subCityName || 'Addis Ababa'}, ${mainRoadLabel}`);
   const [addressTouched, setAddressTouched] = useState(false);
 
   React.useEffect(() => {
     if (!addressTouched && subCityName) {
-      setDeliveryAddress(`${subCityName}, Near Main Road`);
+      setDeliveryAddress(`${subCityName}, ${mainRoadLabel}`);
     }
-  }, [subCityName, addressTouched]);
+  }, [subCityName, addressTouched, mainRoadLabel]);
   const [paymentMethod, setPaymentMethod] = useState<
     'CHAPA' | 'PAYO' | 'TELEBIRR' | 'CBE_BIRR' | 'BANK_TRANSFER' | 'CASH'
   >('CHAPA');
@@ -354,12 +357,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       return;
     }
     if (anyGroupNeedsDeliveryAddress && !deliveryAddress.trim()) {
-      setErrorMsg('Please provide your Addis Ababa delivery landmark or street address.');
+      setErrorMsg(
+        language === 'am'
+          ? 'እባክዎ የመላኪያ መለያ ምልክት ወይም የመንገድ አድራሻ ያስገቡ።'
+          : language === 'om'
+            ? 'Maaloo mallattoo iddoo ykn teessoo daandii ergaa galchaa.'
+            : 'Please provide your Addis Ababa delivery landmark or street address.'
+      );
       return;
     }
 
     setSubmitting(true);
     try {
+      const pickupAtPrefix =
+        language === 'am' ? 'መውሰጃ ቦታ፡' : language === 'om' ? 'Bakka Fudhannaa:' : 'Pickup at';
       const payload = {
         paymentMethod,
         groups: vendorGroups.map((g) => ({
@@ -368,7 +379,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           fulfillmentType: g.effectiveFulfillment,
           deliveryAddress:
             g.effectiveFulfillment === 'PICKUP'
-              ? `Pickup at ${g.business.landmark}, ${g.business.subCity}`
+              ? `${pickupAtPrefix} ${g.business.landmark}, ${g.business.subCity}`
               : deliveryAddress,
           deliveryFee: g.deliveryFee,
           distanceKm: g.distanceKm,
@@ -396,14 +407,29 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Checkout failed.');
+        throw new Error(
+          data.error ||
+            (language === 'am'
+              ? 'ክፍያው እና ትዕዛዙ አልተሳካም።'
+              : language === 'om'
+                ? 'Kaffaltii fi ajajni hin milkoofne.'
+                : 'Checkout failed.')
+        );
       }
       const createdOrders: OrderRecord[] = Array.isArray(data.orders) ? data.orders : [];
       onClearCart();
       onOrderSuccess(createdOrders);
       onClose();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to complete checkout.');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : language === 'am'
+            ? 'ትዕዛዙን ማጠናቀቅ አልተቻለም።'
+            : language === 'om'
+              ? 'Ajaja xumuruun hin danda’amne.'
+              : 'Unable to complete checkout.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -524,7 +550,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           </div>
                           <p className="mt-0.5 text-[11px] text-[#172B3A]/65">
                             {t.directSingleTrip} · ~
-                            {aggregatedQuoteSummary.firstEligible?.standardEstimatedMinutes || 25} min
+                            {aggregatedQuoteSummary.firstEligible?.standardEstimatedMinutes || 25} {minUnit}
                           </p>
                         </button>
 
@@ -549,7 +575,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           </div>
                           <p className="mt-0.5 text-[11px] text-[#172B3A]/75">
                             {aggregatedQuoteSummary.savingsSum > 0
-                              ? `${formatEtb(aggregatedQuoteSummary.savingsSum)} · ~${aggregatedQuoteSummary.firstEligible?.estimatedDeliveryMinutes || 35} min`
+                              ? `${formatEtb(aggregatedQuoteSummary.savingsSum)} · ~${aggregatedQuoteSummary.firstEligible?.estimatedDeliveryMinutes || 35} ${minUnit}`
                               : t.sharedSameRoad}
                           </p>
                         </button>
@@ -561,7 +587,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             <Clock className="h-3.5 w-3.5 text-[#176B52]" />
                             {aggregatedQuoteSummary.firstEligible.matchedExistingGroup
                               ? `${t.joiningBatch} ${aggregatedQuoteSummary.firstEligible.matchingGroupCode} · ${aggregatedQuoteSummary.firstEligible.roadName}`
-                              : `${t.newBatch} · ${aggregatedQuoteSummary.firstEligible.roadName} · max ${aggregatedQuoteSummary.firstEligible.maxWaitMinutes || groupDeliveryPolicy?.maxWaitMinutes || 12}m`}
+                              : `${t.newBatch} · ${aggregatedQuoteSummary.firstEligible.roadName} · ${language === 'am' ? 'ከፍተኛ' : language === 'om' ? 'olaanaa' : 'max'} ${aggregatedQuoteSummary.firstEligible.maxWaitMinutes || groupDeliveryPolicy?.maxWaitMinutes || 12} ${minUnit}`}
                           </span>
                           <span className="font-mono font-semibold text-[#176B52] tabular-nums">
                             {aggregatedQuoteSummary.firstEligible.savingsPercent}% {t.lowerFee}
@@ -585,7 +611,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           {getPublicProviderLabel(group.items[0]?.listing, group.business)}
                         </h3>
                         <p className="text-xs text-[#172B3A]/60">
-                          {group.business.subCity} · {group.distanceKm} km away
+                          {group.business.subCity} · {group.distanceKm} {TRANSLATIONS[language].discover.kmAway}
                         </p>
                       </div>
                       <span className="font-mono text-xs font-medium tabular-nums text-[#176B52]">
@@ -612,7 +638,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onUpdateQty(item.listing.id, -1)}
-                                aria-label="Decrease quantity"
+                                aria-label={language === 'am' ? 'መጠን ቀንስ' : language === 'om' ? 'Baay’ina hir’isi' : 'Decrease quantity'}
                                 className="flex h-10 w-10 items-center justify-center rounded-md border border-[#172B3A]/15 bg-white text-[#172B3A] hover:bg-[#F4F6F5]"
                               >
                                 <Minus className="h-3.5 w-3.5" />
@@ -623,7 +649,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onUpdateQty(item.listing.id, 1)}
-                                aria-label="Increase quantity"
+                                aria-label={language === 'am' ? 'መጠን ጨምር' : language === 'om' ? 'Baay’ina dabali' : 'Increase quantity'}
                                 className="flex h-10 w-10 items-center justify-center rounded-md border border-[#172B3A]/15 bg-white text-[#172B3A] hover:bg-[#F4F6F5]"
                               >
                                 <Plus className="h-3.5 w-3.5" />
@@ -631,7 +657,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onRemoveItem(item.listing.id)}
-                                aria-label="Remove item"
+                                aria-label={tc.remove}
                                 className="ml-0.5 flex h-10 w-10 items-center justify-center rounded-md text-[#172B3A]/45 hover:bg-red-50 hover:text-red-600"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -662,7 +688,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             ? group.deliveryCoveredByProvider
                               ? `${group.distanceKm} km · ${t.providerCovered} (0–${group.freeDeliveryMaxKm} km)`
                               : group.usingGroupDelivery
-                                ? `${group.distanceKm} km · ${t.groupRoadShare} (${group.groupQuote?.roadName || 'Corridor'})`
+                                ? `${group.distanceKm} km · ${t.groupRoadShare} (${group.groupQuote?.roadName || (language === 'am' ? 'መስመር' : language === 'om' ? 'Daandii' : 'Corridor')})`
                                 : group.freeDeliveryMaxKm > 0
                                   ? `${group.distanceKm} km · ${group.freeDeliveryMaxKm} km (${t.beyondFreeKm})`
                                   : `${group.distanceKm} km`
@@ -724,16 +750,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <p>
                         <strong className="text-[#172B3A]">{t.acceptanceTime}</strong>{' '}
                         {group.isFoodOrder
-                          ? `${t.foodRequestNote} (~${group.estimatedReadyMinutes}m / ~${group.estimatedDeliveryMinutes}m)`
+                          ? `${t.foodRequestNote} (~${group.estimatedReadyMinutes} ${minUnit} / ~${group.estimatedDeliveryMinutes} ${minUnit})`
                           : group.immediateAcceptance
-                            ? `${t.immediateAcceptNote} (~${group.estimatedReadyMinutes}m / ~${group.estimatedDeliveryMinutes}m)`
-                            : `${t.orderRequestNote} (~${group.estimatedReadyMinutes}m / ~${group.estimatedDeliveryMinutes}m)`}
+                            ? `${t.immediateAcceptNote} (~${group.estimatedReadyMinutes} ${minUnit} / ~${group.estimatedDeliveryMinutes} ${minUnit})`
+                            : `${t.orderRequestNote} (~${group.estimatedReadyMinutes} ${minUnit} / ~${group.estimatedDeliveryMinutes} ${minUnit})`}
                       </p>
                       <p>
                         <strong className="text-[#172B3A]">{t.returnLossLabel}</strong>{' '}
                         {group.returnPolicy.returnable ? (
                           <>
-                            {t.returnableWithin} {group.returnPolicy.returnWindowDays}d.{' '}
+                            {t.returnableWithin} {group.returnPolicy.returnWindowDays}{' '}
+                            {language === 'am' ? 'ቀን' : language === 'om' ? 'g' : 'd'}.{' '}
                             <span className="font-mono tabular-nums">
                               {t.itemLoss}: {formatEtb(group.returnLoss.itemLossEtb)} ·{' '}
                               {group.effectiveFulfillment === 'DELIVERY'

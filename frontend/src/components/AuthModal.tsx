@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Loader2, Lock, Mail, MapPin, Phone, User as UserIcon, X } from 'lucide-react';
+import type { KnownLocationRecord } from '../types/nearestyou.ts';
 import { useAuth } from '../context/AuthContext.tsx';
-import { ADDIS_SUB_CITIES } from '../utils/geo.ts';
+import { extractSubCitiesFromKnownLocations } from '../utils/geo.ts';
 import type { AppLanguage } from '../utils/i18n.ts';
 
 interface AuthModalProps {
   language: AppLanguage;
   defaultSubCity: string;
+  knownLocations?: KnownLocationRecord[];
   onNotify: (msg: string) => void;
 }
 
@@ -34,6 +36,25 @@ const AUTH_COPY: Record<
     orDivider: string;
     noAccountPrompt: string;
     hasAccountPrompt: string;
+    errEmailPass: string;
+    errFullName: string;
+    errEmail: string;
+    errPassLen: string;
+    errPassMatch: string;
+    errResetEmail: string;
+    welcomeBackPrefix: string;
+    accountCreatedPrefix: string;
+    resetSentPrefix: string;
+    signedInAsPrefix: string;
+    closeAria: string;
+    hidePasswordAria: string;
+    showPasswordAria: string;
+    sendingLink: string;
+    signingIn: string;
+    creatingAccount: string;
+    minCharsPlaceholder: string;
+    repeatPasswordPlaceholder: string;
+    locationSubheader: string;
   }
 > = {
   en: {
@@ -58,6 +79,25 @@ const AUTH_COPY: Record<
     orDivider: 'or',
     noAccountPrompt: "Don't have an account?",
     hasAccountPrompt: 'Already have an account?',
+    errEmailPass: 'Please enter your email and password.',
+    errFullName: 'Please enter your full name.',
+    errEmail: 'Please enter a valid email address.',
+    errPassLen: 'Password must be at least 6 characters long.',
+    errPassMatch: 'Passwords do not match.',
+    errResetEmail: 'Enter your account email to receive a password reset link.',
+    welcomeBackPrefix: 'Welcome back',
+    accountCreatedPrefix: 'Account created for',
+    resetSentPrefix: 'Password reset link sent to',
+    signedInAsPrefix: 'Signed in as',
+    closeAria: 'Close authentication modal',
+    hidePasswordAria: 'Hide password',
+    showPasswordAria: 'Show password',
+    sendingLink: 'Sending link...',
+    signingIn: 'Signing in...',
+    creatingAccount: 'Creating account...',
+    minCharsPlaceholder: 'Min 6 chars',
+    repeatPasswordPlaceholder: 'Repeat password',
+    locationSubheader: 'Nearest You · Addis Ababa, Ethiopia',
   },
   am: {
     signInTitle: 'ወደ Nearest You ይግቡ',
@@ -81,6 +121,25 @@ const AUTH_COPY: Record<
     orDivider: 'ወይም',
     noAccountPrompt: 'መለያ የለዎትም?',
     hasAccountPrompt: 'መለያ አለዎት?',
+    errEmailPass: 'እባክዎ ኢሜይልዎን እና የይለፍ ቃልዎን ያስገቡ።',
+    errFullName: 'እባክዎ ሙሉ ስምዎን ያስገቡ።',
+    errEmail: 'እባክዎ ትክክለኛ ኢሜይል አድራሻ ያስገቡ።',
+    errPassLen: 'የይለፍ ቃል ቢያንስ 6 ቁምፊዎች መሆን አለበት።',
+    errPassMatch: 'የይለፍ ቃሎቹ አይዛመዱም።',
+    errResetEmail: 'የዳግም ማስጀመሪያ ሊንክ ለመቀበል የመለያዎን ኢሜይል ያስገቡ።',
+    welcomeBackPrefix: 'እንኳን ደህና መጡ',
+    accountCreatedPrefix: 'መለያ ተፈጥሯል ለ',
+    resetSentPrefix: 'የዳግም ማስጀመሪያ ሊንክ ተልኳል ወደ',
+    signedInAsPrefix: 'ገብተዋል እንደ',
+    closeAria: 'የመግቢያ መስኮቱን ዝጋ',
+    hidePasswordAria: 'የይለፍ ቃል ደብቅ',
+    showPasswordAria: 'የይለፍ ቃል አሳይ',
+    sendingLink: 'ሊንክ በመላክ ላይ...',
+    signingIn: 'በመግባት ላይ...',
+    creatingAccount: 'መለያ በመፍጠር ላይ...',
+    minCharsPlaceholder: 'ቢያንስ 6 ቁምፊዎች',
+    repeatPasswordPlaceholder: 'የይለፍ ቃል ይድገሙ',
+    locationSubheader: 'Nearest You · አዲስ አበባ፣ ኢትዮጵያ',
   },
   om: {
     signInTitle: 'Gara Nearest You Seenaa',
@@ -104,14 +163,35 @@ const AUTH_COPY: Record<
     orDivider: 'ykn',
     noAccountPrompt: 'Akkaawuntii hin qabduu?',
     hasAccountPrompt: 'Duraan akkaawuntii qabdaa?',
+    errEmailPass: 'Maaloo iimeeyilii fi jecha darbii keessan galchaa.',
+    errFullName: 'Maaloo maqaa guutuu keessan galchaa.',
+    errEmail: 'Maaloo teessoo iimeeyilii sirrii galchaa.',
+    errPassLen: 'Jechi darbii yoo xiqqaate arfii 6 qabaachuu qaba.',
+    errPassMatch: 'Jechi darbii wal hin simne.',
+    errResetEmail: 'Liinkii haaromsaa argachuuf iimeeyilii akkaawuntii galchaa.',
+    welcomeBackPrefix: 'Baga nagaan deebitan',
+    accountCreatedPrefix: 'Akkaawuntiin uumameef',
+    resetSentPrefix: 'Liinkiin haaromsaa ergameera gara',
+    signedInAsPrefix: 'Seentaniittu akka',
+    closeAria: 'Foddaa seenumsaa cufi',
+    hidePasswordAria: 'Jecha darbii dhoksi',
+    showPasswordAria: 'Jecha darbii agarsiisi',
+    sendingLink: 'Liinkii ergaa jira...',
+    signingIn: 'Seenaa jira...',
+    creatingAccount: 'Akkaawuntii uumaa jira...',
+    minCharsPlaceholder: 'Yoo xiqqaate arfii 6',
+    repeatPasswordPlaceholder: 'Jecha darbii irra deebi’i',
+    locationSubheader: 'Nearest You · Finfinnee, Itoophiyaa',
   },
 };
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   language,
   defaultSubCity,
+  knownLocations,
   onNotify,
 }) => {
+  const subCities = useMemo(() => extractSubCitiesFromKnownLocations(knownLocations), [knownLocations]);
   const {
     authModalMode,
     openAuthModal,
@@ -171,14 +251,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     setLocalError(null);
     if (!email.trim() || !password) {
-      setLocalError('Please enter your email and password.');
+      setLocalError(copy.errEmailPass);
       return;
     }
     setSubmitting(true);
     try {
       const user = await signInWithEmail(email, password);
       if (user) {
-        onNotify(`Welcome back, ${user.displayName || user.email || 'User'}.`);
+        onNotify(`${copy.welcomeBackPrefix}, ${user.displayName || user.email || ''}.`);
         setPassword('');
       }
     } finally {
@@ -190,23 +270,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     setLocalError(null);
     if (!fullName.trim()) {
-      setLocalError('Please enter your full name.');
+      setLocalError(copy.errFullName);
       return;
     }
     if (!email.trim()) {
-      setLocalError('Please enter a valid email address.');
+      setLocalError(copy.errEmail);
       return;
     }
     if (password.length < 6) {
-      setLocalError('Password must be at least 6 characters long.');
+      setLocalError(copy.errPassLen);
       return;
     }
     if (password !== confirmPassword) {
-      setLocalError('Passwords do not match.');
+      setLocalError(copy.errPassMatch);
       return;
     }
 
-    const sc = ADDIS_SUB_CITIES.find((c) => c.name === subCity) || ADDIS_SUB_CITIES[0];
+    const sc = subCities.find((c) => c.name === subCity) || subCities[0];
     setSubmitting(true);
     try {
       const user = await signUpWithEmail({
@@ -220,7 +300,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         preferredLanguage: language,
       });
       if (user) {
-        onNotify(`Account created for ${fullName.trim()}.`);
+        onNotify(`${copy.accountCreatedPrefix} ${fullName.trim()}.`);
         setPassword('');
         setConfirmPassword('');
       }
@@ -233,14 +313,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     setLocalError(null);
     if (!email.trim()) {
-      setLocalError('Enter your account email to receive a password reset link.');
+      setLocalError(copy.errResetEmail);
       return;
     }
     setSubmitting(true);
     try {
       const ok = await sendPasswordReset(email);
       if (ok) {
-        onNotify(`Password reset link sent to ${email.trim()}.`);
+        onNotify(`${copy.resetSentPrefix} ${email.trim()}.`);
         setForgotMode(false);
       }
     } finally {
@@ -254,7 +334,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const user = await signInWithGoogle();
       if (user) {
-        onNotify(`Signed in as ${user.displayName || user.email}.`);
+        onNotify(`${copy.signedInAsPrefix} ${user.displayName || user.email}.`);
       }
     } finally {
       setSubmitting(false);
@@ -284,13 +364,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   : copy.signUpTitle}
             </h2>
             <p className="mt-0.5 text-xs text-[#172B3A]/65">
-              Nearest You · Addis Ababa, Ethiopia
+              {copy.locationSubheader}
             </p>
           </div>
           <button
             type="button"
             onClick={closeAuthModal}
-            aria-label="Close authentication modal"
+            aria-label={copy.closeAria}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-[#172B3A]/60 hover:bg-[#F4F6F5] hover:text-[#172B3A]"
           >
             <X className="h-4 w-4" />
@@ -356,7 +436,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {submitting ? 'Sending link...' : copy.sendResetBtn}
+              {submitting ? copy.sendingLink : copy.sendResetBtn}
             </button>
             <button
               type="button"
@@ -419,7 +499,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   />
                   <button
                     type="button"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? copy.hidePasswordAria : copy.showPasswordAria}
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#172B3A]/50 hover:text-[#172B3A]"
                   >
@@ -434,7 +514,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                {submitting ? 'Signing in...' : copy.signInBtn}
+                {submitting ? copy.signingIn : copy.signInBtn}
               </button>
             </form>
 
@@ -552,7 +632,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setSubCity(e.target.value)}
                       className="h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] pl-8 pr-2 text-xs font-medium focus:border-[#176B52] focus:outline-none"
                     >
-                      {ADDIS_SUB_CITIES.map((sc) => (
+                      {subCities.map((sc) => (
                         <option key={sc.name} value={sc.name}>
                           {sc.name}
                         </option>
@@ -576,12 +656,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min 6 chars"
+                      placeholder={copy.minCharsPlaceholder}
                       className="h-10 w-full rounded-lg border border-[#172B3A]/15 pl-8 pr-8 text-xs focus:border-[#176B52] focus:outline-none"
                     />
                     <button
                       type="button"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-label={showPassword ? copy.hidePasswordAria : copy.showPasswordAria}
                       onClick={() => setShowPassword((prev) => !prev)}
                       className="absolute right-2 top-1/2 -translate-y-1/2 text-[#172B3A]/45 hover:text-[#172B3A]"
                     >
@@ -604,7 +684,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repeat password"
+                    placeholder={copy.repeatPasswordPlaceholder}
                     className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs focus:border-[#176B52] focus:outline-none"
                   />
                 </div>
@@ -616,7 +696,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-60"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                {submitting ? 'Creating account...' : copy.signUpBtn}
+                {submitting ? copy.creatingAccount : copy.signUpBtn}
               </button>
             </form>
 

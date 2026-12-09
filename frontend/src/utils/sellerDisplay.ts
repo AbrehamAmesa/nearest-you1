@@ -1,4 +1,5 @@
 import type { Business, Listing } from '../types/nearestyou.ts';
+import type { AppLanguage } from './i18n.ts';
 
 const SERVICE_GIVER_TYPES = new Set([
   'JOB_SEEKER',
@@ -9,12 +10,46 @@ const SERVICE_GIVER_TYPES = new Set([
   'EVENT',
 ]);
 
+const LABELS: Record<
+  AppLanguage,
+  {
+    serviceGiver: string;
+    jobSeeker: string;
+    verifiedEmployer: string;
+    verifiedPropertyHost: string;
+    verifiedSeller: string;
+  }
+> = {
+  en: {
+    serviceGiver: 'Service Giver',
+    jobSeeker: 'Job Seeker',
+    verifiedEmployer: 'Verified Employer',
+    verifiedPropertyHost: 'Verified Property Host',
+    verifiedSeller: 'Verified Seller',
+  },
+  am: {
+    serviceGiver: 'አገልግሎት ሰጪ',
+    jobSeeker: 'ስራ ፈላጊ',
+    verifiedEmployer: 'የተረጋገጠ አሰሪ',
+    verifiedPropertyHost: 'የተረጋገጠ አከራይ',
+    verifiedSeller: 'የተረጋገጠ ሻጭ',
+  },
+  om: {
+    serviceGiver: 'Kennituu Tajaajilaa',
+    jobSeeker: 'Barbaadaa Hojii',
+    verifiedEmployer: 'Hojjechiisaa Mirkanaa’e',
+    verifiedPropertyHost: 'Abbaa Qabeenyaa Mirkanaa’e',
+    verifiedSeller: 'Gurguraa Mirkanaa’e',
+  },
+};
+
 /**
  * Extracts the advertiser's personal name from their User Profile (`ownerFullName`),
  * falling back to `businessName` only when a separate user profile name is unavailable.
  */
 export function getAdvertiserProfileName(
-  business?: Pick<Business, 'ownerFullName' | 'businessName'> | null
+  business?: Pick<Business, 'ownerFullName' | 'businessName'> | null,
+  lang: AppLanguage = 'en'
 ): string {
   const profileName = business?.ownerFullName?.trim();
   if (profileName && profileName.toLowerCase() !== 'nearest you user') {
@@ -24,7 +59,7 @@ export function getAdvertiserProfileName(
   if (bizName) {
     return bizName;
   }
-  return 'Service Giver';
+  return LABELS[lang].serviceGiver;
 }
 
 /**
@@ -46,22 +81,25 @@ export function isServiceGiverOrJobSeeker(
 
 export function getPublicProviderLabel(
   listing?: Pick<Listing, 'listingType'> | null,
-  business?: Pick<Business, 'ownerFullName' | 'businessName' | 'profileType'> | null
+  business?: Pick<Business, 'ownerFullName' | 'businessName' | 'profileType'> | null,
+  lang: AppLanguage = 'en'
 ): string {
   if (isServiceGiverOrJobSeeker(listing, business)) {
-    return getAdvertiserProfileName(business);
+    return getAdvertiserProfileName(business, lang);
   }
   const type = (listing?.listingType || '').toUpperCase();
-  if (type === 'JOB') return 'Verified Employer';
-  if (type === 'RENTAL') return 'Verified Property Host';
-  return 'Verified Seller';
+  const l = LABELS[lang];
+  if (type === 'JOB') return l.verifiedEmployer;
+  if (type === 'RENTAL') return l.verifiedPropertyHost;
+  return l.verifiedSeller;
 }
 
 export function getMessageTimeProviderLabel(
   listing?: Pick<Listing, 'listingType'> | null,
-  business?: Pick<Business, 'ownerFullName' | 'businessName' | 'profileType'> | null
+  business?: Pick<Business, 'ownerFullName' | 'businessName' | 'profileType'> | null,
+  lang: AppLanguage = 'en'
 ): string {
-  const profileName = getAdvertiserProfileName(business);
+  const profileName = getAdvertiserProfileName(business, lang);
   const bizName = business?.businessName?.trim();
   if (
     bizName &&
@@ -76,16 +114,18 @@ export function getMessageTimeProviderLabel(
 
 export function getPublicProviderRoleLabel(
   listing?: Pick<Listing, 'listingType'> | null,
-  business?: Pick<Business, 'profileType'> | null
+  business?: Pick<Business, 'profileType'> | null,
+  lang: AppLanguage = 'en'
 ): string | null {
+  const l = LABELS[lang];
   if (
     listing?.listingType === 'JOB_SEEKER' ||
     business?.profileType === 'INDIVIDUAL_JOB_SEEKER'
   ) {
-    return 'Job Seeker';
+    return l.jobSeeker;
   }
   if (isServiceGiverOrJobSeeker(listing, business)) {
-    return 'Service Giver';
+    return l.serviceGiver;
   }
   return null;
 }

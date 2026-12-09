@@ -14,6 +14,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { getYouTubeThumbnailUrl, MAX_PRODUCT_IMAGES } from '../utils/media.ts';
+import { getStoredAppLanguage, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 
 interface ListingVisualProps {
   imageUrl?: string | null;
@@ -23,6 +24,7 @@ interface ListingVisualProps {
   cvUrl?: string | null;
   title: string;
   listingType: string;
+  language?: AppLanguage;
   className?: string;
   autoRotateMs?: number;
   showSlideControls?: boolean;
@@ -32,17 +34,18 @@ interface ListingVisualProps {
 
 const TYPE_META: Record<
   string,
-  { bg: string; icon: React.ComponentType<{ className?: string }>; label: string }
+  { bg: string; icon: React.ComponentType<{ className?: string }>; typeKey: keyof typeof TRANSLATIONS.en.listingVisual.types }
 > = {
-  PRODUCT: { bg: 'from-[#E8EFEA] to-[#D4E2DA]', icon: ShoppingBag, label: 'Retail Product' },
-  FOOD: { bg: 'from-[#F5EDE2] to-[#EADACA]', icon: Utensils, label: 'Restaurant Menu' },
-  SERVICE: { bg: 'from-[#E4ECEF] to-[#CEDCE2]', icon: Wrench, label: 'Workforce / Service' },
-  RENTAL: { bg: 'from-[#EAEBE6] to-[#D7DBD0]', icon: Building2, label: 'Verified Rental' },
-  JOB: { bg: 'from-[#E7EAEF] to-[#D3DAE4]', icon: Briefcase, label: 'Job Advertisement' },
-  JOB_SEEKER: { bg: 'from-[#E6F1ED] to-[#CEE3DC]', icon: Briefcase, label: 'Job Seeker Profile' },
-  HEALTHCARE: { bg: 'from-[#E5F0EC] to-[#CDE2DA]', icon: HeartPulse, label: 'Licensed Healthcare' },
-  EDUCATION: { bg: 'from-[#ECEAE4] to-[#DAD6C8]', icon: GraduationCap, label: 'Education & Training' },
-  EVENT: { bg: 'from-[#EFEAE6] to-[#DFD5CC]', icon: Calendar, label: 'Events & Production' },
+  PRODUCT: { bg: 'from-[#E8EFEA] to-[#D4E2DA]', icon: ShoppingBag, typeKey: 'PRODUCT' },
+  FOOD: { bg: 'from-[#F5EDE2] to-[#EADACA]', icon: Utensils, typeKey: 'FOOD' },
+  SERVICE: { bg: 'from-[#E4ECEF] to-[#CEDCE2]', icon: Wrench, typeKey: 'SERVICE' },
+  RENTAL: { bg: 'from-[#EAEBE6] to-[#D7DBD0]', icon: Building2, typeKey: 'RENTAL' },
+  JOB: { bg: 'from-[#E7EAEF] to-[#D3DAE4]', icon: Briefcase, typeKey: 'JOB' },
+  JOB_SEEKER: { bg: 'from-[#E6F1ED] to-[#CEE3DC]', icon: Briefcase, typeKey: 'JOB_SEEKER' },
+  HEALTHCARE: { bg: 'from-[#E5F0EC] to-[#CDE2DA]', icon: HeartPulse, typeKey: 'HEALTHCARE' },
+  EDUCATION: { bg: 'from-[#ECEAE4] to-[#DAD6C8]', icon: GraduationCap, typeKey: 'EDUCATION' },
+  TRANSPORT: { bg: 'from-[#E5ECEF] to-[#D0DDE2]', icon: Wrench, typeKey: 'TRANSPORT' },
+  EVENT: { bg: 'from-[#EFEAE6] to-[#DFD5CC]', icon: Calendar, typeKey: 'EDUCATION' },
 };
 
 export const ListingVisual: React.FC<ListingVisualProps> = ({
@@ -53,6 +56,7 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
   cvUrl,
   title,
   listingType,
+  language,
   className = 'h-48 w-full',
   autoRotateMs = 5000,
   showSlideControls = false,
@@ -62,7 +66,17 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
   const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({});
   const [internalIdx, setInternalIdx] = useState(0);
 
+  const activeLang = language || getStoredAppLanguage();
+  const tv = TRANSLATIONS[activeLang].listingVisual;
   const meta = TYPE_META[listingType] || TYPE_META.PRODUCT;
+  const metaLabel =
+    listingType === 'EVENT'
+      ? activeLang === 'am'
+        ? 'ዝግጅቶች'
+        : activeLang === 'om'
+          ? 'Qophii fi Bashannana'
+          : 'Events & Production'
+      : tv.types[meta.typeKey];
   const Icon = meta.icon;
   const isJob = listingType === 'JOB';
 
@@ -124,7 +138,7 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
       >
         <img
           src={slides[0]}
-          alt={`${title} company logo`}
+          alt={`${title} ${tv.companyLogo}`}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
@@ -132,7 +146,7 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
           className="max-h-full max-w-[78%] object-contain"
         />
         <span className="absolute bottom-2 right-2 rounded bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-[#172B3A]/70 shadow-sm">
-          Company Logo
+          {tv.companyLogo}
         </span>
       </div>
     );
@@ -165,7 +179,7 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
                 <button
                   key={idx}
                   type="button"
-                  aria-label={`View image ${idx + 1}`}
+                  aria-label={`${tv.viewImage} ${idx + 1}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     setInternalIdx(idx);
@@ -182,7 +196,7 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
               <>
                 <button
                   type="button"
-                  aria-label="Previous image"
+                  aria-label={tv.prevImage}
                   onClick={(e) => handleStep(e, -1)}
                   className="absolute left-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-[#172B3A]/65 text-white hover:bg-[#172B3A]"
                 >
@@ -190,7 +204,7 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
                 </button>
                 <button
                   type="button"
-                  aria-label="Next image"
+                  aria-label={tv.nextImage}
                   onClick={(e) => handleStep(e, 1)}
                   className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-[#172B3A]/65 text-white hover:bg-[#172B3A]"
                 >
@@ -211,7 +225,7 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
       <div className={`relative overflow-hidden bg-[#172B3A] ${className}`}>
         <img
           src={ytThumb}
-          alt={`${title} intro video`}
+          alt={`${title} ${tv.introVideo}`}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
@@ -224,8 +238,8 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
           </span>
         </div>
         <div className="absolute bottom-2 left-2 flex items-center gap-2 text-[10px] font-semibold text-white">
-          <span className="rounded bg-[#172B3A]/80 px-2 py-0.5">YouTube Intro</span>
-          {cvUrl && <span className="rounded bg-[#176B52]/90 px-2 py-0.5">CV Attached</span>}
+          <span className="rounded bg-[#172B3A]/80 px-2 py-0.5">{tv.youtubeIntro}</span>
+          {cvUrl && <span className="rounded bg-[#176B52]/90 px-2 py-0.5">{tv.cvAttached}</span>}
         </div>
       </div>
     );
@@ -238,20 +252,20 @@ export const ListingVisual: React.FC<ListingVisualProps> = ({
     >
       <Icon className="h-8 w-8 text-[#176B52]/80" />
       <span className="mt-2 text-xs font-medium tracking-wide text-[#172B3A]/75">
-        {meta.label}
+        {metaLabel}
       </span>
       {(cvUrl || introVideoUrl) && (
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-[#176B52]">
           {cvUrl && (
             <span className="inline-flex items-center gap-1 rounded bg-white/80 px-2 py-0.5">
               <FileText className="h-3 w-3" />
-              CV Included
+              {tv.cvIncluded}
             </span>
           )}
           {introVideoUrl && (
             <span className="inline-flex items-center gap-1 rounded bg-white/80 px-2 py-0.5">
               <Play className="h-3 w-3" />
-              Intro Video
+              {tv.introVideo}
             </span>
           )}
         </div>

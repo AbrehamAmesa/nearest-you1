@@ -28,7 +28,7 @@ import type {
   PaymentTransactionRecord,
 } from '../types/nearestyou.ts';
 import { formatEtb } from '../utils/geo.ts';
-import { TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
+import { TRANSLATIONS, translateStatus, type AppLanguage } from '../utils/i18n.ts';
 import { formatEtaClock, formatLastSeenStatus } from '../utils/presence.ts';
 import { businessApi, engagementApi, groupDeliveryApi, jobSeekerApi, paymentApi } from '../api/index.ts';
 import { useAuth } from '../context/AuthContext.tsx';
@@ -165,6 +165,30 @@ const ACTIVITY_COPY: Record<
     counterPlaceholder: string;
     submittingText: string;
     submitCounterBtn: string;
+    orderWord: string;
+    rideWord: string;
+    quoteApprovedMsg: string;
+    quoteApproveFailedMsg: string;
+    networkQuoteErr: string;
+    orderCancelledMsg: string;
+    orderCancelFailedMsg: string;
+    networkCancelErr: string;
+    reviewPublishedMsg: string;
+    reviewPublishFailedMsg: string;
+    networkReviewErr: string;
+    conflictOpenedMsg: (code: string) => string;
+    conflictFailedMsg: string;
+    networkConflictErr: string;
+    counterRecordedMsg: (code: string) => string;
+    counterFailedMsg: string;
+    networkCounterErr: string;
+    adMarkedMsg: (title: string, status: string) => string;
+    adAvailFailedMsg: string;
+    adRemovedMsg: (title: string) => string;
+    adRemoveFailedMsg: string;
+    removeAdAria: (title: string) => string;
+    vehicles: Record<'MOTORCYCLE' | 'CAR' | 'VAN' | 'TRUCK', string>;
+    conflictCategories: Record<string, string>;
   }
 > = {
   en: {
@@ -270,6 +294,40 @@ const ACTIVITY_COPY: Record<
     counterPlaceholder: 'Provide sender/receiver evidence for Admin resolution...',
     submittingText: 'Submitting...',
     submitCounterBtn: 'Submit Counter-Statement',
+    orderWord: 'Order',
+    rideWord: 'Ride',
+    quoteApprovedMsg: 'Revised quotation approved and booking confirmed.',
+    quoteApproveFailedMsg: 'Could not approve revised quote.',
+    networkQuoteErr: 'Network error approving quote.',
+    orderCancelledMsg: 'Order cancelled.',
+    orderCancelFailedMsg: 'Could not cancel order.',
+    networkCancelErr: 'Network error cancelling order.',
+    reviewPublishedMsg: 'Verified transaction review published.',
+    reviewPublishFailedMsg: 'Could not publish review.',
+    networkReviewErr: 'Network error submitting review.',
+    conflictOpenedMsg: (code) => `Conflict opened & Escrow frozen on ${code}.`,
+    conflictFailedMsg: 'Could not report conflict.',
+    networkConflictErr: 'Network error opening conflict.',
+    counterRecordedMsg: (code) => `Counter-statement recorded for ${code}.`,
+    counterFailedMsg: 'Could not submit counter-statement.',
+    networkCounterErr: 'Network error submitting counter-statement.',
+    adMarkedMsg: (title, status) => `"${title}" marked ${status}.`,
+    adAvailFailedMsg: 'Could not update ad availability.',
+    adRemovedMsg: (title) => `Removed "${title}".`,
+    adRemoveFailedMsg: 'Could not remove job seeker advertisement.',
+    removeAdAria: (title) => `Remove ${title}`,
+    vehicles: { MOTORCYCLE: 'Motorcycle', CAR: 'Car', VAN: 'Van', TRUCK: 'Truck' },
+    conflictCategories: {
+      PARCEL_MISSING_OR_STOLEN: 'Missing or Stolen Parcel',
+      WRONG_OR_DAMAGED_ITEM: 'Damaged or Wrong Item',
+      DAMAGED_GOODS: 'Damaged or Tampered Package',
+      HANDOVER_OTP_DISPUTE: 'Handover / OTP Refusal',
+      HANDOVER_OTP_REFUSAL: 'Handover / OTP Refusal',
+      UNRESPONSIVE_PARTY: 'Driver / Receiver Unreachable',
+      NO_SHOW_OR_DELAY: 'Severe Delay or No-Show',
+      FARE_OR_ROUTE_CONFLICT: 'Route Deviation / Fare Conflict',
+      FARE_OR_ROUTE_DISPUTE: 'Route Deviation / Fare Conflict',
+    },
   },
   am: {
     loadingActivity: 'እንቅስቃሴዎን እና የግብይት ታሪክዎን በመጫን ላይ...',
@@ -372,6 +430,40 @@ const ACTIVITY_COPY: Record<
     counterPlaceholder: 'ለአስተዳዳሪ ውሳኔ የላኪ/ተቀባይ ማስረጃ ያቅርቡ...',
     submittingText: 'በመላክ ላይ...',
     submitCounterBtn: 'መልስ ላክ',
+    orderWord: 'ትዕዛዝ',
+    rideWord: 'ጉዞ',
+    quoteApprovedMsg: 'የተሻሻለው ዋጋ ጸድቋል እና ቦታ ማስያዙ ተረጋግጧል።',
+    quoteApproveFailedMsg: 'የተሻሻለውን ዋጋ ማጽደቅ አልተቻለም።',
+    networkQuoteErr: 'ዋጋ በማጽደቅ ላይ የኔትወርክ ስህተት።',
+    orderCancelledMsg: 'ትዕዛዙ ተሰርዟል።',
+    orderCancelFailedMsg: 'ትዕዛዙን መሰረዝ አልተቻለም።',
+    networkCancelErr: 'ትዕዛዝ በመሰረዝ ላይ የኔትወርክ ስህተት።',
+    reviewPublishedMsg: 'የተረጋገጠ የግብይት ግምገማ ታትሟል።',
+    reviewPublishFailedMsg: 'ግምገማውን ማተም አልተቻለም።',
+    networkReviewErr: 'ግምገማ በመላክ ላይ የኔትወርክ ስህተት።',
+    conflictOpenedMsg: (code) => `በ${code} ላይ ቅሬታ ተከፍቷል እና ኤስክሮ ታግዷል።`,
+    conflictFailedMsg: 'ቅሬታውን መላክ አልተቻለም።',
+    networkConflictErr: 'ቅሬታ በመክፈት ላይ የኔትወርክ ስህተት።',
+    counterRecordedMsg: (code) => `ለ${code} ተቃራኒ መልስ ተመዝግቧል።`,
+    counterFailedMsg: 'መልሱን መላክ አልተቻለም።',
+    networkCounterErr: 'መልስ በመላክ ላይ የኔትወርክ ስህተት።',
+    adMarkedMsg: (title, status) => `"${title}" ወደ ${status} ተቀይሯል።`,
+    adAvailFailedMsg: 'የማስታወቂያውን ሁኔታ ማዘመን አልተቻለም።',
+    adRemovedMsg: (title) => `"${title}" ተወግዷል።`,
+    adRemoveFailedMsg: 'የስራ ፈላጊ ማስታወቂያውን ማስወገድ አልተቻለም።',
+    removeAdAria: (title) => `${title} አስወግድ`,
+    vehicles: { MOTORCYCLE: 'ሞተርሳይክል', CAR: 'መኪና', VAN: 'ቫን', TRUCK: 'ከባድ መኪና' },
+    conflictCategories: {
+      PARCEL_MISSING_OR_STOLEN: 'የጠፋ ወይም የተሰረቀ እቃ',
+      WRONG_OR_DAMAGED_ITEM: 'የተበላሸ ወይም የተሳሳተ እቃ',
+      DAMAGED_GOODS: 'የተበላሸ ወይም የተከፈተ እቃ',
+      HANDOVER_OTP_DISPUTE: 'የርክክብ / OTP እምቢታ',
+      HANDOVER_OTP_REFUSAL: 'የርክክብ / OTP እምቢታ',
+      UNRESPONSIVE_PARTY: 'አሽከርካሪ / ተቀባይ አይገኝም',
+      NO_SHOW_OR_DELAY: 'ከፍተኛ መዘግየት ወይም አለመምጣት',
+      FARE_OR_ROUTE_CONFLICT: 'የመንገድ ለውጥ / የዋጋ አለመግባባት',
+      FARE_OR_ROUTE_DISPUTE: 'የመንገድ ለውጥ / የዋጋ አለመግባባት',
+    },
   },
   om: {
     loadingActivity: 'Sochii fi seenaa daldala keetii fe’aa jira...',
@@ -476,6 +568,40 @@ const ACTIVITY_COPY: Record<
     counterPlaceholder: 'Murtee Bulchaaf ragaa ergaa/fudhataa galchi...',
     submittingText: 'Ergaa jira...',
     submitCounterBtn: 'Deebii Ergi',
+    orderWord: 'Ajaja',
+    rideWord: 'Imala',
+    quoteApprovedMsg: 'Gatiin haaromfame mirkanaa’ee qabannaan dhugoomeera.',
+    quoteApproveFailedMsg: 'Gatii haaromfame mirkaneessuun hin danda’amne.',
+    networkQuoteErr: 'Dogoggora neetwoorkii gatii mirkaneessuu.',
+    orderCancelledMsg: 'Ajajni haqameera.',
+    orderCancelFailedMsg: 'Ajaja haquun hin danda’amne.',
+    networkCancelErr: 'Dogoggora neetwoorkii ajaja haquu.',
+    reviewPublishedMsg: 'Yaadni daldala mirkanaa’ee maxxanfameera.',
+    reviewPublishFailedMsg: 'Yaada maxxansuun hin danda’amne.',
+    networkReviewErr: 'Dogoggora neetwoorkii yaada erguu.',
+    conflictOpenedMsg: (code) => `${code} irratti wal-dhabdeen banamee Iskiroon qabameera.`,
+    conflictFailedMsg: 'Wal-dhabdee gabaasuun hin danda’amne.',
+    networkConflictErr: 'Dogoggora neetwoorkii wal-dhabdee banuu.',
+    counterRecordedMsg: (code) => `Deebiin faallaa ${code}f galmaa’eera.`,
+    counterFailedMsg: 'Deebii erguun hin danda’amne.',
+    networkCounterErr: 'Dogoggora neetwoorkii deebii erguu.',
+    adMarkedMsg: (title, status) => `"${title}" gara ${status}tti jijjiirameera.`,
+    adAvailFailedMsg: 'Haala beeksisaa haaromsuun hin danda’amne.',
+    adRemovedMsg: (title) => `"${title}" haqameera.`,
+    adRemoveFailedMsg: 'Beeksisa barbaadaa hojii haquun hin danda’amne.',
+    removeAdAria: (title) => `${title} haqi`,
+    vehicles: { MOTORCYCLE: 'Mootar Saayikilii', CAR: 'Konkolaataa', VAN: 'Vaanii', TRUCK: 'Konkolaataa Guddaa' },
+    conflictCategories: {
+      PARCEL_MISSING_OR_STOLEN: 'Meeshaa Bade ykn Hatame',
+      WRONG_OR_DAMAGED_ITEM: 'Meeshaa Miidhame ykn Dogoggoraa',
+      DAMAGED_GOODS: 'Meeshaa Miidhame ykn Baname',
+      HANDOVER_OTP_DISPUTE: 'Wal-harkaa Fuudhinsa / OTP Didamuu',
+      HANDOVER_OTP_REFUSAL: 'Wal-harkaa Fuudhinsa / OTP Didamuu',
+      UNRESPONSIVE_PARTY: 'Konkolaachisaan / Fudhatan Hin Argamne',
+      NO_SHOW_OR_DELAY: 'Turinsa Guddaa ykn Dhufuu Dhiisuu',
+      FARE_OR_ROUTE_CONFLICT: 'Wal-dhabdee Daandii / Gatii',
+      FARE_OR_ROUTE_DISPUTE: 'Wal-dhabdee Daandii / Gatii',
+    },
   },
 };
 
@@ -726,14 +852,14 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
         body: JSON.stringify({ quoteApproved: true, bookingStatus: 'CONFIRMED' }),
       });
       if (res.ok) {
-        onNotify('Revised quotation approved and booking confirmed.');
+        onNotify(copy.quoteApprovedMsg);
         loadWorkspace();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not approve revised quote.');
+        onNotify(err.error || copy.quoteApproveFailedMsg);
       }
     } catch {
-      onNotify('Network error approving quote.');
+      onNotify(copy.networkQuoteErr);
     } finally {
       setBusyActionKey(null);
     }
@@ -749,14 +875,14 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
         body: JSON.stringify({ orderStatus: 'CANCELLED' }),
       });
       if (res.ok) {
-        onNotify('Order cancelled.');
+        onNotify(copy.orderCancelledMsg);
         loadWorkspace();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not cancel order.');
+        onNotify(err.error || copy.orderCancelFailedMsg);
       }
     } catch {
-      onNotify('Network error cancelling order.');
+      onNotify(copy.networkCancelErr);
     } finally {
       setBusyActionKey(null);
     }
@@ -778,16 +904,16 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
         }),
       });
       if (res.ok) {
-        onNotify('Verified transaction review published.');
+        onNotify(copy.reviewPublishedMsg);
         setReviewTarget(null);
         setComment('');
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not publish review.');
+        onNotify(err.error || copy.reviewPublishFailedMsg);
       }
     } catch {
-      onNotify('Network error submitting review.');
+      onNotify(copy.networkReviewErr);
     } finally {
       setSubmittingReview(false);
     }
@@ -804,15 +930,15 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        onNotify(`Conflict opened & Escrow frozen on ${disputeTarget.trackingCode}.`);
+        onNotify(copy.conflictOpenedMsg(disputeTarget.trackingCode));
         setDisputeTarget(null);
         setDisputeReason('');
         loadWorkspace();
       } else {
-        onNotify(data.error || 'Could not report conflict.');
+        onNotify(data.error || copy.conflictFailedMsg);
       }
     } catch {
-      onNotify('Network error opening conflict.');
+      onNotify(copy.networkConflictErr);
     } finally {
       setSubmittingDispute(false);
     }
@@ -829,15 +955,15 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        onNotify(`Counter-statement recorded for ${counterTarget.trackingCode}.`);
+        onNotify(copy.counterRecordedMsg(counterTarget.trackingCode));
         setCounterTarget(null);
         setCounterText('');
         loadWorkspace();
       } else {
-        onNotify(data.error || 'Could not submit counter-statement.');
+        onNotify(data.error || copy.counterFailedMsg);
       }
     } catch {
-      onNotify('Network error submitting counter-statement.');
+      onNotify(copy.networkCounterErr);
     } finally {
       setSubmittingCounter(false);
     }
@@ -937,7 +1063,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           </span>
                           <span className="mx-2 text-[#172B3A]/35">·</span>
                           <span className="text-xs font-semibold text-[#176B52]">
-                            {ord.orderStatus}
+                            {translateStatus(ord.orderStatus, language)}
                           </span>
                         </div>
                         <span className="font-mono text-base font-bold tabular-nums text-[#172B3A]">
@@ -956,7 +1082,9 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         ))}
                         <div className="flex flex-wrap justify-between gap-2 pt-2 text-[#172B3A]/60">
                           <span>
-                            {copy.paymentPrefix} {ord.paymentMethod} ({ord.paymentStatus}) · {ord.fulfillmentType} (
+                            {copy.paymentPrefix} {ord.paymentMethod} (
+                            {translateStatus(ord.paymentStatus, language)}) ·{' '}
+                            {ord.fulfillmentType === 'DELIVERY' ? copy.deliveryWord : copy.storePickup} (
                             {ord.deliveryAddress})
                           </span>
                           <span className="font-mono tabular-nums">
@@ -995,11 +1123,12 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             ord.orderStatus !== 'REJECTED' &&
                             ord.orderStatus !== 'CANCELLED' && (
                               <span className="ml-1 font-mono tabular-nums text-[#176B52]">
-                                · {copy.readyPrefix} {formatEtaClock(ord.estimatedReadyAt, ord.estimatedReadyMinutes)}
+                                · {copy.readyPrefix} {formatEtaClock(ord.estimatedReadyAt, ord.estimatedReadyMinutes, language)}
                                 {ord.fulfillmentType === 'DELIVERY' &&
                                   ` · ${copy.deliveryWord}: ${formatEtaClock(
                                     ord.estimatedDeliveryAt,
-                                    ord.estimatedDeliveryMinutes
+                                    ord.estimatedDeliveryMinutes,
+                                    language
                                   )}`}
                               </span>
                             )}
@@ -1054,7 +1183,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
                                 <Route className="h-3.5 w-3.5" />
                                 {copy.groupedRoute} {grp?.groupCode || `#${ord.deliveryGroupId || ''}`}
-                                {grp?.status ? ` · ${grp.status.replace(/_/g, ' ')}` : ''}
+                                {grp?.status ? ` · ${translateStatus(grp.status, language)}` : ''}
                               </span>
                               <span className="font-mono text-[11px] font-bold tabular-nums text-[#176B52]">
                                 {copy.savedPrefix} {formatEtb(savedFee)}
@@ -1089,7 +1218,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                                   transactionType: 'ORDER',
                                   referenceId: ord.id,
                                   referenceCode: ord.orderNumber,
-                                  title: `Order ${ord.orderNumber} (${biz?.businessName || 'Vendor'})`,
+                                  title: `${copy.orderWord} ${ord.orderNumber} (${biz?.businessName || copy.vendorFallback})`,
                                   amountEtb: Number(ord.totalAmount),
                                 })
                               }
@@ -1162,7 +1291,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               orderId: ord.id,
                               businessId: ord.businessId,
                               recipientUid: biz?.ownerUid,
-                              title: `Order ${ord.orderNumber} · ${t.liveChat}`,
+                              title: `${copy.orderWord} ${ord.orderNumber} · ${t.liveChat}`,
                               subtitle: biz?.businessName || copy.vendorFallback,
                             })
                           }
@@ -1196,6 +1325,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
           {tab === 'BOOKINGS' && (
             <div className="space-y-4">
               <ContractOfferSection
+                language={language}
                 refreshSignal={contractRefreshSignal}
                 onContractChanged={() => {
                   setContractRefreshSignal((n) => n + 1);
@@ -1227,7 +1357,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           </span>
                           <span className="mx-2 text-[#172B3A]/35">·</span>
                           <span className="text-xs font-semibold text-[#176B52]">
-                            {b.bookingStatus}
+                            {translateStatus(b.bookingStatus, language)}
                           </span>
                         </div>
                         <span className="font-mono text-base font-bold tabular-nums text-[#172B3A]">
@@ -1240,7 +1370,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           {copy.providerLabel} {biz?.businessName} · {copy.dateLabel} {b.scheduledDate}
                           {b.endDate ? ` ${copy.toWord} ${b.endDate}` : ` ${copy.atWord} ${b.scheduledTime}`} · {copy.paymentPrefix}{' '}
                           <span className="font-mono font-semibold">
-                            {b.paymentMethod} ({b.paymentStatus})
+                            {b.paymentMethod} ({translateStatus(b.paymentStatus, language)})
                           </span>
                         </p>
                         {b.priceBreakdown.map((p, idx) => (
@@ -1383,16 +1513,18 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             {d.trackingCode}
                           </span>
                           <span className="text-[#172B3A]/35">·</span>
-                          <span className="text-xs font-semibold text-[#176B52]">{d.status}</span>
+                          <span className="text-xs font-semibold text-[#176B52]">
+                            {translateStatus(d.status, language)}
+                          </span>
                           <span className="text-[#172B3A]/35">·</span>
                           <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#172B3A]">
                             <ShieldCheck className="h-3.5 w-3.5 text-[#176B52]" />
-                            {t.escrowHeld}: {d.escrowStatus || 'HELD_IN_ESCROW'}
+                            {t.escrowHeld}: {translateStatus(d.escrowStatus || 'HELD_IN_ESCROW', language)}
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-[#172B3A]/75">
                           {d.pickupLocation} → {d.destinationLocation} ({d.distanceKm} km ·{' '}
-                          {d.vehicleType})
+                          {copy.vehicles[d.vehicleType as keyof typeof copy.vehicles] || d.vehicleType})
                         </p>
                         {d.receiverName && (
                           <p className="mt-0.5 text-xs text-[#172B3A]/60">
@@ -1434,7 +1566,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
                               <Route className="h-3.5 w-3.5" />
                               {copy.groupedRoute} {grp?.groupCode || `#${d.deliveryGroupId || ''}`}
-                              {grp?.status ? ` · ${grp.status.replace(/_/g, ' ')}` : ''}
+                              {grp?.status ? ` · ${translateStatus(grp.status, language)}` : ''}
                             </span>
                             <span className="font-mono text-[11px] font-bold tabular-nums text-[#176B52]">
                               {copy.savedPrefix} {formatEtb(savedFee)}
@@ -1464,8 +1596,10 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           <div>
                             <p>
                               {t.disputeFrozenBadge}{' '}
-                              {d.conflictCategory ? `(${d.conflictCategory})` : ''} —{' '}
-                              {d.disputeReason || copy.pendingAdminReview}
+                              {d.conflictCategory
+                                ? `(${copy.conflictCategories[d.conflictCategory] || translateStatus(d.conflictCategory, language)})`
+                                : ''}{' '}
+                              — {d.disputeReason || copy.pendingAdminReview}
                             </p>
                             {d.conflictCounterStatement && (
                               <p className="mt-1 font-normal text-[#172B3A]">
@@ -1523,6 +1657,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           driverLng={liveTrackData?.driverLng ? Number(liveTrackData.driverLng) : d.driverLng ? Number(d.driverLng) : null}
                           driverName={liveTrackData?.driverName || d.driverName}
                           driverUpdatedAt={liveTrackData?.driverLocationUpdatedAt || d.driverLocationUpdatedAt}
+                          language={language}
                           heightClass="h-[240px] sm:h-[300px]"
                         />
                       </div>
@@ -1540,7 +1675,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                                 transactionType: d.requestType === 'RIDE' ? 'RIDE' : 'DELIVERY',
                                 referenceId: d.id,
                                 referenceCode: d.trackingCode,
-                                title: `${d.requestType === 'RIDE' ? 'Ride' : 'Delivery'} ${d.trackingCode}`,
+                                title: `${d.requestType === 'RIDE' ? copy.rideWord : copy.deliveryWord} ${d.trackingCode}`,
                                 amountEtb: Number(d.totalFee),
                               })
                             }
@@ -1658,7 +1793,8 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                       const presence = formatLastSeenStatus(
                         th.otherPartyLastSeenAt,
                         th.otherPartyActiveLastMinute,
-                        nowTick
+                        nowTick,
+                        language
                       );
                       return (
                         <button
@@ -1738,6 +1874,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         orderId={selected?.orderId}
                         bookingId={selected?.bookingId}
                         recipientUid={selected?.otherPartyUid}
+                        language={language}
                         title={
                           selected
                             ? selected.otherPartyName || selected.businessName
@@ -1750,7 +1887,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                         subtitle={
                           selected
                             ? selected.orderNumber
-                              ? `Order ${selected.orderNumber} (${selected.orderStatus || 'ACTIVE'})`
+                              ? `${copy.orderWord} ${selected.orderNumber} (${translateStatus(selected.orderStatus || 'ACTIVE', language)})`
                               : selected.listingTitle || selected.businessName
                             : copy.loadingConversation
                         }
@@ -1772,6 +1909,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           }
                           isOwner={isThreadOwner}
                           compact
+                          language={language}
                           refreshSignal={contractRefreshSignal}
                           onContractChanged={() => {
                             setContractRefreshSignal((n) => n + 1);
@@ -1844,11 +1982,11 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                               const next =
                                 ad.availabilityStatus === 'AVAILABLE' ? 'UNAVAILABLE' : 'AVAILABLE';
                               await businessApi.updateAvailability(ad.id, { availabilityStatus: next });
-                              onNotify(`"${ad.title}" marked ${next}.`);
+                              onNotify(copy.adMarkedMsg(ad.title, translateStatus(next, language)));
                               await loadWorkspace();
                               onRefreshCatalog();
                             } catch {
-                              onNotify('Could not update ad availability.');
+                              onNotify(copy.adAvailFailedMsg);
                             } finally {
                               setBusyActionKey(null);
                             }
@@ -1858,7 +1996,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                           {busyActionKey === `ad-toggle-${ad.id}` && (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           )}
-                          <span>{ad.availabilityStatus}</span>
+                          <span>{translateStatus(ad.availabilityStatus, language)}</span>
                         </button>
                         <button
                           type="button"
@@ -1868,16 +2006,16 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             setBusyActionKey(`ad-del-${ad.id}`);
                             try {
                               await jobSeekerApi.remove(ad.id);
-                              onNotify(`Removed "${ad.title}".`);
+                              onNotify(copy.adRemovedMsg(ad.title));
                               await loadWorkspace();
                               onRefreshCatalog();
                             } catch {
-                              onNotify('Could not remove job seeker advertisement.');
+                              onNotify(copy.adRemoveFailedMsg);
                             } finally {
                               setBusyActionKey(null);
                             }
                           }}
-                          aria-label={`Remove ${ad.title}`}
+                          aria-label={copy.removeAdAria(ad.title)}
                           className="flex h-9 w-9 items-center justify-center rounded-md border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-60"
                         >
                           {busyActionKey === `ad-del-${ad.id}` ? (
@@ -1917,7 +2055,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
                             </p>
                           </div>
                           <span className="text-xs font-semibold text-[#176B52]">
-                            {a.applicationStatus}
+                            {translateStatus(a.applicationStatus, language)}
                           </span>
                         </div>
                       </div>
@@ -2083,7 +2221,12 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
               {copy.counterModalTitle} · {counterTarget.trackingCode}
             </h2>
             <p className="text-xs text-[#172B3A]/75">
-              {copy.driverReportedPrefix} ({counterTarget.conflictCategory}): {counterTarget.disputeReason}
+              {copy.driverReportedPrefix} (
+              {counterTarget.conflictCategory
+                ? copy.conflictCategories[counterTarget.conflictCategory] ||
+                  counterTarget.conflictCategory
+                : ''}
+              ): {counterTarget.disputeReason}
             </p>
             <textarea
               required
@@ -2115,6 +2258,7 @@ export const CustomerActivityView: React.FC<CustomerActivityViewProps> = ({
       )}
       <LiveChatDrawer
         target={chatDrawerTarget}
+        language={language}
         onClose={() => setChatDrawerTarget(null)}
         onMessageReceived={() => loadThreadsOnly()}
       />

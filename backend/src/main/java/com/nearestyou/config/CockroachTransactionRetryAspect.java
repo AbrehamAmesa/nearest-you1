@@ -28,7 +28,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class CockroachTransactionRetryAspect {
 
     private static final Logger log = LoggerFactory.getLogger(CockroachTransactionRetryAspect.class);
-    private static final int MAX_ATTEMPTS = 5;
+    private static final int MAX_ATTEMPTS = 8;
 
     @Around("within(com.nearestyou..*) && (@within(org.springframework.transaction.annotation.Transactional) || @annotation(org.springframework.transaction.annotation.Transactional))")
     public Object retryOnSerializationFailure(ProceedingJoinPoint pjp) throws Throwable {
@@ -46,7 +46,8 @@ public class CockroachTransactionRetryAspect {
                 if (attempt >= MAX_ATTEMPTS || !isRetryableSerializationFailure(ex)) {
                     throw ex;
                 }
-                long backoffMs = (25L * attempt) + ThreadLocalRandom.current().nextLong(10L, 45L);
+                long baseDelayMs = Math.min(640L, 25L * (1L << Math.min(attempt - 1, 5)));
+                long backoffMs = baseDelayMs + ThreadLocalRandom.current().nextLong(10L, 50L);
                 log.warn("CockroachDB serialization retry (attempt {}/{}) on {}: {}",
                         attempt, MAX_ATTEMPTS, pjp.getSignature().toShortString(), ex.getMessage());
                 try {
@@ -59,10 +60,18 @@ public class CockroachTransactionRetryAspect {
         }
     }
 
-    private boolean isRetryableSerializationFailure(Throwable ex) {
-        Throwable cursor = ex;
-        int depth = 0;
-        while (cursor != null && depth < 16) {
+    public static boolean isRetryableSerializationFailure(Throwable ex) {
+        if (ex == null) return false;
+        java.util.ArrayDeque<Throwable> queue = new java.util.ArrayDeque<>();
+        java.util.Set<Throwable> visited = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        queue.add(ex);
+        visited.add(ex);
+
+        int inspected = 0;
+        while (!queue.isEmpty() && inspected < 64) {
+            Throwable cursor = queue.poll();
+            inspected++;
+
             if (cursor instanceof CannotAcquireLockException
                     || cursor instanceof PessimisticLockingFailureException
                     || cursor instanceof OptimisticLockingFailureException
@@ -70,9 +79,12 @@ public class CockroachTransactionRetryAspect {
                 return true;
             }
             if (cursor instanceof SQLException sqlEx) {
-                String state = sqlEx.getSQLState();
-                if ("40001".equals(state)) {
+                if ("40001".equals(sqlEx.getSQLState())) {
                     return true;
+                }
+                SQLException nextSql = sqlEx.getNextException();
+                if (nextSql != null && visited.add(nextSql)) {
+                    queue.add(nextSql);
                 }
             }
             String msg = cursor.getMessage();
@@ -86,8 +98,15 @@ public class CockroachTransactionRetryAspect {
                     return true;
                 }
             }
-            cursor = cursor.getCause();
-            depth++;
+            Throwable cause = cursor.getCause();
+            if (cause != null && visited.add(cause)) {
+                queue.add(cause);
+            }
+            for (Throwable suppressed : cursor.getSuppressed()) {
+                if (suppressed != null && visited.add(suppressed)) {
+                    queue.add(suppressed);
+                }
+            }
         }
         return false;
     }

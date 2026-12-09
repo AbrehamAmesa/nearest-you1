@@ -1,9 +1,15 @@
 package com.nearestyou.exception;
 
+import com.nearestyou.config.CockroachTransactionRetryAspect;
+import jakarta.persistence.PersistenceException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -15,6 +21,8 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, Object>> handleApiException(ApiException ex) {
@@ -43,20 +51,26 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", message.isBlank() ? "Invalid request payload." : message));
     }
 
-    @ExceptionHandler(TransientDataAccessException.class)
-    public ResponseEntity<Map<String, Object>> handleTransientConflict(TransientDataAccessException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("error", "Concurrent update detected on database. Please retry your action."));
-    }
-
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<Map<String, Object>> handleIntegrityViolation(DataIntegrityViolationException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("error", "Operation conflicts with existing or referenced database records."));
+    @ExceptionHandler({TransientDataAccessException.class, JpaSystemException.class, PersistenceException.class, DataAccessException.class})
+    public ResponseEntity<Map<String, Object>> handleDataAccessConflict(Exception ex) {
+        if (CockroachTransactionRetryAspect.isRetryableSerializationFailure(ex)) {
+            log.warn("Database serialization conflict after retries: {}", ex.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "Concurrent update detected on database. Please retry your action."));
+        }
+        if (ex instanceof DataIntegrityViolationException) {
+            log.warn("Data integrity violation: {}", ex.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "Operation conflicts with existing or referenced database records."));
+        }
+        log.error("Database access error", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("error", "Internal server error. Please try again."));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(Exception ex) {
+        log.error("Unhandled exception", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("error", "Internal server error. Please try again."));
     }

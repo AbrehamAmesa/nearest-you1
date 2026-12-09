@@ -17,6 +17,7 @@ import {
 import { useAuth } from '../context/AuthContext.tsx';
 import { useLiveChat } from '../hooks/useLiveChat.ts';
 import type { ChatMessage, ServiceContractRecord } from '../types/nearestyou.ts';
+import { getStoredAppLanguage, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 import { formatLastSeenStatus } from '../utils/presence.ts';
 
 interface LiveChatPanelProps {
@@ -34,6 +35,7 @@ interface LiveChatPanelProps {
   initialActiveLastMinute?: boolean;
   placeholder?: string;
   compact?: boolean;
+  language?: AppLanguage;
   onClose?: () => void;
   onMessageSent?: (text: string) => void;
   onMessageSentOrReceived?: (msg: ChatMessage) => void;
@@ -68,12 +70,16 @@ interface VoiceMessageBubbleProps {
   audioDataUrl: string;
   durationSeconds?: number | null;
   isMine: boolean;
+  playPauseAria: string;
+  voiceLabel: string;
 }
 
 const VoiceMessageBubble: React.FC<VoiceMessageBubbleProps> = ({
   audioDataUrl,
   durationSeconds,
   isMine,
+  playPauseAria,
+  voiceLabel,
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -148,7 +154,7 @@ const VoiceMessageBubble: React.FC<VoiceMessageBubbleProps> = ({
       <button
         type="button"
         onClick={togglePlay}
-        aria-label={playing ? 'Pause voice message' : 'Play voice message'}
+        aria-label={playPauseAria}
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
           isMine
             ? 'bg-white/20 text-white hover:bg-white/30'
@@ -182,7 +188,7 @@ const VoiceMessageBubble: React.FC<VoiceMessageBubbleProps> = ({
         >
           <span className="inline-flex items-center gap-1">
             <Volume2 className="h-3 w-3" />
-            Voice
+            {voiceLabel}
           </span>
           <span>
             {playing
@@ -202,20 +208,26 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
   orderId,
   bookingId,
   recipientUid,
-  title = 'Live Chat',
+  title,
   maskedTitle,
   revealTitleOnMessage = false,
   subtitle,
   initialLastSeenAt = null,
   initialActiveLastMinute = false,
-  placeholder = 'Write a message to reply...',
+  placeholder,
   compact = false,
+  language,
   onClose,
   onMessageSent,
   onMessageSentOrReceived,
   onContractUpdated,
 }) => {
+  const activeLang = language || getStoredAppLanguage();
+  const tChat = TRANSLATIONS[activeLang].chat;
+  const tc = TRANSLATIONS[activeLang].common;
   const { dbUser, firebaseUser, openAuthModal } = useAuth();
+  const resolvedTitle = title ?? tChat.defaultTitle;
+  const resolvedPlaceholder = placeholder ?? tChat.defaultPlaceholder;
   const [draft, setDraft] = useState('');
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [isRecording, setIsRecording] = useState(false);
@@ -349,7 +361,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
       !navigator.mediaDevices.getUserMedia ||
       typeof MediaRecorder === 'undefined'
     ) {
-      setVoiceError('Voice recording is not supported in this browser.');
+      setVoiceError(tChat.micUnavailable);
       return;
     }
 
@@ -450,7 +462,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
         const blob = new Blob(chunks, { type: mimeType });
         if (blob.size < 200) {
           if (mountedRef.current) {
-            setVoiceError('Recording was too short. Speak briefly and try again.');
+            setVoiceError(tChat.sendingVoiceFailed);
           }
           return;
         }
@@ -460,11 +472,11 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
           const dataUrl = await blobToDataUrl(blob);
           const ok = await sendVoiceMessage(dataUrl, elapsedSec);
           if (ok) {
-            onMessageSent?.(`Voice message (${formatDurationClock(elapsedSec)})`);
+            onMessageSent?.(`${tChat.voiceLabel} (${formatDurationClock(elapsedSec)})`);
           }
         } catch (err: any) {
           if (mountedRef.current) {
-            setVoiceError(err?.message || 'Could not send voice message.');
+            setVoiceError(err?.message || tChat.sendingVoiceFailed);
           }
         } finally {
           if (mountedRef.current) setSendingVoice(false);
@@ -478,8 +490,8 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
         setIsRecording(false);
         setVoiceError(
           err?.name === 'NotAllowedError'
-            ? 'Microphone permission denied. Allow mic access to send voice messages.'
-            : 'Could not access microphone for automatic voice recording.'
+            ? tChat.micDenied
+            : tChat.micUnavailable
         );
       }
     }
@@ -492,6 +504,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
     stopAndSendRecording,
     sendVoiceMessage,
     onMessageSent,
+    tChat,
   ]);
 
   const handleMicPointerDown = () => {
@@ -524,27 +537,30 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
   };
 
   const displayHeaderTitle =
-    revealTitleOnMessage && messages.length === 0 && maskedTitle ? maskedTitle : title;
+    revealTitleOnMessage && messages.length === 0 && maskedTitle ? maskedTitle : resolvedTitle;
 
   const effectiveLastSeen = partnerPresence?.lastSeenAt ?? initialLastSeenAt;
   const effectiveActiveLastMinute =
     partnerPresence !== null ? partnerPresence.isActiveLastMinute : initialActiveLastMinute;
-  const presenceDisplay = formatLastSeenStatus(effectiveLastSeen, effectiveActiveLastMinute, nowTick);
+  const presenceDisplay = formatLastSeenStatus(
+    effectiveLastSeen,
+    effectiveActiveLastMinute,
+    nowTick,
+    activeLang
+  );
 
   if (!dbUser) {
     return (
       <div className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center sm:p-5">
         <MessageSquare className="mx-auto mb-2 h-8 w-8 text-[#176B52]" />
-        <p className="text-sm font-bold text-[#172B3A]">Sign in to contact & start live chat</p>
-        <p className="mt-1 text-xs text-slate-600">
-          Direct messages, voice notes, and instant replies are synced to your account.
-        </p>
+        <p className="text-sm font-bold text-[#172B3A]">{tChat.signInPrompt}</p>
+        <p className="mt-1 text-xs text-slate-600">{tChat.voiceHintPlaceholder}</p>
         <button
           type="button"
           onClick={() => openAuthModal('signin')}
           className="mt-3 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-bold text-white hover:bg-[#125541]"
         >
-          Sign In / Sign Up
+          {TRANSLATIONS[activeLang].activity.signInBtn}
         </button>
       </div>
     );
@@ -554,10 +570,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
     return (
       <div className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center sm:p-5">
         <ShieldAlert className="mx-auto mb-2 h-7 w-7 text-[#176B52]" />
-        <p className="text-xs font-bold text-[#172B3A]">You created this advertisement</p>
-        <p className="mt-1 text-[11px] text-slate-600">
-          Sending messages to yourself is disabled. Client inquiries appear in your Messages inbox.
-        </p>
+        <p className="text-xs font-bold text-[#172B3A]">{tChat.selfAdNotice}</p>
       </div>
     );
   }
@@ -600,13 +613,13 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
             }`}
           >
             {connected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-            {connected ? 'Live' : 'Connecting'}
+            {connected ? tChat.liveBadge : tChat.connectingBadge}
           </span>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close live chat"
+              aria-label={tc.close}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
             >
               <X className="h-4 w-4" />
@@ -625,14 +638,14 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
         {loading && messages.length === 0 ? (
           <div className="flex h-full items-center justify-center gap-2 text-xs text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin text-[#176B52]" />
-            <span>Loading conversation...</span>
+            <span>{tChat.loadingConversation}</span>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center px-3 text-center">
             <MessageSquare className="mb-2 h-7 w-7 text-slate-300" />
-            <p className="text-xs font-semibold text-slate-600">No messages yet</p>
+            <p className="text-xs font-semibold text-slate-600">{tChat.noMessagesYet}</p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Write a message or tap the mic button to record & auto-send a voice note.
+              {tChat.voiceHintPlaceholder}
             </p>
           </div>
         ) : (
@@ -640,10 +653,10 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
             const isMine = msg.senderUid === dbUser.uid;
             const roleLabel =
               msg.senderRole === 'PROVIDER'
-                ? 'Provider'
+                ? tChat.senderProvider
                 : msg.senderRole === 'ADMIN'
-                  ? 'Admin'
-                  : 'Customer';
+                  ? tChat.senderAdmin
+                  : tChat.senderCustomer;
             const timeStr = new Date(msg.createdAt).toLocaleTimeString([], {
               hour: '2-digit',
               minute: '2-digit',
@@ -657,7 +670,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
               >
                 <div className="mb-0.5 flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-500">
                   <span className="truncate font-semibold text-slate-700">
-                    {isMine ? 'You' : msg.senderName}
+                    {isMine ? tChat.youLabel : msg.senderName}
                   </span>
                   <span className="rounded bg-slate-200/80 px-1 py-0.2 font-semibold text-slate-600">
                     {roleLabel}
@@ -676,6 +689,8 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
                       audioDataUrl={msg.audioDataUrl}
                       durationSeconds={msg.audioDurationSeconds}
                       isMine={isMine}
+                      playPauseAria={tChat.playPauseVoice}
+                      voiceLabel={tChat.voiceLabel}
                     />
                   ) : (
                     msg.body
@@ -712,18 +727,18 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
               ))}
             </div>
             <span className="truncate text-[11px] font-semibold text-rose-700">
-              Recording voice...
+              {tChat.recordingVoice}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={cancelRecording}
-              title="Discard recording"
+              title={tc.cancel}
               className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Cancel</span>
+              <span className="hidden sm:inline">{tc.cancel}</span>
             </button>
             <button
               type="button"
@@ -731,7 +746,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#125641]"
             >
               <Square className="h-3 w-3 fill-current" />
-              <span>Stop &amp; Send</span>
+              <span>{tChat.stopSendVoice}</span>
             </button>
           </div>
         </div>
@@ -744,7 +759,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
             type="text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={sendingVoice ? 'Sending voice message...' : placeholder}
+            placeholder={sendingVoice ? tChat.sendingBtn : resolvedPlaceholder}
             disabled={sending || sendingVoice}
             className="min-w-0 w-full flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#176B52] focus:bg-white focus:outline-none"
           />
@@ -753,8 +768,8 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
             onPointerDown={handleMicPointerDown}
             onPointerUp={handleMicPointerUp}
             disabled={sending || sendingVoice}
-            title="Tap to record & auto-send voice message (or hold and release)"
-            aria-label="Record and send voice message automatically"
+            title={tChat.recordVoiceAria}
+            aria-label={tChat.recordVoiceAria}
             className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-100 text-[#172B3A] transition hover:border-[#176B52] hover:bg-emerald-50 hover:text-[#176B52] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Mic className="h-4 w-4" />
@@ -769,7 +784,7 @@ export const LiveChatPanel: React.FC<LiveChatPanelProps> = ({
             ) : (
               <Send className="h-3.5 w-3.5" />
             )}
-            <span>{sending || sendingVoice ? 'Sending...' : 'Send'}</span>
+            <span>{sending || sendingVoice ? tChat.sendingBtn : tChat.sendBtn}</span>
           </button>
         </form>
       )}

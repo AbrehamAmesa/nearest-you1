@@ -35,28 +35,32 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import type {
-  BankDirectoryItem,
-  BookingRecord,
-  Business,
-  Category,
-  CategoryDocumentRequirement,
-  ChatThreadSummary,
-  CommissionRecord,
-  JobApplicationRecord,
-  Listing,
-  ListingMetadata,
-  OnboardingGovernance,
-  OrderRecord,
-  PaymentTransactionRecord,
-  ProviderRegistration,
+import {
+  parseEntityId,
+  type BankDirectoryItem,
+  type BookingRecord,
+  type Business,
+  type Category,
+  type CategoryDocumentRequirement,
+  type ChatThreadSummary,
+  type CommissionRecord,
+  type JobApplicationRecord,
+  type KnownLocationRecord,
+  type Listing,
+  type ListingMetadata,
+  type OnboardingGovernance,
+  type OrderRecord,
+  type PaymentTransactionRecord,
+  type ProviderRegistration,
 } from '../types/nearestyou.ts';
-import { ADDIS_SUB_CITIES, formatEtb } from '../utils/geo.ts';
+import { extractSubCitiesFromKnownLocations, formatEtb } from '../utils/geo.ts';
 import {
   formatPricingModelLabel,
   getCategoryLabel,
   getDocumentLabel,
   TRANSLATIONS,
+  translateRole,
+  translateStatus,
   type AppLanguage,
 } from '../utils/i18n.ts';
 import {
@@ -96,6 +100,7 @@ interface BusinessPortalViewProps {
   businesses: Business[];
   listings: Listing[];
   governance: OnboardingGovernance;
+  knownLocations?: KnownLocationRecord[];
   language?: AppLanguage;
   initialTab?: BusinessPortalTab;
   requestedTab?: BusinessPortalTab;
@@ -423,6 +428,164 @@ const PORTAL_COPY: Record<
     noTxYet: string;
     openPaymentDetails: string;
     detailsBtn: string;
+    geoUnavailable: string;
+    gpsUpdated: (lat: number, lng: number) => string;
+    geoReadError: string;
+    bizRegistered: (name: string, status: string) => string;
+    bizRegisterFailed: string;
+    bizNetworkErr: string;
+    maxImagesErr: (max: number) => string;
+    moreSlotsErr: (rem: number, max: number) => string;
+    imageProcessErr: string;
+    logoProcessErr: string;
+    cvUploadErr: string;
+    registerBizFirstErr: string;
+    invalidYoutubeErr: string;
+    taxSelectErr: string;
+    taxConfirmErr: string;
+    pricingRejectedErr: string;
+    publishNetworkErr: string;
+    listingPublished: (title: string, price: string, unit: string) => string;
+    orderStatusUpdated: (statusLabel: string) => string;
+    orderStatusFailed: string;
+    orderStatusNetErr: string;
+    bookingUpdated: string;
+    bookingUpdateFailed: string;
+    bookingUpdateNetErr: string;
+    appStatusUpdated: (statusLabel: string) => string;
+    appStatusFailed: string;
+    appStatusNetErr: string;
+    vouchFailed: string;
+    vouchSuccess: (name: string) => string;
+    qrProcessFailed: string;
+    qrCamUnavailable: string;
+    regRevoked: (id: number) => string;
+    regMarked: (id: number, statusLabel: string) => string;
+    approvalFailed: string;
+    approvalNetErr: string;
+    listingMarked: (title: string, statusLabel: string) => string;
+    availFailed: string;
+    availNetErr: string;
+    payoutInputErr: string;
+    payoutSavedSub: (id: string) => string;
+    payoutSaved: string;
+    payoutSaveFailed: string;
+    categoryFallback: (id: number) => string;
+    faydaLabel: string;
+    phoneLabel: string;
+    aliveLabel: string;
+    vouchedViaQrBy: string;
+    faydaIdLabel: string;
+    portraitLabel: string;
+    aliveFrameLabel: string;
+    pricingUnitPh: string;
+    companyLogoRec: string;
+    descLogoEnough: string;
+    uploadLogoBtn: string;
+    pasteLogoPh: string;
+    companyLogoAlt: string;
+    companyLogoAttached: string;
+    removeLogoAria: string;
+    workforceMediaHeading: string;
+    photosOptional: string;
+    cvLabel: string;
+    replaceCv: string;
+    uploadCv: string;
+    clearBtn: string;
+    attachedPrefix: string;
+    youtubeIntroLabel: string;
+    youtubeValid: string;
+    youtubeInvalid: string;
+    optionalSamplePhotos: string;
+    productImagesMax: string;
+    processingText: string;
+    addPhotosBtn: string;
+    pasteImgUrlPh: string;
+    addBtn: string;
+    productUploadAlt: (idx: number) => string;
+    removeImgAria: (idx: number) => string;
+    deliveryTaxReturnHeading: string;
+    deliverySupportLabel: string;
+    withDeliveryOpt: string;
+    withoutDeliveryOpt: string;
+    orderAcceptanceLabel: string;
+    foodOrderRequestNote: string;
+    immediateAcceptanceOpt: string;
+    orderRequestOpt: string;
+    approxReadyMin: string;
+    approxDeliveryMin: string;
+    providerFreeRadiusLabel: string;
+    freeKmHint: (km: number) => string;
+    stdDeliveryHint: string;
+    taxRespHeading: string;
+    taxSellerTitle: string;
+    taxSellerDesc: string;
+    taxBuyerTitle: string;
+    taxBuyerDesc: string;
+    taxConfirmSeller: string;
+    taxConfirmBuyer: string;
+    taxConfirmPrompt: string;
+    returnPolicyLabel: string;
+    canReturnOpt: string;
+    noReturnOpt: string;
+    returnNoteLabel: string;
+    returnNotePh: string;
+    windowDaysLabel: string;
+    buyerLossPctLabel: string;
+    fixedLossEtbLabel: string;
+    buyerLosesDelivFee: string;
+    sampleLossText: (itemStr: string, freeKm: number, delivStr: string, lossStr: string, refundStr: string) => string;
+    publishActiveOpt: string;
+    saveDraftOpt: string;
+    publishingListingBtn: string;
+    validatePublishBtn: string;
+    thOrderRefPolicy: string;
+    thCustomerEta: string;
+    thTotalEtb: string;
+    thStatus: string;
+    thOrderActions: string;
+    immediateAcceptShort: string;
+    orderRequestShort: string;
+    returnDaysLoss: (days: number, lossStr: string) => string;
+    losesDeliveryShort: string;
+    nonReturnableWord: string;
+    rejectedPrefix: string;
+    reasonPrefix: string;
+    readyShort: string;
+    delivShort: string;
+    declinedDefault: string;
+    returnPolicyPrefix: string;
+    thReference: string;
+    thSchedule: string;
+    thAgreedPrice: string;
+    thBookingActions: string;
+    clientFallback: string;
+    contactBadge: string;
+    replyToPrefix: string;
+    loadingConv: string;
+    writeReplyPh: string;
+    serviceRequestDefault: string;
+    thApplicant: string;
+    thSkillsExp: string;
+    thExpectedPay: string;
+    thPipeline: string;
+    yrsUnit: string;
+    chapaSubIdPrefix: string;
+    grossLabel: string;
+    yourNetLabel: string;
+    platformCommLabel: string;
+    thTxRefOrder: string;
+    thGateway: string;
+    thGross: string;
+    thPlatformComm: string;
+    thYourNetSales: string;
+    thReceipt: string;
+    bizNamePh: string;
+    licensePh: string;
+    landmarkPh: string;
+    acctNumPh: string;
+    acctHolderPh: string;
+    closeDocAria: string;
   }
 > = {
   en: {
@@ -585,6 +748,165 @@ const PORTAL_COPY: Record<
     noTxYet: 'No Chapa or Payo split payment transactions recorded yet.',
     openPaymentDetails: 'Open Payment Details',
     detailsBtn: 'Details',
+    geoUnavailable: 'Browser geolocation is unavailable in this environment.',
+    gpsUpdated: (lat, lng) => `Real-time service GPS broadcast updated (${lat.toFixed(5)}, ${lng.toFixed(5)}).`,
+    geoReadError: 'Unable to read device GPS. Use the interactive map pin inside KYC or Business Registration.',
+    bizRegistered: (name, status) => `Business "${name}" registered with live coordinates (Status: ${status}).`,
+    bizRegisterFailed: 'Failed to register business.',
+    bizNetworkErr: 'Network error while registering business.',
+    maxImagesErr: (max) => `Maximum ${max} images allowed per product.`,
+    moreSlotsErr: (rem, max) => `Only ${rem} more image slot(s) available (max ${max} per listing).`,
+    imageProcessErr: 'Failed to process selected image(s).',
+    logoProcessErr: 'Failed to process company logo.',
+    cvUploadErr: 'Failed to upload CV document.',
+    registerBizFirstErr: 'Register and verify a business profile before publishing listings.',
+    invalidYoutubeErr: 'Please enter a valid YouTube video URL (youtube.com or youtu.be) for your intro video.',
+    taxSelectErr: 'Please select whether tax (VAT) is paid by the seller or added for the buyer.',
+    taxConfirmErr: 'Please confirm your tax responsibility setting first before publishing this advertisement.',
+    pricingRejectedErr: 'Mandatory pricing validation rejected this listing.',
+    publishNetworkErr: 'Network error while publishing listing.',
+    listingPublished: (title, price, unit) => `Published "${title}" at ${price} / ${unit}.`,
+    orderStatusUpdated: (s) => `Order status updated to ${s}.`,
+    orderStatusFailed: 'Could not update order status.',
+    orderStatusNetErr: 'Network error updating order status.',
+    bookingUpdated: 'Booking updated.',
+    bookingUpdateFailed: 'Could not update booking.',
+    bookingUpdateNetErr: 'Network error updating booking.',
+    appStatusUpdated: (s) => `Applicant status updated to ${s}.`,
+    appStatusFailed: 'Could not update applicant status.',
+    appStatusNetErr: 'Network error updating applicant status.',
+    vouchFailed: 'Peer QR authentication failed.',
+    vouchSuccess: (name) => `Peer authenticated "${name}". KYC forwarded to Approvers!`,
+    qrProcessFailed: 'Failed to process QR code.',
+    qrCamUnavailable: 'Camera QR scanner unavailable; paste token manually below.',
+    regRevoked: (id) => `Provider authority revoked for registration #${id}.`,
+    regMarked: (id, s) => `Provider registration #${id} marked ${s}.`,
+    approvalFailed: 'Approval action failed.',
+    approvalNetErr: 'Network error processing provider approval.',
+    listingMarked: (title, s) => `"${title}" marked ${s}.`,
+    availFailed: 'Could not update listing availability.',
+    availNetErr: 'Network error updating listing availability.',
+    payoutInputErr: 'Enter a bank account number, Telebirr number, or Payo handle first.',
+    payoutSavedSub: (id) => `Business payout account saved & Chapa Subaccount (${id}) provisioned.`,
+    payoutSaved: 'Business sales payout account saved.',
+    payoutSaveFailed: 'Could not save business payout account.',
+    categoryFallback: (id) => `Category #${id}`,
+    faydaLabel: 'Fayda',
+    phoneLabel: 'Phone',
+    aliveLabel: 'Alive',
+    vouchedViaQrBy: 'Vouched via QR by',
+    faydaIdLabel: 'Fayda ID',
+    portraitLabel: 'Portrait',
+    aliveFrameLabel: 'Alive Frame',
+    pricingUnitPh: 'hour, item, day',
+    companyLogoRec: 'Company Logo (Recommended for Job Ad)',
+    descLogoEnough: 'Description + Logo is enough',
+    uploadLogoBtn: 'Upload Logo',
+    pasteLogoPh: 'Or paste company logo image URL...',
+    companyLogoAlt: 'Company logo preview',
+    companyLogoAttached: 'Company logo attached',
+    removeLogoAria: 'Remove company logo',
+    workforceMediaHeading: 'Workforce CV & YouTube Intro Link',
+    photosOptional: 'Photos optional',
+    cvLabel: 'CV / Resume (PDF or Image)',
+    replaceCv: 'Replace CV',
+    uploadCv: 'Upload CV',
+    clearBtn: 'Clear',
+    attachedPrefix: 'Attached:',
+    youtubeIntroLabel: 'YouTube Intro Video Link',
+    youtubeValid: 'Valid YouTube intro video linked',
+    youtubeInvalid: 'Enter a valid youtube.com or youtu.be link',
+    optionalSamplePhotos: 'Optional Work Sample Photos (Max 5)',
+    productImagesMax: 'Product Images (Max 5 per Product)',
+    processingText: 'Processing...',
+    addPhotosBtn: 'Add Photos',
+    pasteImgUrlPh: 'Or paste product image URL...',
+    addBtn: 'Add',
+    productUploadAlt: (idx) => `Product upload ${idx}`,
+    removeImgAria: (idx) => `Remove image ${idx}`,
+    deliveryTaxReturnHeading: 'Delivery Availability, Acceptance Time & Return Policy',
+    deliverySupportLabel: 'Delivery Support',
+    withDeliveryOpt: 'With Delivery',
+    withoutDeliveryOpt: 'Without Delivery (Pickup Only)',
+    orderAcceptanceLabel: 'Order Acceptance',
+    foodOrderRequestNote: 'Food Order Request (Seller accepts & sets time)',
+    immediateAcceptanceOpt: 'Immediate Acceptance',
+    orderRequestOpt: 'Order Request (Seller Accepts)',
+    approxReadyMin: 'Approx. Ready Time (min)',
+    approxDeliveryMin: 'Approx. Delivery Time (min)',
+    providerFreeRadiusLabel: 'Provider-Covered Delivery Radius (0 to X km)',
+    freeKmHint: (km) => `0–${km} km is 0 ETB for buyer.`,
+    stdDeliveryHint: 'When 0, buyer pays standard distance delivery.',
+    taxRespHeading: 'Tax Responsibility (Required — Seller Must Confirm First)',
+    taxSellerTitle: 'Tax from Seller (Included)',
+    taxSellerDesc: 'Buyer pays only the visible amount; no tax added at checkout.',
+    taxBuyerTitle: 'Tax from Buyer (Added)',
+    taxBuyerDesc: 'VAT is added on top of the visible price at checkout.',
+    taxConfirmSeller: 'I confirm that tax is from the seller: buyer pays only the visible amount and no tax will be added at checkout.',
+    taxConfirmBuyer: 'I confirm that tax is from the buyer: VAT will be added on top of the visible price at checkout.',
+    taxConfirmPrompt: 'Select one of the tax options above, then check here to confirm before publishing.',
+    returnPolicyLabel: 'Unsatisfied Buyer Return Policy',
+    canReturnOpt: 'Can Be Returned (Specify Loss Below)',
+    noReturnOpt: 'Cannot Be Returned (Final Sale — 100% Loss)',
+    returnNoteLabel: 'Return Condition Note (Optional)',
+    returnNotePh: 'Return condition note...',
+    windowDaysLabel: 'Window (Days)',
+    buyerLossPctLabel: 'Buyer Loss (%)',
+    fixedLossEtbLabel: 'Fixed Loss (ETB)',
+    buyerLosesDelivFee: 'Buyer loses delivery fee if returned unsatisfied',
+    sampleLossText: (itemStr, freeKm, delivStr, lossStr, refundStr) =>
+      `Sample return loss (1 unit @ ${itemStr}${freeKm > 0 ? ` + 0 ETB delivery within 0–${freeKm} km` : ` + ${delivStr} delivery`}): Buyer loses ${lossStr} · Refund ${refundStr}`,
+    publishActiveOpt: 'Publish Active',
+    saveDraftOpt: 'Save as Draft',
+    publishingListingBtn: 'Publishing Listing...',
+    validatePublishBtn: 'Validate Pricing & Publish Listing',
+    thOrderRefPolicy: 'Order Ref & Policy',
+    thCustomerEta: 'Customer & ETA',
+    thTotalEtb: 'Total (ETB)',
+    thStatus: 'Status',
+    thOrderActions: 'Acceptance, Fulfillment & Chat',
+    immediateAcceptShort: 'Immediate Acceptance',
+    orderRequestShort: 'Order Request',
+    returnDaysLoss: (days, lossStr) => `Return ${days}d (Loss ${lossStr})`,
+    losesDeliveryShort: 'loses delivery fee',
+    nonReturnableWord: 'Non-Returnable',
+    rejectedPrefix: 'Rejected:',
+    reasonPrefix: 'Reason:',
+    readyShort: 'Ready',
+    delivShort: 'Deliv',
+    declinedDefault: 'Declined by seller',
+    returnPolicyPrefix: 'Return Policy:',
+    thReference: 'Reference',
+    thSchedule: 'Schedule',
+    thAgreedPrice: 'Agreed Price',
+    thBookingActions: 'Actions & Live Chat',
+    clientFallback: 'Client',
+    contactBadge: 'CONTACT',
+    replyToPrefix: 'Reply to',
+    loadingConv: 'Loading conversation...',
+    writeReplyPh: 'Write a message to reply...',
+    serviceRequestDefault: 'Service Request',
+    thApplicant: 'Applicant',
+    thSkillsExp: 'Skills & Experience',
+    thExpectedPay: 'Expected Pay',
+    thPipeline: 'Pipeline',
+    yrsUnit: 'yrs',
+    chapaSubIdPrefix: 'Active Chapa Subaccount ID:',
+    grossLabel: 'Gross:',
+    yourNetLabel: 'Your Net:',
+    platformCommLabel: 'Platform Comm:',
+    thTxRefOrder: 'Tx Ref & Order',
+    thGateway: 'Gateway',
+    thGross: 'Gross',
+    thPlatformComm: 'Platform Commission',
+    thYourNetSales: 'Your Net Sales',
+    thReceipt: 'Receipt',
+    bizNamePh: 'e.g., Nile Fresh Market',
+    licensePh: 'Trade / business license ref #',
+    landmarkPh: 'Street or nearest recognizable landmark',
+    acctNumPh: 'e.g., 1000234567890',
+    acctHolderPh: 'Legal account name',
+    closeDocAria: 'Close document preview',
   },
   am: {
     unauthTitle: 'የአገልግሎት አቅራቢ መድረክ',
@@ -742,6 +1064,165 @@ const PORTAL_COPY: Record<
     noTxYet: 'ገና ምንም የChapa ወይም Payo ክፍያ አልተመዘገበም።',
     openPaymentDetails: 'የክፍያ ዝርዝር ክፈት',
     detailsBtn: 'ዝርዝር',
+    geoUnavailable: 'በዚህ መሣሪያ ውስጥ የGPS አገልግሎት አይገኝም።',
+    gpsUpdated: (lat, lng) => `የቀጥታ GPS ቦታ ተዘምኗል (${lat.toFixed(5)}, ${lng.toFixed(5)})።`,
+    geoReadError: 'የመሣሪያውን GPS ማንበብ አልተቻለም። በKYC ወይም በንግድ ምዝገባ ውስጥ ያለውን ካርታ ይጠቀሙ።',
+    bizRegistered: (name, status) => `ንግድ "${name}" በቀጥታ መጋጠሚያ ተመዝግቧል (ሁኔታ: ${status})።`,
+    bizRegisterFailed: 'ንግዱን መመዝገብ አልተቻለም።',
+    bizNetworkErr: 'ንግዱን በመመዝገብ ላይ የአውታረ መረብ ስህተት ተፈጥሯል።',
+    maxImagesErr: (max) => `ለአንድ ምርት ቢበዛ ${max} ምስሎች ብቻ ይፈቀዳሉ።`,
+    moreSlotsErr: (rem, max) => `ተጨማሪ ${rem} ምስል ቦታ(ዎች) ብቻ አሉ (ከፍተኛ ${max})።`,
+    imageProcessErr: 'የተመረጡ ምስሎችን ማዘጋጀት አልተቻለም።',
+    logoProcessErr: 'የኩባንያ አርማ ማዘጋጀት አልተቻለም።',
+    cvUploadErr: 'የCV ሰነድ መጫን አልተቻለም።',
+    registerBizFirstErr: 'ዝርዝር ከማተምዎ በፊት የንግድ መገለጫ ይመዝግቡ እና ያረጋግጡ።',
+    invalidYoutubeErr: 'ለመግቢያ ቪዲዮ ትክክለኛ የYouTube አድራሻ (youtube.com ወይም youtu.be) ያስገቡ።',
+    taxSelectErr: 'ታክስ (ተ.እ.ታ) በሻጭ የሚከፈል ወይም ለገዢ የሚጨመር መሆኑን ይምረጡ።',
+    taxConfirmErr: 'ከማተምዎ በፊት የታክስ ኃላፊነት ማረጋገጫውን መጀመሪያ ምልክት ያድርጉ።',
+    pricingRejectedErr: 'የግዴታ ዋጋ ማረጋገጫ ይህን ዝርዝር ውድቅ አድርጓል።',
+    publishNetworkErr: 'ዝርዝሩን በማተም ላይ የአውታረ መረብ ስህተት ተፈጥሯል።',
+    listingPublished: (title, price, unit) => `"${title}" በ ${price} / ${unit} ታትሟል።`,
+    orderStatusUpdated: (s) => `የትዕዛዝ ሁኔታ ወደ ${s} ተዘምኗል።`,
+    orderStatusFailed: 'የትዕዛዝ ሁኔታን ማዘመን አልተቻለም።',
+    orderStatusNetErr: 'የትዕዛዝ ሁኔታን በማዘመን ላይ የአውታረ መረብ ስህተት።',
+    bookingUpdated: 'ቀጠሮው ተዘምኗል።',
+    bookingUpdateFailed: 'ቀጠሮውን ማዘመን አልተቻለም።',
+    bookingUpdateNetErr: 'ቀጠሮውን በማዘመን ላይ የአውታረ መረብ ስህተት።',
+    appStatusUpdated: (s) => `የአመልካች ሁኔታ ወደ ${s} ተዘምኗል።`,
+    appStatusFailed: 'የአመልካች ሁኔታን ማዘመን አልተቻለም።',
+    appStatusNetErr: 'የአመልካች ሁኔታን በማዘመን ላይ የአውታረ መረብ ስህተት።',
+    vouchFailed: 'የአቻ QR ማረጋገጫ አልተሳካም።',
+    vouchSuccess: (name) => `"${name}" በአቻ ተረጋግጧል። KYC ወደ አጽዳቂዎች ተልኳል!`,
+    qrProcessFailed: 'QR ኮድ ማስኬድ አልተቻለም።',
+    qrCamUnavailable: 'የQR ካሜራ አይሰራም፤ ከታች ያለውን ቶከን በእጅ ይለጥፉ።',
+    regRevoked: (id) => `ለምዝገባ #${id} የአቅራቢ ፍቃድ ተሰርዟል።`,
+    regMarked: (id, s) => `የአቅራቢ ምዝገባ #${id} ${s} ተደርጓል።`,
+    approvalFailed: 'የማጽደቅ እርምጃ አልተሳካም።',
+    approvalNetErr: 'ማጽደቂያውን በማስኬድ ላይ የአውታረ መረብ ስህተት።',
+    listingMarked: (title, s) => `"${title}" ${s} ተደርጓል።`,
+    availFailed: 'የዝርዝር መገኘት ሁኔታን ማዘመን አልተቻለም።',
+    availNetErr: 'ሁኔታውን በማዘመን ላይ የአውታረ መረብ ስህተት።',
+    payoutInputErr: 'መጀመሪያ የባንክ ሂሳብ ቁጥር፣ የቴሌብር ቁጥር ወይም የPayo መለያ ያስገቡ።',
+    payoutSavedSub: (id) => `የንግድ የክፍያ ሂሳብ ተቀምጧል እና Chapa Subaccount (${id}) ተፈጥሯል።`,
+    payoutSaved: 'የንግድ የሽያጭ ክፍያ ሂሳብ ተቀምጧል።',
+    payoutSaveFailed: 'የንግድ ክፍያ ሂሳብን ማስቀመጥ አልተቻለም።',
+    categoryFallback: (id) => `ዘርፍ #${id}`,
+    faydaLabel: 'ፋይዳ',
+    phoneLabel: 'ስልክ',
+    aliveLabel: 'ቀጥታ ማረጋገጫ',
+    vouchedViaQrBy: 'በQR የተመሰከረለት በ',
+    faydaIdLabel: 'ፋይዳ መታወቂያ',
+    portraitLabel: 'ፎቶ',
+    aliveFrameLabel: 'የቀጥታ ምስል',
+    pricingUnitPh: 'ሰዓት፣ እቃ፣ ቀን',
+    companyLogoRec: 'የኩባንያ አርማ (ለስራ ማስታወቂያ የሚመከር)',
+    descLogoEnough: 'መግለጫ + አርማ በቂ ነው',
+    uploadLogoBtn: 'አርማ ጫን',
+    pasteLogoPh: 'ወይም የአርማ URL ይለጥፉ...',
+    companyLogoAlt: 'የኩባንያ አርማ ቅድመ እይታ',
+    companyLogoAttached: 'የኩባንያ አርማ ተያይዟል',
+    removeLogoAria: 'አርማ አስወግድ',
+    workforceMediaHeading: 'የባለሙያ CV እና የYouTube መግቢያ አድራሻ',
+    photosOptional: 'ፎቶ አማራጭ ነው',
+    cvLabel: 'CV / የስራ ልምድ (PDF ወይም ምስል)',
+    replaceCv: 'CV ቀይር',
+    uploadCv: 'CV ጫን',
+    clearBtn: 'አጽዳ',
+    attachedPrefix: 'ተያይዟል:',
+    youtubeIntroLabel: 'የYouTube መግቢያ ቪዲዮ አድራሻ',
+    youtubeValid: 'ትክክለኛ የYouTube መግቢያ ቪዲዮ ተያይዟል',
+    youtubeInvalid: 'ትክክለኛ youtube.com ወይም youtu.be አድራሻ ያስገቡ',
+    optionalSamplePhotos: 'አማራጭ የስራ ናሙና ፎቶዎች (ከፍተኛ 5)',
+    productImagesMax: 'የምርት ምስሎች (ከፍተኛ 5)',
+    processingText: 'በማዘጋጀት ላይ...',
+    addPhotosBtn: 'ፎቶ ጨምር',
+    pasteImgUrlPh: 'ወይም የምርት ምስል URL ይለጥፉ...',
+    addBtn: 'ጨምር',
+    productUploadAlt: (idx) => `የምርት ምስል ${idx}`,
+    removeImgAria: (idx) => `ምስል ${idx} አስወግድ`,
+    deliveryTaxReturnHeading: 'የማድረስ አገልግሎት፣ የመቀበያ ሰዓት እና የመመለሻ መመሪያ',
+    deliverySupportLabel: 'የማድረስ አገልግሎት',
+    withDeliveryOpt: 'ከማድረስ ጋር',
+    withoutDeliveryOpt: 'ያለ ማድረስ (ከሱቅ መውሰድ ብቻ)',
+    orderAcceptanceLabel: 'ትዕዛዝ መቀበያ',
+    foodOrderRequestNote: 'የምግብ ትዕዛዝ ጥያቄ (ሻጭ ይቀበላል እና ሰዓት ያሳውቃል)',
+    immediateAcceptanceOpt: 'ወዲያውኑ መቀበል',
+    orderRequestOpt: 'የትዕዛዝ ጥያቄ (ሻጭ ሲፈቅድ)',
+    approxReadyMin: 'ግምታዊ የዝግጅት ሰዓት (ደቂቃ)',
+    approxDeliveryMin: 'ግምታዊ የማድረሻ ሰዓት (ደቂቃ)',
+    providerFreeRadiusLabel: 'በሻጭ የሚሸፈን ነጻ የማድረስ ርቀት (ከ0 እስከ X ኪ.ሜ)',
+    freeKmHint: (km) => `0–${km} ኪ.ሜ ለገዢ 0 ብር ነው።`,
+    stdDeliveryHint: '0 ሲሆን ገዢው መደበኛ የርቀት ክፍያ ይከፍላል።',
+    taxRespHeading: 'የታክስ ኃላፊነት (ግዴታ — ሻጭ መጀመሪያ ማረጋገጥ አለበት)',
+    taxSellerTitle: 'ታክስ ከሻጩ (የተካተተ)',
+    taxSellerDesc: 'ገዢው የሚታየውን ዋጋ ብቻ ይከፍላል፤ በክፍያ ላይ ታክስ አይጨመርም።',
+    taxBuyerTitle: 'ታክስ ከገዢው (ተጨማሪ)',
+    taxBuyerDesc: 'ተ.እ.ታ በክፍያ ጊዜ በሚታየው ዋጋ ላይ ይጨመራል።',
+    taxConfirmSeller: 'ታክሱ ከሻጩ መሆኑን አረጋግጣለሁ፦ ገዢው የሚታየውን ዋጋ ብቻ ይከፍላል፣ ተጨማሪ ታክስ አይታከልም።',
+    taxConfirmBuyer: 'ታክሱ ከገዢው መሆኑን አረጋግጣለሁ፦ ተ.እ.ታ በክፍያ ጊዜ በሚታየው ዋጋ ላይ ይጨመራል።',
+    taxConfirmPrompt: 'ከላይ ካሉት የታክስ አማራጮች አንዱን ይምረጡና ከማተምዎ በፊት እዚህ ያረጋግጡ።',
+    returnPolicyLabel: 'ገዢ ካልረካ የመመለሻ መመሪያ',
+    canReturnOpt: 'መመለስ ይቻላል (ቅናሽ ከታች ይግለጹ)',
+    noReturnOpt: 'መመለስ አይቻልም (የመጨረሻ ሽያጭ — 100% ኪሳራ)',
+    returnNoteLabel: 'የመመለሻ ሁኔታ ማስታወሻ (አማራጭ)',
+    returnNotePh: 'የመመለሻ ሁኔታ ማስታወሻ...',
+    windowDaysLabel: 'የመመለሻ ጊዜ (ቀናት)',
+    buyerLossPctLabel: 'የገዢ ተቀናሽ (%)',
+    fixedLossEtbLabel: 'ቋሚ ተቀናሽ (ETB)',
+    buyerLosesDelivFee: 'ገዢው እቃውን ከመለሰ የማድረሻ ክፍያውን ያጣል',
+    sampleLossText: (itemStr, freeKm, delivStr, lossStr, refundStr) =>
+      `ምሳሌ (1 እቃ @ ${itemStr}${freeKm > 0 ? ` + 0–${freeKm} ኪ.ሜ ነጻ ማድረስ` : ` + ${delivStr} ማድረስ`}): የገዢ ተቀናሽ ${lossStr} · ተመላሽ ${refundStr}`,
+    publishActiveOpt: 'በቀጥታ አትም',
+    saveDraftOpt: 'እንደ ረቂቅ አስቀምጥ',
+    publishingListingBtn: 'በማተም ላይ...',
+    validatePublishBtn: 'ዋጋውን አረጋግጥ እና ዝርዝር አትም',
+    thOrderRefPolicy: 'ትዕዛዝ እና መመሪያ',
+    thCustomerEta: 'ደንበኛ እና ሰዓት',
+    thTotalEtb: 'ጠቅላላ (ETB)',
+    thStatus: 'ሁኔታ',
+    thOrderActions: 'መቀበል፣ ማድረስ እና ውይይት',
+    immediateAcceptShort: 'ወዲያውኑ ተቀባይነት',
+    orderRequestShort: 'የትዕዛዝ ጥያቄ',
+    returnDaysLoss: (days, lossStr) => `${days}ቀ መመለሻ (ተቀናሽ ${lossStr})`,
+    losesDeliveryShort: 'የማድረሻ ክፍያ አይመለስም',
+    nonReturnableWord: 'የማይመለስ',
+    rejectedPrefix: 'ውድቅ የተደረገ:',
+    reasonPrefix: 'ምክንያት:',
+    readyShort: 'ዝግጁ',
+    delivShort: 'ማድረስ',
+    declinedDefault: 'በሻጭ ውድቅ ተደርጓል',
+    returnPolicyPrefix: 'የመመለሻ መመሪያ:',
+    thReference: 'ማጣቀሻ',
+    thSchedule: 'ቀጠሮ',
+    thAgreedPrice: 'ስምምነት ዋጋ',
+    thBookingActions: 'እርምጃዎች እና ውይይት',
+    clientFallback: 'ደንበኛ',
+    contactBadge: 'ግንኙነት',
+    replyToPrefix: 'መልስ ለ',
+    loadingConv: 'ውይይት በመጫን ላይ...',
+    writeReplyPh: 'መልስ ይጻፉ...',
+    serviceRequestDefault: 'የአገልግሎት ጥያቄ',
+    thApplicant: 'አመልካች',
+    thSkillsExp: 'ችሎታ እና ልምድ',
+    thExpectedPay: 'የሚጠበቅ ክፍያ',
+    thPipeline: 'ሂደት',
+    yrsUnit: 'ዓመት',
+    chapaSubIdPrefix: 'ንቁ የChapa Subaccount መለያ:',
+    grossLabel: 'ጠቅላላ:',
+    yourNetLabel: 'የእርስዎ የተጣራ:',
+    platformCommLabel: 'የመድረክ ኮሚሽን:',
+    thTxRefOrder: 'የግብይት መለያ እና ትዕዛዝ',
+    thGateway: 'መንገድ',
+    thGross: 'ጠቅላላ',
+    thPlatformComm: 'የመድረክ ኮሚሽን',
+    thYourNetSales: 'የእርስዎ የተጣራ ሽያጭ',
+    thReceipt: 'ደረሰኝ',
+    bizNamePh: 'ለምሳሌ፡ ናይል ፍሬሽ ማርኬት',
+    licensePh: 'የንግድ ፈቃድ ቁጥር #',
+    landmarkPh: 'መንገድ ወይም በአቅራቢያ ያለ ልዩ ምልክት',
+    acctNumPh: 'ለምሳሌ፡ 1000234567890',
+    acctHolderPh: 'ህጋዊ የሂሳብ ባለቤት ስም',
+    closeDocAria: 'የሰነድ ቅድመ እይታን ዝጋ',
   },
   om: {
     unauthTitle: 'Iddoo Hojii Tajaajila Kennituu',
@@ -900,6 +1381,165 @@ const PORTAL_COPY: Record<
     noTxYet: 'Kaffaltiin Chapa ykn Payo galmaa’e ammallee hin jiru.',
     openPaymentDetails: 'Bal’ina Kaffaltii Bani',
     detailsBtn: 'Bal’ina',
+    geoUnavailable: 'Tajaajilli GPS meeshaa kana irra hin jiru.',
+    gpsUpdated: (lat, lng) => `Iddoon GPS kallattii haaromfameera (${lat.toFixed(5)}, ${lng.toFixed(5)}).`,
+    geoReadError: 'GPS meeshaa dubbisuun hin danda’amne. Kaartaa KYC ykn Galmee Daldalaa keessaa fayyadamaa.',
+    bizRegistered: (name, status) => `Daldalli "${name}" iddoo kallattiin galmaa’eera (Haala: ${status}).`,
+    bizRegisterFailed: 'Daldala galmeessuun hin danda’amne.',
+    bizNetworkErr: 'Yeroo daldala galmeessinu dogoggorri neetworkii mudate.',
+    maxImagesErr: (max) => `Oomisha tokkoof suuraaleen ${max} caalan hin eeyyamaman.`,
+    moreSlotsErr: (rem, max) => `Iddoo suuraa dabalataa ${rem} qofatu hafe (olaanaan ${max}).`,
+    imageProcessErr: 'Suuraalee filataman qopheessuun hin danda’amne.',
+    logoProcessErr: 'Asxaa dhaabbataa qopheessuun hin danda’amne.',
+    cvUploadErr: 'Sanada CV olkaa’uun hin danda’amne.',
+    registerBizFirstErr: 'Tarree maxxansuun dura daldala keessan galmeessaatii mirkaneessaa.',
+    invalidYoutubeErr: 'Viidiyoo seensaa keessaniif liinkii YouTube sirrii (youtube.com ykn youtu.be) galchaa.',
+    taxSelectErr: 'Gibira (VAT) gurguraan kan kaffalamu moo bitaaf dabalamaa ta’uu filadhaa.',
+    taxConfirmErr: 'Maxxansuun dura itti gaafatamummaa gibiraa mirkaneessaa.',
+    pricingRejectedErr: 'Mirkaneessi gatii dirqamaa tarree kana kuffiseera.',
+    publishNetworkErr: 'Yeroo tarree maxxansinu dogoggorri neetworkii mudate.',
+    listingPublished: (title, price, unit) => `"${title}" gatii ${price} / ${unit} irratti maxxanfameera.`,
+    orderStatusUpdated: (s) => `Haalli ajajaa gara ${s}tti haaromfameera.`,
+    orderStatusFailed: 'Haala ajajaa haaromsuun hin danda’amne.',
+    orderStatusNetErr: 'Yeroo haala ajajaa haaromsinu dogoggorri neetworkii mudate.',
+    bookingUpdated: 'Qabannaan haaromfameera.',
+    bookingUpdateFailed: 'Qabannaa haaromsuun hin danda’amne.',
+    bookingUpdateNetErr: 'Yeroo qabannaa haaromsinu dogoggorri neetworkii mudate.',
+    appStatusUpdated: (s) => `Haalli iyyataa gara ${s}tti haaromfameera.`,
+    appStatusFailed: 'Haala iyyataa haaromsuun hin danda’amne.',
+    appStatusNetErr: 'Yeroo haala iyyataa haaromsinu dogoggorri neetworkii mudate.',
+    vouchFailed: 'Mirkaneessi QR hiriyaa hin milkoofne.',
+    vouchSuccess: (name) => `"${name}" hiriyaan mirkanaa’eera. KYC gara hayyamtootaatti ergameera!`,
+    qrProcessFailed: 'Koodii QR adeemsisuun hin danda’amne.',
+    qrCamUnavailable: 'Kaameeraan QR hin hojjetu; koodii gadiitti maxxansaa.',
+    regRevoked: (id) => `Hayyamni kennituu galmee #${id} haqameera.`,
+    regMarked: (id, s) => `Galmeen kennituu #${id} ${s} jedhameera.`,
+    approvalFailed: 'Tarkaanfiin hayyamaa hin milkoofne.',
+    approvalNetErr: 'Yeroo hayyama adeemsisnu dogoggorri neetworkii mudate.',
+    listingMarked: (title, s) => `"${title}" ${s} jedhameera.`,
+    availFailed: 'Argama tarree haaromsuun hin danda’amne.',
+    availNetErr: 'Yeroo argama haaromsinu dogoggorri neetworkii mudate.',
+    payoutInputErr: 'Jalqaba lakkoofsa baankii, Telebirr ykn Payo galchaa.',
+    payoutSavedSub: (id) => `Akkaawuntiin kaffaltii olkaa’ameera & Chapa Subaccount (${id}) uumameera.`,
+    payoutSaved: 'Akkaawuntiin gurgurtaa daldalaa olkaa’ameera.',
+    payoutSaveFailed: 'Akkaawuntii kaffaltii olkaa’uun hin danda’amne.',
+    categoryFallback: (id) => `Gosa #${id}`,
+    faydaLabel: 'Fayda',
+    phoneLabel: 'Bilbila',
+    aliveLabel: 'Lubbuun Jiru',
+    vouchedViaQrBy: 'QRn kan mirkaneesse',
+    faydaIdLabel: 'Fayda ID',
+    portraitLabel: 'Suuraa Fuulaa',
+    aliveFrameLabel: 'Suuraa Kallattii',
+    pricingUnitPh: 'sa’aatii, mi’a, guyyaa',
+    companyLogoRec: 'Asxaa Dhaabbataa (Beeksisa Hojiiif ni gorfama)',
+    descLogoEnough: 'Ibsa + Asxaan gahaadha',
+    uploadLogoBtn: 'Asxaa Olkaa’i',
+    pasteLogoPh: 'Ykn URL asxaa maxxansi...',
+    companyLogoAlt: 'Dur-ilaalcha asxaa dhaabbataa',
+    companyLogoAttached: 'Asxaan dhaabbataa qabsiifameera',
+    removeLogoAria: 'Asxaa haqi',
+    workforceMediaHeading: 'CV Hojjetaa & Liinkii Viidiyoo YouTube',
+    photosOptional: 'Suuraan dirqama miti',
+    cvLabel: 'CV / Muuxannoo (PDF ykn Suuraa)',
+    replaceCv: 'CV Jijjiiri',
+    uploadCv: 'CV Olkaa’i',
+    clearBtn: 'Haqi',
+    attachedPrefix: 'Qabsiifame:',
+    youtubeIntroLabel: 'Liinkii Viidiyoo Seensaa YouTube',
+    youtubeValid: 'Viidiyoon YouTube sirriin hidhameera',
+    youtubeInvalid: 'Liinkii youtube.com ykn youtu.be sirrii galchi',
+    optionalSamplePhotos: 'Suuraalee Fakkeenya Hojii (Olaanaan 5)',
+    productImagesMax: 'Suuraalee Oomishaa (Olaanaan 5)',
+    processingText: 'Adeemsaa jira...',
+    addPhotosBtn: 'Suuraa Dabali',
+    pasteImgUrlPh: 'Ykn URL suuraa oomishaa maxxansi...',
+    addBtn: 'Dabali',
+    productUploadAlt: (idx) => `Suuraa oomishaa ${idx}`,
+    removeImgAria: (idx) => `Suuraa ${idx} haqi`,
+    deliveryTaxReturnHeading: 'Argama Ergaa, Yeroo Fudhatamaa fi Imaammata Deebisuu',
+    deliverySupportLabel: 'Deeggarsa Ergaa',
+    withDeliveryOpt: 'Ergaa Waliin',
+    withoutDeliveryOpt: 'Ergaa Malee (Suuqiidhaa Fudhatama)',
+    orderAcceptanceLabel: 'Fudhatama Ajajaa',
+    foodOrderRequestNote: 'Ajaja Nyaataa (Gurguraan ni mirkaneessa & yeroo ni kenna)',
+    immediateAcceptanceOpt: 'Fudhatama Battalaa',
+    orderRequestOpt: 'Gaaffii Ajajaa (Gurguraan Hayyama)',
+    approxReadyMin: 'Yeroo Qophii Tilmaamaa (daq)',
+    approxDeliveryMin: 'Yeroo Gahumsaa Tilmaamaa (daq)',
+    providerFreeRadiusLabel: 'Daangaa Ergaa Bilisaa Kennituun Haguugamu (0 hanga X km)',
+    freeKmHint: (km) => `0–${km} km bitaaf ETB 0 dha.`,
+    stdDeliveryHint: 'Yoo 0 ta’e bitaan kaffaltii fageenyaa idilee kaffala.',
+    taxRespHeading: 'Itti Gaafatamummaa Gibiraa (Dirqama — Jalqaba Mirkaneessaa)',
+    taxSellerTitle: 'Gibira Gurguraa Irraa (Keessatti Hammatame)',
+    taxSellerDesc: 'Bitaan gatii mul’atu qofa kaffala; kaffaltii irratti gibirri hin dabalamu.',
+    taxBuyerTitle: 'Gibira Bitaa Irraa (Dabalata)',
+    taxBuyerDesc: 'VAT gatii mul’atu irratti yeroo kaffaltii ni dabalama.',
+    taxConfirmSeller: 'Gibirri gurguraa irraa ta’uu nan mirkaneessa: bitaan gatii mul’atu qofa kaffala, gibirri biraa hin dabalamu.',
+    taxConfirmBuyer: 'Gibirri bitaa irraa ta’uu nan mirkaneessa: VAT yeroo kaffaltii gatii mul’atu irratti ni dabalama.',
+    taxConfirmPrompt: 'Filannoowwan gibiraa olii keessaa tokko filadhaatii maxxansuun dura asitti mirkaneessaa.',
+    returnPolicyLabel: 'Imaammata Deebisuu Yoo Bitaan Hin Quufne',
+    canReturnOpt: 'Deebi’uu Ni Danda’a (Hir’ina Gadiitti Ibsi)',
+    noReturnOpt: 'Deebi’uu Hin Danda’u (Gurgurtaa Xumuraa — 100% Kasaaraa)',
+    returnNoteLabel: 'Yaada Haala Deebisuu (Dirqama miti)',
+    returnNotePh: 'Yaada haala deebisuu...',
+    windowDaysLabel: 'Daangaa Yeroo (Guyyoota)',
+    buyerLossPctLabel: 'Kasaaraa Bitaa (%)',
+    fixedLossEtbLabel: 'Hir’ina Dhaabbataa (ETB)',
+    buyerLosesDelivFee: 'Yoo deebise bitaan kaffaltii ergaa ni dhaba',
+    sampleLossText: (itemStr, freeKm, delivStr, lossStr, refundStr) =>
+      `Fakkeenya deebisuu (1 @ ${itemStr}${freeKm > 0 ? ` + ergaa bilisaa 0–${freeKm} km` : ` + ergaa ${delivStr}`}): Bitaan ${lossStr} dhaba · Deebi’u ${refundStr}`,
+    publishActiveOpt: 'Kallattiin Maxxansi',
+    saveDraftOpt: 'Akka Wixineetti Olkaa’i',
+    publishingListingBtn: 'Maxxansaa jira...',
+    validatePublishBtn: 'Gatii Mirkaneessiitii Tarree Maxxansi',
+    thOrderRefPolicy: 'Ajaja & Imaammata',
+    thCustomerEta: 'Maamila & Yeroo',
+    thTotalEtb: 'Ida’ama (ETB)',
+    thStatus: 'Haala',
+    thOrderActions: 'Fudhachuu, Ergaa & Haasa’aa',
+    immediateAcceptShort: 'Fudhatama Battalaa',
+    orderRequestShort: 'Gaaffii Ajajaa',
+    returnDaysLoss: (days, lossStr) => `Deebisuu ${days}g (Hir’ina ${lossStr})`,
+    losesDeliveryShort: 'kaffaltii ergaa ni dhaba',
+    nonReturnableWord: 'Hin Deebi’u',
+    rejectedPrefix: 'Didame:',
+    reasonPrefix: 'Sababa:',
+    readyShort: 'Qophaa’e',
+    delivShort: 'Ergaa',
+    declinedDefault: 'Gurguraan didame',
+    returnPolicyPrefix: 'Imaammata Deebisuu:',
+    thReference: 'Wabii',
+    thSchedule: 'Sagantaa',
+    thAgreedPrice: 'Gatii Waliigaltee',
+    thBookingActions: 'Tarkaanfii & Haasa’aa',
+    clientFallback: 'Maamila',
+    contactBadge: 'QUNNAMTII',
+    replyToPrefix: 'Deebisi',
+    loadingConv: 'Haasa’aa fe’aa jira...',
+    writeReplyPh: 'Deebisuuf ergaa barreessi...',
+    serviceRequestDefault: 'Gaaffii Tajaajilaa',
+    thApplicant: 'Iyyataa',
+    thSkillsExp: 'Ogummaa & Muuxannoo',
+    thExpectedPay: 'Kaffaltii Eegamu',
+    thPipeline: 'Adeemsa',
+    yrsUnit: 'waggaa',
+    chapaSubIdPrefix: 'ID Chapa Subaccount Hojiirra Jiru:',
+    grossLabel: 'Ida’ama:',
+    yourNetLabel: 'Qulqulluu Kee:',
+    platformCommLabel: 'Koomishinii:',
+    thTxRefOrder: 'Tx Ref & Ajaja',
+    thGateway: 'Karaa',
+    thGross: 'Ida’ama',
+    thPlatformComm: 'Koomishinii Sirnaa',
+    thYourNetSales: 'Gurgurtaa Qulqulluu Kee',
+    thReceipt: 'Nagahee',
+    bizNamePh: 'Fkn: Nile Fresh Market',
+    licensePh: 'Lakkoofsa hayyama daldalaa #',
+    landmarkPh: 'Daandii ykn mallattoo iddoo dhiyoo',
+    acctNumPh: 'Fkn: 1000234567890',
+    acctHolderPh: 'Maqaa seeraa abbaa herregaa',
+    closeDocAria: 'Dur-ilaalcha sanadaa cufi',
   },
 };
 
@@ -930,6 +1570,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
   businesses,
   listings,
   governance,
+  knownLocations,
   language = 'en',
   initialTab = 'PROVIDER_KYC',
   requestedTab,
@@ -944,6 +1585,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
   const t = TRANSLATIONS[language].business;
   const tc = TRANSLATIONS[language].common;
   const copy = PORTAL_COPY[language];
+  const subCities = useMemo(() => extractSubCitiesFromKnownLocations(knownLocations), [knownLocations]);
   const { firebaseUser, dbUser, isAdmin, refreshProfile, openAuthModal, authFetch } = useAuth();
   const activeCategories = useMemo(
     () => categories.filter((c) => c.status === 'ACTIVE'),
@@ -1014,10 +1656,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
   const [licenseNumber, setLicenseNumber] = useState('');
   const [contactPhone, setContactPhone] = useState(dbUser?.phoneNumber || '');
   const [bizEmail, setBizEmail] = useState('');
-  const [subCity, setSubCity] = useState(ADDIS_SUB_CITIES[0].name);
+  const [subCity, setSubCity] = useState(subCities[0].name);
   const [landmark, setLandmark] = useState('');
-  const [bizLat, setBizLat] = useState<number>(ADDIS_SUB_CITIES[0].lat);
-  const [bizLng, setBizLng] = useState<number>(ADDIS_SUB_CITIES[0].lng);
+  const [bizLat, setBizLat] = useState<number>(subCities[0].lat);
+  const [bizLng, setBizLng] = useState<number>(subCities[0].lng);
   const [bizLiveActive, setBizLiveActive] = useState(true);
 
   // Publish Listing State
@@ -1292,7 +1934,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
   const handleBroadcastLiveLocation = () => {
     if (!navigator.geolocation) {
-      onNotify('Browser geolocation is unavailable in this environment.');
+      onNotify(copy.geoUnavailable);
       return;
     }
     setPingingLocation(true);
@@ -1306,7 +1948,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
             body: JSON.stringify({ latitude: lat, longitude: lng, isLiveLocationActive: true }),
           });
           if (res.ok) {
-            onNotify(`Real-time service GPS broadcast updated (${lat.toFixed(5)}, ${lng.toFixed(5)}).`);
+            onNotify(copy.gpsUpdated(lat, lng));
             loadPortalData();
             onRefreshCatalog();
           }
@@ -1316,7 +1958,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       },
       () => {
         setPingingLocation(false);
-        onNotify('Unable to read device GPS. Use the interactive map pin inside KYC or Business Registration.');
+        onNotify(copy.geoReadError);
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
@@ -1346,7 +1988,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         onNotify(
-          `Business "${data.businessName}" registered with live coordinates (Status: ${data.verificationStatus}).`
+          copy.bizRegistered(data.businessName, translateStatus(data.verificationStatus, language))
         );
         setBizName('');
         setBizDesc('');
@@ -1358,10 +2000,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
         setTab('CATALOG');
         setCatalogComposerOpen(true);
       } else {
-        onNotify(data.error || 'Failed to register business.');
+        onNotify(data.error || copy.bizRegisterFailed);
       }
     } catch {
-      onNotify('Network error while registering business.');
+      onNotify(copy.bizNetworkErr);
     } finally {
       setSubmittingBiz(false);
     }
@@ -1378,14 +2020,12 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
     setValidationError(null);
     const remaining = MAX_PRODUCT_IMAGES - productImages.length;
     if (remaining <= 0) {
-      setValidationError(`Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`);
+      setValidationError(copy.maxImagesErr(MAX_PRODUCT_IMAGES));
       return;
     }
     const chosen = Array.from(files).slice(0, remaining);
     if (files.length > remaining) {
-      setValidationError(
-        `Only ${remaining} more image slot(s) available (max ${MAX_PRODUCT_IMAGES} per listing).`
-      );
+      setValidationError(copy.moreSlotsErr(remaining, MAX_PRODUCT_IMAGES));
     }
     setMediaBusy(true);
     try {
@@ -1400,7 +2040,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
         return next;
       });
     } catch (err: unknown) {
-      setValidationError(err instanceof Error ? err.message : 'Failed to process selected image(s).');
+      setValidationError(err instanceof Error ? err.message : copy.imageProcessErr);
     } finally {
       setMediaBusy(false);
     }
@@ -1411,7 +2051,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
     const trimmed = imageUrlInput.trim();
     if (!trimmed) return;
     if (productImages.length >= MAX_PRODUCT_IMAGES) {
-      setValidationError(`Maximum ${MAX_PRODUCT_IMAGES} images allowed per listing.`);
+      setValidationError(copy.maxImagesErr(MAX_PRODUCT_IMAGES));
       return;
     }
     if (!productImages.includes(trimmed)) {
@@ -1428,7 +2068,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       const compressed = await compressImageFile(files[0], 600, 0.85);
       setCompanyLogoUrl(compressed);
     } catch (err: unknown) {
-      setValidationError(err instanceof Error ? err.message : 'Failed to process company logo.');
+      setValidationError(err instanceof Error ? err.message : copy.logoProcessErr);
     } finally {
       setMediaBusy(false);
     }
@@ -1444,7 +2084,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       setCvUrl(dataUrl);
       setCvFileName(file.name);
     } catch (err: unknown) {
-      setValidationError(err instanceof Error ? err.message : 'Failed to upload CV document.');
+      setValidationError(err instanceof Error ? err.message : copy.cvUploadErr);
     } finally {
       setMediaBusy(false);
     }
@@ -1459,17 +2099,17 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
     try {
 
     if (!selectedBizId) {
-      setValidationError('Register and verify a business profile before publishing listings.');
+      setValidationError(copy.registerBizFirstErr);
       return;
     }
 
     if (productImages.length > MAX_PRODUCT_IMAGES) {
-      setValidationError(`Maximum ${MAX_PRODUCT_IMAGES} images allowed per product listing.`);
+      setValidationError(copy.maxImagesErr(MAX_PRODUCT_IMAGES));
       return;
     }
 
     if (introVideoUrl.trim() && !extractYouTubeVideoId(introVideoUrl.trim())) {
-      setValidationError('Please enter a valid YouTube video URL (youtube.com or youtu.be) for your intro video.');
+      setValidationError(copy.invalidYoutubeErr);
       return;
     }
 
@@ -1480,15 +2120,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
     }
     if (isProductMode && (listingType === 'PRODUCT' || listingType === 'FOOD')) {
       if (!taxResponsibility) {
-        setValidationError(
-          'Please select whether tax (VAT) is paid by the seller or added for the buyer.'
-        );
+        setValidationError(copy.taxSelectErr);
         return;
       }
       if (!taxConfirmed) {
-        setValidationError(
-          'Please confirm your tax responsibility setting first before publishing this advertisement.'
-        );
+        setValidationError(copy.taxConfirmErr);
         return;
       }
       const readyMin = Math.max(5, Math.round(Number(estimatedReadyMinutes) || 15));
@@ -1564,12 +2200,12 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setValidationError(data.error || 'Mandatory pricing validation rejected this listing.');
+        setValidationError(data.error || copy.pricingRejectedErr);
         return;
       }
 
       setValidationSuccess(
-        `Published "${data.title}" at ${formatEtb(data.basePrice)} / ${data.pricingUnit}.`
+        copy.listingPublished(data.title, formatEtb(data.basePrice), data.pricingUnit)
       );
       setTitle('');
       setDescription('');
@@ -1585,7 +2221,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       setReturnPolicyNote('');
       onRefreshCatalog();
     } catch {
-      setValidationError('Network error while publishing listing.');
+      setValidationError(copy.publishNetworkErr);
     } finally {
       setPublishingListing(false);
     }
@@ -1617,14 +2253,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
         }),
       });
       if (res.ok) {
-        onNotify(`Order status updated to ${orderStatus}.`);
+        onNotify(copy.orderStatusUpdated(translateStatus(orderStatus, language)));
         await loadPortalData();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not update order status.');
+        onNotify(err.error || copy.orderStatusFailed);
       }
     } catch {
-      onNotify('Network error updating order status.');
+      onNotify(copy.orderStatusNetErr);
     } finally {
       setBusyKey(null);
     }
@@ -1639,14 +2275,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
         body: JSON.stringify(patch),
       });
       if (res.ok) {
-        onNotify('Booking updated.');
+        onNotify(copy.bookingUpdated);
         await loadPortalData();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not update booking.');
+        onNotify(err.error || copy.bookingUpdateFailed);
       }
     } catch {
-      onNotify('Network error updating booking.');
+      onNotify(copy.bookingUpdateNetErr);
     } finally {
       setBusyKey(null);
     }
@@ -1661,14 +2297,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
         body: JSON.stringify({ applicationStatus }),
       });
       if (res.ok) {
-        onNotify(`Applicant status updated to ${applicationStatus}.`);
+        onNotify(copy.appStatusUpdated(translateStatus(applicationStatus, language)));
         await loadPortalData();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not update applicant status.');
+        onNotify(err.error || copy.appStatusFailed);
       }
     } catch {
-      onNotify('Network error updating applicant status.');
+      onNotify(copy.appStatusNetErr);
     } finally {
       setBusyKey(null);
     }
@@ -1686,21 +2322,19 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       });
       const data = await res.json();
       if (!res.ok) {
-        setVouchError(data.error || 'Peer QR authentication failed.');
+        setVouchError(data.error || copy.vouchFailed);
         return;
       }
       setVouchResult(data.registration);
       setQrInputToken('');
-      onNotify(
-        `Peer authenticated "${data.registration?.fullName}". KYC forwarded to Approvers!`
-      );
+      onNotify(copy.vouchSuccess(data.registration?.fullName || ''));
       if (qrScannerRef.current) {
         qrScannerRef.current.stop().catch(() => {});
         qrScannerRef.current = null;
         setScanningCamera(false);
       }
     } catch (err: unknown) {
-      setVouchError(err instanceof Error ? err.message : 'Failed to process QR code.');
+      setVouchError(err instanceof Error ? err.message : copy.qrProcessFailed);
     } finally {
       setVouchSubmitting(false);
     }
@@ -1730,11 +2364,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
           );
         } catch (err: unknown) {
           setScanningCamera(false);
-          setVouchError(
-            err instanceof Error
-              ? err.message
-              : 'Camera QR scanner unavailable; paste token manually below.'
-          );
+          setVouchError(err instanceof Error ? err.message : copy.qrCamUnavailable);
         }
       }, 60);
     } catch {
@@ -1759,17 +2389,17 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
       if (res.ok) {
         onNotify(
           status === 'REVOKED'
-            ? `Provider authority revoked for registration #${regId}.`
-            : `Provider registration #${regId} marked ${status}.`
+            ? copy.regRevoked(regId)
+            : copy.regMarked(regId, translateStatus(status, language))
         );
         loadApprovalsQueue();
         loadPortalData();
         onRefreshCatalog();
       } else {
-        onNotify(data.error || 'Approval action failed.');
+        onNotify(data.error || copy.approvalFailed);
       }
     } catch {
-      onNotify('Network error processing provider approval.');
+      onNotify(copy.approvalNetErr);
     } finally {
       setBusyKey(null);
     }
@@ -1784,14 +2414,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
         body: JSON.stringify({ availabilityStatus: next }),
       });
       if (res.ok) {
-        onNotify(`"${listing.title}" marked ${next}.`);
+        onNotify(copy.listingMarked(listing.title, translateStatus(next, language)));
         onRefreshCatalog();
       } else {
         const err = await res.json().catch(() => ({}));
-        onNotify(err.error || 'Could not update listing availability.');
+        onNotify(err.error || copy.availFailed);
       }
     } catch {
-      onNotify('Network error updating listing availability.');
+      onNotify(copy.availNetErr);
     } finally {
       setBusyKey(null);
     }
@@ -1815,7 +2445,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
     e.preventDefault();
     if (!payoutBizId) return;
     if (!payoutAccountNumber.trim() && !payoutTelebirrNumber.trim() && !payoAccountHandle.trim()) {
-      onNotify('Enter a bank account number, Telebirr number, or Payo handle first.');
+      onNotify(copy.payoutInputErr);
       return;
     }
     setSavingPayout(true);
@@ -1831,15 +2461,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
         preferredPayoutGateway,
       });
       const subId = res.data?.chapaSubaccountId;
-      onNotify(
-        subId
-          ? `Business payout account saved & Chapa Subaccount (${subId}) provisioned.`
-          : 'Business sales payout account saved.'
-      );
+      onNotify(subId ? copy.payoutSavedSub(subId) : copy.payoutSaved);
       await loadPortalData();
       onRefreshCatalog();
     } catch (err: any) {
-      onNotify(err?.response?.data?.error || 'Could not save business payout account.');
+      onNotify(err?.response?.data?.error || copy.payoutSaveFailed);
     } finally {
       setSavingPayout(false);
     }
@@ -2150,7 +2776,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               kycStatusLabel
             )}`}
           >
-            {kycStatusLabel}
+            {translateStatus(kycStatusLabel, language)}
           </span>
         </div>
 
@@ -2374,6 +3000,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               requirements={portalReqs}
               existingRegistration={providerReg}
               governance={governance}
+              knownLocations={knownLocations}
               language={language}
               onSuccess={async () => {
                 await refreshProfile();
@@ -2492,8 +3119,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       <p className="font-bold text-[#176B52]">{copy.vouchRecorded}</p>
                       <p className="mt-1">
                         <strong>{vouchResult.fullName}</strong> ·{' '}
-                        <span className="font-mono font-bold">{vouchResult.status}</span> (
-                        {vouchResult.vouchedByName})
+                        <span className="font-mono font-bold">
+                          {translateStatus(vouchResult.status, language)}
+                        </span>{' '}
+                        ({vouchResult.vouchedByName})
                       </p>
                     </div>
                   </div>
@@ -2548,19 +3177,19 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               {reg.fullName}
                             </span>
                             <span className="font-semibold text-[#176B52]">
-                              · {cat?.name || `Category #${reg.serviceCategoryId}`}
+                              · {getCategoryLabel(cat, language, copy.categoryFallback(reg.serviceCategoryId))}
                             </span>
                             <span
                               className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold ${statusToneClass(
                                 reg.status
                               )}`}
                             >
-                              {reg.status}
+                              {translateStatus(reg.status, language)}
                             </span>
                           </div>
                           <p className="font-mono text-[#172B3A]/75 tabular-nums break-words">
-                            Fayda: {reg.faydaIdNumber} · Phone: {reg.phoneNumber} · Alive:{' '}
-                            {reg.livenessScore}%
+                            {copy.faydaLabel}: {reg.faydaIdNumber} · {copy.phoneLabel}: {reg.phoneNumber} ·{' '}
+                            {copy.aliveLabel}: {reg.livenessScore}%
                           </p>
                           <p className="flex items-center gap-1 text-[#172B3A]/70">
                             <MapPin className="h-3.5 w-3.5 shrink-0 text-[#176B52]" />
@@ -2571,7 +3200,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           </p>
                           {reg.vouchedByName && (
                             <p className="font-medium text-[#176B52] break-words">
-                              ✓ Vouched via QR by {reg.vouchedByName} ({reg.vouchedByEmail})
+                              ✓ {copy.vouchedViaQrBy} {reg.vouchedByName} ({reg.vouchedByEmail})
                             </p>
                           )}
                         </div>
@@ -2653,10 +3282,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         {reg.faydaFrontImage && (
                           <img
                             src={reg.faydaFrontImage}
-                            alt="Fayda ID"
+                            alt={copy.faydaIdLabel}
                             onClick={() =>
                               setInspectDocModal({
-                                title: `${reg.fullName} — Fayda ID`,
+                                title: `${reg.fullName} — ${copy.faydaIdLabel}`,
                                 url: reg.faydaFrontImage!,
                               })
                             }
@@ -2666,10 +3295,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         {reg.profilePhotoImage && (
                           <img
                             src={reg.profilePhotoImage}
-                            alt="Portrait"
+                            alt={copy.portraitLabel}
                             onClick={() =>
                               setInspectDocModal({
-                                title: `${reg.fullName} — Portrait`,
+                                title: `${reg.fullName} — ${copy.portraitLabel}`,
                                 url: reg.profilePhotoImage!,
                               })
                             }
@@ -2679,10 +3308,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         {reg.livenessSelfieImage && (
                           <img
                             src={reg.livenessSelfieImage}
-                            alt="Alive Frame"
+                            alt={copy.aliveFrameLabel}
                             onClick={() =>
                               setInspectDocModal({
-                                title: `${reg.fullName} — Alive Frame`,
+                                title: `${reg.fullName} — ${copy.aliveFrameLabel}`,
                                 url: reg.livenessSelfieImage!,
                               })
                             }
@@ -2753,7 +3382,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       <select
                         value={selectedBizId}
                         onChange={(e) => {
-                          const nextId = Number(e.target.value);
+                          const nextId = parseEntityId(e.target.value) as number;
                           setSelectedBizId(nextId);
                           const picked = ownedBusinesses.find((b) => b.id === nextId);
                           if (picked) {
@@ -2773,7 +3402,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         ) : (
                           ownedBusinesses.map((b) => (
                             <option key={b.id} value={b.id}>
-                              {b.businessName} ({b.verificationStatus})
+                              {b.businessName} ({translateStatus(b.verificationStatus, language)})
                             </option>
                           ))
                         )}
@@ -2787,7 +3416,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       <select
                         value={listingCategoryId}
                         onChange={(e) => {
-                          const nextCatId = Number(e.target.value);
+                          const nextCatId = parseEntityId(e.target.value) as number;
                           setListingCategoryId(nextCatId);
                           const pickedCat = categories.find((c) => c.id === nextCatId);
                           if (pickedCat) {
@@ -2831,7 +3460,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           .filter(Boolean)
                           .map((mode) => (
                             <option key={mode} value={mode}>
-                              {mode}
+                              {(TRANSLATIONS[language].listingVisual.types as Record<string, string>)[mode] || mode}
                             </option>
                           ))}
                       </select>
@@ -2929,7 +3558,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             type="text"
                             value={pricingUnit}
                             onChange={(e) => setPricingUnit(e.target.value)}
-                            placeholder="hour, item, day"
+                            placeholder={copy.pricingUnitPh}
                             className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                           />
                         </div>
@@ -2982,17 +3611,17 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B3A]">
                               <Building2 className="h-3.5 w-3.5 text-[#176B52]" />
-                              Company Logo (Recommended for Job Ad)
+                              {copy.companyLogoRec}
                             </span>
                             <span className="text-[11px] text-[#172B3A]/60">
-                              Description + Logo is enough
+                              {copy.descLogoEnough}
                             </span>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
                             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-white px-3 py-2 text-xs font-semibold text-[#176B52] hover:bg-emerald-50/60">
                               <Upload className="h-3.5 w-3.5" />
-                              Upload Logo
+                              {copy.uploadLogoBtn}
                               <input
                                 type="file"
                                 accept="image/*"
@@ -3007,7 +3636,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               type="url"
                               value={companyLogoUrl.startsWith('data:') ? '' : companyLogoUrl}
                               onChange={(e) => setCompanyLogoUrl(e.target.value)}
-                              placeholder="Or paste company logo image URL..."
+                              placeholder={copy.pasteLogoPh}
                               className="h-9 min-w-0 w-full sm:w-auto sm:min-w-[180px] flex-1 rounded-lg border border-[#172B3A]/15 bg-white px-3 text-xs"
                             />
                           </div>
@@ -3017,18 +3646,18 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               <div className="flex items-center gap-2.5">
                                 <img
                                   src={companyLogoUrl}
-                                  alt="Company logo preview"
+                                  alt={copy.companyLogoAlt}
                                   className="h-12 w-12 rounded border border-[#172B3A]/10 bg-[#F4F6F5] object-contain p-1"
                                 />
                                 <span className="text-xs font-medium text-[#172B3A]">
-                                  Company logo attached
+                                  {copy.companyLogoAttached}
                                 </span>
                               </div>
                               <button
                                 type="button"
                                 onClick={() => setCompanyLogoUrl('')}
                                 className="rounded p-1 text-[#172B3A]/60 hover:bg-red-50 hover:text-red-600"
-                                aria-label="Remove company logo"
+                                aria-label={copy.removeLogoAria}
                               >
                                 <X className="h-4 w-4" />
                               </button>
@@ -3042,20 +3671,20 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B3A]">
                               <FileText className="h-3.5 w-3.5 text-[#176B52]" />
-                              Workforce CV &amp; YouTube Intro Link
+                              {copy.workforceMediaHeading}
                             </span>
-                            <span className="text-[11px] text-[#172B3A]/60">Photos optional</span>
+                            <span className="text-[11px] text-[#172B3A]/60">{copy.photosOptional}</span>
                           </div>
 
                           <div className="grid gap-2.5 sm:grid-cols-2">
                             <div>
                               <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                                CV / Resume (PDF or Image)
+                                {copy.cvLabel}
                               </label>
                               <div className="mt-1 flex items-center gap-2">
                                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-white px-3 py-2 text-xs font-semibold text-[#176B52] hover:bg-emerald-50/60">
                                   <Upload className="h-3.5 w-3.5" />
-                                  {cvUrl ? 'Replace CV' : 'Upload CV'}
+                                  {cvUrl ? copy.replaceCv : copy.uploadCv}
                                   <input
                                     type="file"
                                     accept=".pdf,image/*"
@@ -3076,20 +3705,20 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                     className="inline-flex items-center gap-1 text-[11px] font-medium text-red-600 hover:underline"
                                   >
                                     <X className="h-3.5 w-3.5" />
-                                    Clear
+                                    {copy.clearBtn}
                                   </button>
                                 )}
                               </div>
                               {cvFileName && (
                                 <p className="mt-1 truncate text-[11px] font-medium text-[#176B52]">
-                                  Attached: {cvFileName}
+                                  {copy.attachedPrefix} {cvFileName}
                                 </p>
                               )}
                             </div>
 
                             <div>
                               <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                                YouTube Intro Video Link
+                                {copy.youtubeIntroLabel}
                               </label>
                               <div className="relative mt-1">
                                 <Video className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#172B3A]/45" />
@@ -3110,8 +3739,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   }`}
                                 >
                                   {extractYouTubeVideoId(introVideoUrl)
-                                    ? 'Valid YouTube intro video linked'
-                                    : 'Enter a valid youtube.com or youtu.be link'}
+                                    ? copy.youtubeValid
+                                    : copy.youtubeInvalid}
                                 </p>
                               )}
                             </div>
@@ -3131,8 +3760,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B3A]">
                               <ImagePlus className="h-3.5 w-3.5 text-[#176B52]" />
                               {isWorkforceMode
-                                ? 'Optional Work Sample Photos (Max 5)'
-                                : 'Product Images (Max 5 per Product)'}
+                                ? copy.optionalSamplePhotos
+                                : copy.productImagesMax}
                             </span>
                             <span className="font-mono text-[11px] font-semibold tabular-nums text-[#176B52]">
                               {productImages.length}/{MAX_PRODUCT_IMAGES}
@@ -3148,7 +3777,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               }`}
                             >
                               <Upload className="h-3.5 w-3.5" />
-                              {mediaBusy ? 'Processing...' : 'Add Photos'}
+                              {mediaBusy ? copy.processingText : copy.addPhotosBtn}
                               <input
                                 type="file"
                                 accept="image/*"
@@ -3168,7 +3797,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 value={imageUrlInput}
                                 onChange={(e) => setImageUrlInput(e.target.value)}
                                 disabled={productImages.length >= MAX_PRODUCT_IMAGES}
-                                placeholder="Or paste product image URL..."
+                                placeholder={copy.pasteImgUrlPh}
                                 className="h-9 min-w-0 flex-1 rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs disabled:opacity-50"
                               />
                               <button
@@ -3179,7 +3808,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 }
                                 className="h-9 shrink-0 rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-45"
                               >
-                                Add
+                                {copy.addBtn}
                               </button>
                             </div>
                           </div>
@@ -3193,7 +3822,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 >
                                   <img
                                     src={src}
-                                    alt={`Product upload ${idx + 1}`}
+                                    alt={copy.productUploadAlt(idx + 1)}
                                     className="h-full w-full object-cover"
                                   />
                                   <span className="absolute bottom-1 left-1 rounded bg-[#172B3A]/75 px-1 font-mono text-[10px] font-semibold text-white">
@@ -3204,7 +3833,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                     onClick={() =>
                                       setProductImages((prev) => prev.filter((_, i) => i !== idx))
                                     }
-                                    aria-label={`Remove image ${idx + 1}`}
+                                    aria-label={copy.removeImgAria(idx + 1)}
                                     className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#172B3A]/80 text-white hover:bg-red-600"
                                   >
                                     <X className="h-3 w-3" />
@@ -3221,30 +3850,30 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   {isProductMode && (listingType === 'PRODUCT' || listingType === 'FOOD') && (
                     <div className="space-y-3 rounded-lg border border-[#172B3A]/10 bg-[#F4F6F5]/60 p-4 text-xs">
                       <p className="font-bold text-[#172B3A]">
-                        Delivery Availability, Acceptance Time &amp; Return Policy
+                        {copy.deliveryTaxReturnHeading}
                       </p>
 
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
                           <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                            Delivery Support
+                            {copy.deliverySupportLabel}
                           </label>
                           <select
                             value={deliveryAvailable ? 'WITH_DELIVERY' : 'PICKUP_ONLY'}
                             onChange={(e) => setDeliveryAvailable(e.target.value === 'WITH_DELIVERY')}
                             className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs"
                           >
-                            <option value="WITH_DELIVERY">With Delivery</option>
-                            <option value="PICKUP_ONLY">Without Delivery (Pickup Only)</option>
+                            <option value="WITH_DELIVERY">{copy.withDeliveryOpt}</option>
+                            <option value="PICKUP_ONLY">{copy.withoutDeliveryOpt}</option>
                           </select>
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                            Order Acceptance
+                            {copy.orderAcceptanceLabel}
                           </label>
                           {listingType === 'FOOD' ? (
                             <p className="mt-2 text-[11px] font-medium text-amber-800">
-                              Food Order Request (Seller accepts &amp; sets time)
+                              {copy.foodOrderRequestNote}
                             </p>
                           ) : (
                             <select
@@ -3254,14 +3883,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               }
                               className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs"
                             >
-                              <option value="IMMEDIATE">Immediate Acceptance</option>
-                              <option value="REQUEST">Order Request (Seller Accepts)</option>
+                              <option value="IMMEDIATE">{copy.immediateAcceptanceOpt}</option>
+                              <option value="REQUEST">{copy.orderRequestOpt}</option>
                             </select>
                           )}
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                            Approx. Ready Time (min)
+                            {copy.approxReadyMin}
                           </label>
                           <input
                             type="number"
@@ -3273,7 +3902,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                            Approx. Delivery Time (min)
+                            {copy.approxDeliveryMin}
                           </label>
                           <input
                             type="number"
@@ -3289,7 +3918,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       {deliveryAvailable && (
                         <div className="rounded-lg border border-[#176B52]/20 bg-white p-3">
                           <label className="block text-[11px] font-semibold text-[#172B3A]">
-                            Provider-Covered Delivery Radius (0 to X km)
+                            {copy.providerFreeRadiusLabel}
                           </label>
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <span className="font-mono text-[11px] text-[#172B3A]/70">0 km →</span>
@@ -3305,8 +3934,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             <span className="font-mono text-[11px] text-[#172B3A]/70">km</span>
                             <span className="text-[11px] text-[#172B3A]/65">
                               {Number(freeDeliveryMaxKm) > 0
-                                ? `0–${Number(freeDeliveryMaxKm)} km is 0 ETB for buyer.`
-                                : 'When 0, buyer pays standard distance delivery.'}
+                                ? copy.freeKmHint(Number(freeDeliveryMaxKm))
+                                : copy.stdDeliveryHint}
                             </span>
                           </div>
                         </div>
@@ -3314,7 +3943,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
                       <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
                         <p className="text-[11px] font-bold text-[#172B3A]">
-                          Tax Responsibility (Required — Seller Must Confirm First)
+                          {copy.taxRespHeading}
                         </p>
                         <div className="grid gap-2 sm:grid-cols-2">
                           <label
@@ -3336,10 +3965,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             />
                             <div>
                               <p className="text-[11px] font-bold text-[#172B3A]">
-                                Tax from Seller (Included)
+                                {copy.taxSellerTitle}
                               </p>
                               <p className="text-[10px] text-[#172B3A]/70">
-                                Buyer pays only the visible amount; no tax added at checkout.
+                                {copy.taxSellerDesc}
                               </p>
                             </div>
                           </label>
@@ -3362,10 +3991,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             />
                             <div>
                               <p className="text-[11px] font-bold text-[#172B3A]">
-                                Tax from Buyer (Added)
+                                {copy.taxBuyerTitle}
                               </p>
                               <p className="text-[10px] text-[#172B3A]/70">
-                                VAT is added on top of the visible price at checkout.
+                                {copy.taxBuyerDesc}
                               </p>
                             </div>
                           </label>
@@ -3380,10 +4009,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           />
                           <span>
                             {taxResponsibility === 'SELLER'
-                              ? 'I confirm that tax is from the seller: buyer pays only the visible amount and no tax will be added at checkout.'
+                              ? copy.taxConfirmSeller
                               : taxResponsibility === 'BUYER'
-                                ? 'I confirm that tax is from the buyer: VAT will be added on top of the visible price at checkout.'
-                                : 'Select one of the tax options above, then check here to confirm before publishing.'}
+                                ? copy.taxConfirmBuyer
+                                : copy.taxConfirmPrompt}
                           </span>
                         </label>
                       </div>
@@ -3392,28 +4021,28 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              Unsatisfied Buyer Return Policy
+                              {copy.returnPolicyLabel}
                             </label>
                             <select
                               value={returnable ? 'RETURNABLE' : 'NON_RETURNABLE'}
                               onChange={(e) => setReturnable(e.target.value === 'RETURNABLE')}
                               className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs"
                             >
-                              <option value="RETURNABLE">Can Be Returned (Specify Loss Below)</option>
+                              <option value="RETURNABLE">{copy.canReturnOpt}</option>
                               <option value="NON_RETURNABLE">
-                                Cannot Be Returned (Final Sale — 100% Loss)
+                                {copy.noReturnOpt}
                               </option>
                             </select>
                           </div>
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              Return Condition Note (Optional)
+                              {copy.returnNoteLabel}
                             </label>
                             <input
                               type="text"
                               value={returnPolicyNote}
                               onChange={(e) => setReturnPolicyNote(e.target.value)}
-                              placeholder="Return condition note..."
+                              placeholder={copy.returnNotePh}
                               className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 bg-white px-2.5 text-xs"
                             />
                           </div>
@@ -3423,7 +4052,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           <div className="grid gap-2 sm:grid-cols-3">
                             <div>
                               <label className="block text-[10px] font-medium text-[#172B3A]/70">
-                                Window (Days)
+                                {copy.windowDaysLabel}
                               </label>
                               <input
                                 type="number"
@@ -3435,7 +4064,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             </div>
                             <div>
                               <label className="block text-[10px] font-medium text-[#172B3A]/70">
-                                Buyer Loss (%)
+                                {copy.buyerLossPctLabel}
                               </label>
                               <input
                                 type="number"
@@ -3448,7 +4077,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             </div>
                             <div>
                               <label className="block text-[10px] font-medium text-[#172B3A]/70">
-                                Fixed Loss (ETB)
+                                {copy.fixedLossEtbLabel}
                               </label>
                               <input
                                 type="number"
@@ -3469,7 +4098,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                             onChange={(e) => setDeliveryFeeNonRefundableOnReturn(e.target.checked)}
                             className="h-3.5 w-3.5 accent-[#176B52]"
                           />
-                          Buyer loses delivery fee if returned unsatisfied
+                          {copy.buyerLosesDelivFee}
                         </label>
 
                         {(() => {
@@ -3487,12 +4116,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           });
                           return (
                             <p className="rounded border border-[#172B3A]/10 bg-white px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#172B3A]/80">
-                              Sample return loss (1 unit @ {formatEtb(sampleItem)}
-                              {freeKm > 0
-                                ? ` + 0 ETB delivery within 0–${freeKm} km`
-                                : ` + ${formatEtb(sampleDeliv)} delivery`}
-                              ): Buyer loses {formatEtb(loss.totalLossEtb)} · Refund{' '}
-                              {formatEtb(loss.refundEtb)}
+                              {copy.sampleLossText(
+                                formatEtb(sampleItem),
+                                freeKm,
+                                formatEtb(sampleDeliv),
+                                formatEtb(loss.totalLossEtb),
+                                formatEtb(loss.refundEtb)
+                              )}
                             </p>
                           );
                         })()}
@@ -3523,7 +4153,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           onChange={() => setPublishStatus('ACTIVE')}
                           className="accent-[#176B52]"
                         />
-                        Publish Active
+                        {copy.publishActiveOpt}
                       </label>
                       <label className="inline-flex items-center gap-1.5">
                         <input
@@ -3532,7 +4162,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           onChange={() => setPublishStatus('DRAFT')}
                           className="accent-[#176B52]"
                         />
-                        Save as Draft
+                        {copy.saveDraftOpt}
                       </label>
                     </div>
 
@@ -3543,8 +4173,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     >
                       {publishingListing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       {publishingListing
-                        ? 'Publishing Listing...'
-                        : 'Validate Pricing & Publish Listing'}
+                        ? copy.publishingListingBtn
+                        : copy.validatePublishBtn}
                     </button>
                   </div>
                 </form>
@@ -3624,12 +4254,13 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 cvUrl={item.metadata?.cvUrl}
                                 title={item.title}
                                 listingType={item.listingType}
+                                language={language}
                                 className="h-11 w-11 shrink-0 rounded-lg"
                               />
                               <div className="min-w-0">
                                 <p className="truncate font-semibold text-[#172B3A]">{item.title}</p>
                                 <p className="truncate text-[#172B3A]/60">
-                                  {biz?.businessName} · {item.listingType}
+                                  {biz?.businessName} · {(TRANSLATIONS[language].listingVisual.types as Record<string, string>)[item.listingType] || item.listingType}
                                 </p>
                               </div>
                             </div>
@@ -3722,6 +4353,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                     cvUrl={item.metadata?.cvUrl}
                                     title={item.title}
                                     listingType={item.listingType}
+                                    language={language}
                                     className="h-10 w-10 shrink-0 rounded-lg"
                                   />
                                   <div className="min-w-0">
@@ -3731,7 +4363,9 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 </div>
                               </td>
                               <td className="px-4 py-3 text-[#172B3A]/75">
-                                <p className="font-medium text-[#172B3A]">{item.listingType}</p>
+                                <p className="font-medium text-[#172B3A]">
+                                  {(TRANSLATIONS[language].listingVisual.types as Record<string, string>)[item.listingType] || item.listingType}
+                                </p>
                                 <p className="text-[11px] text-[#172B3A]/60">
                                   {formatPricingModelLabel(item.pricingModel, language)} /{' '}
                                   {item.pricingUnit}
@@ -3850,11 +4484,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           </span>
                         </div>
                         <p className="text-[#172B3A]/75">
-                          {o.customerName} · {o.fulfillmentType} ({o.deliveryAddress}) ·{' '}
-                          <strong className="text-[#176B52]">{o.orderStatus}</strong>
+                          {o.customerName} · {translateStatus(o.fulfillmentType, language)} ({o.deliveryAddress}) ·{' '}
+                          <strong className="text-[#176B52]">{translateStatus(o.orderStatus, language)}</strong>
                         </p>
                         <p className="font-mono text-[11px] text-[#172B3A]/75">
-                          Payment: {o.paymentMethod} ·{' '}
+                          {copy.paymentLabel}: {translateStatus(o.paymentMethod, language)} ·{' '}
                           <strong
                             className={
                               o.paymentStatus === 'SUCCESSFUL'
@@ -3862,31 +4496,33 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 : 'text-amber-700'
                             }
                           >
-                            {o.paymentStatus}
+                            {translateStatus(o.paymentStatus, language)}
                           </strong>
                         </p>
                         <p className="font-mono text-[11px] tabular-nums text-[#172B3A]/70">
-                          {o.immediateAcceptance ? 'Immediate Acceptance' : 'Order Request'} ·
-                          Ready: {formatEtaClock(o.estimatedReadyAt, o.estimatedReadyMinutes)}
+                          {o.immediateAcceptance ? copy.immediateAcceptShort : copy.orderRequestShort} ·{' '}
+                          {copy.readyLabel}: {formatEtaClock(o.estimatedReadyAt, o.estimatedReadyMinutes, language)}
                           {o.fulfillmentType === 'DELIVERY' &&
-                            ` · Delivery: ${formatEtaClock(
+                            ` · ${copy.deliveryLabel}: ${formatEtaClock(
                               o.estimatedDeliveryAt,
-                              o.estimatedDeliveryMinutes
+                              o.estimatedDeliveryMinutes,
+                              language
                             )}`}
                         </p>
                         {snap && (
                           <p className="text-[11px] text-[#172B3A]/65">
-                            Return Policy:{' '}
+                            {copy.returnPolicyPrefix}{' '}
                             {snap.returnable
-                              ? `${snap.returnWindowDays}d · Loss ${formatEtb(
-                                  snap.estimatedTotalLossOnReturnEtb ?? 0
-                                )}${snap.deliveryFeeNonRefundableOnReturn ? ' (loses delivery fee)' : ''}`
-                              : 'Non-Returnable'}
+                              ? `${copy.returnDaysLoss(
+                                  snap.returnWindowDays,
+                                  formatEtb(snap.estimatedTotalLossOnReturnEtb ?? 0)
+                                )}${snap.deliveryFeeNonRefundableOnReturn ? ` (${copy.losesDeliveryShort})` : ''}`
+                              : copy.nonReturnableWord}
                           </p>
                         )}
                         {o.rejectionReason && (
                           <p className="text-[11px] font-medium text-red-700">
-                            Rejected: {o.rejectionReason}
+                            {copy.rejectedPrefix} {o.rejectionReason}
                           </p>
                         )}
 
@@ -3960,7 +4596,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 onClick={() =>
                                   handleUpdateOrderStatus(o.id, 'REJECTED', {
                                     rejectionReason:
-                                      rejectReasonVal.trim() || 'Declined by seller',
+                                      rejectReasonVal.trim() || copy.declinedDefault,
                                   })
                                 }
                                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-red-200 bg-white px-3 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
@@ -4040,7 +4676,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 {busyKey === `order-${o.id}-${st}` && (
                                   <Loader2 className="h-3 w-3 animate-spin" />
                                 )}
-                                {st.replace(/_/g, ' ')}
+                                {translateStatus(st, language)}
                               </button>
                             ))}
                         </div>
@@ -4054,12 +4690,12 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 <table className="w-full min-w-[780px] text-left text-xs">
                   <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Order Ref &amp; Policy</th>
-                      <th className="px-4 py-3 font-semibold">Customer &amp; ETA</th>
-                      <th className="px-4 py-3 font-semibold">Total (ETB)</th>
-                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thOrderRefPolicy}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thCustomerEta}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thTotalEtb}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thStatus}</th>
                       <th className="px-4 py-3 font-semibold text-right">
-                        Acceptance, Fulfillment &amp; Chat
+                        {copy.thOrderActions}
                       </th>
                     </tr>
                   </thead>
@@ -4090,35 +4726,37 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 {o.orderNumber}
                               </p>
                               <p className="mt-0.5 text-[11px] text-[#172B3A]/65">
-                                {o.immediateAcceptance ? 'Immediate Acceptance' : 'Order Request'} ·{' '}
-                                {o.orderType}
+                                {o.immediateAcceptance ? copy.immediateAcceptShort : copy.orderRequestShort} ·{' '}
+                                {(TRANSLATIONS[language].listingVisual.types as Record<string, string>)[o.orderType] || translateStatus(o.orderType, language)}
                               </p>
                               {snap && (
                                 <p className="mt-0.5 text-[10px] text-[#172B3A]/60">
                                   {snap.returnable
-                                    ? `Return ${snap.returnWindowDays}d (Loss ${formatEtb(
-                                        snap.estimatedTotalLossOnReturnEtb ?? 0
-                                      )})`
-                                    : 'Non-Returnable'}
+                                    ? copy.returnDaysLoss(
+                                        snap.returnWindowDays,
+                                        formatEtb(snap.estimatedTotalLossOnReturnEtb ?? 0)
+                                      )
+                                    : copy.nonReturnableWord}
                                 </p>
                               )}
                             </td>
                             <td className="px-4 py-3">
                               <p className="font-medium text-[#172B3A]">
-                                {o.customerName} · {o.fulfillmentType}
+                                {o.customerName} · {translateStatus(o.fulfillmentType, language)}
                               </p>
                               <p className="text-[11px] text-[#172B3A]/65">{o.deliveryAddress}</p>
                               <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#176B52]">
-                                Ready: {formatEtaClock(o.estimatedReadyAt, o.estimatedReadyMinutes)}
+                                {copy.readyLabel}: {formatEtaClock(o.estimatedReadyAt, o.estimatedReadyMinutes, language)}
                                 {o.fulfillmentType === 'DELIVERY' &&
-                                  ` · Delivery: ${formatEtaClock(
+                                  ` · ${copy.deliveryLabel}: ${formatEtaClock(
                                     o.estimatedDeliveryAt,
-                                    o.estimatedDeliveryMinutes
+                                    o.estimatedDeliveryMinutes,
+                                    language
                                   )}`}
                               </p>
                               {o.rejectionReason && (
                                 <p className="mt-0.5 text-[11px] text-red-700">
-                                  Reason: {o.rejectionReason}
+                                  {copy.reasonPrefix} {o.rejectionReason}
                                 </p>
                               )}
                             </td>
@@ -4131,7 +4769,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   o.orderStatus
                                 )}`}
                               >
-                                {o.orderStatus}
+                                {translateStatus(o.orderStatus, language)}
                               </span>
                               <p
                                 className={`mt-1 font-mono text-[10px] font-semibold ${
@@ -4140,7 +4778,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                     : 'text-amber-700'
                                 }`}
                               >
-                                {o.paymentMethod} · {o.paymentStatus}
+                                {translateStatus(o.paymentMethod, language)} · {translateStatus(o.paymentStatus, language)}
                               </p>
                             </td>
                             <td className="px-4 py-3 text-right">
@@ -4148,7 +4786,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 {isPendingRequest && (
                                   <div className="flex flex-wrap items-center justify-end gap-1.5 rounded-lg border border-amber-200 bg-amber-50/70 p-2">
                                     <label className="text-[10px] text-[#172B3A]/75">
-                                      Ready
+                                      {copy.readyShort}
                                       <input
                                         type="number"
                                         min={5}
@@ -4164,7 +4802,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                       m
                                     </label>
                                     <label className="text-[10px] text-[#172B3A]/75">
-                                      Deliv
+                                      {copy.delivShort}
                                       <input
                                         type="number"
                                         min={5}
@@ -4219,7 +4857,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                       onClick={() =>
                                         handleUpdateOrderStatus(o.id, 'REJECTED', {
                                           rejectionReason:
-                                            rejectReasonVal.trim() || 'Declined by seller',
+                                            rejectReasonVal.trim() || copy.declinedDefault,
                                         })
                                       }
                                       className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
@@ -4275,7 +4913,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                         orderId: o.id,
                                         businessId: o.businessId,
                                         recipientUid: o.customerUid,
-                                        title: `Order ${o.orderNumber} · ${copy.liveChatBtn}`,
+                                        title: `${o.orderNumber} · ${copy.liveChatBtn}`,
                                         subtitle: o.customerName,
                                       })
                                     }
@@ -4300,7 +4938,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                           {busyKey === `order-${o.id}-${st}` && (
                                             <Loader2 className="h-3 w-3 animate-spin" />
                                           )}
-                                          {st.replace(/_/g, ' ')}
+                                          {translateStatus(st, language)}
                                         </button>
                                       )
                                     )}
@@ -4321,6 +4959,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
             <div className="space-y-6">
               <ContractOfferSection
                 isOwner
+                language={language}
                 refreshSignal={contractRefreshSignal}
                 onContractChanged={() => {
                   setContractRefreshSignal((n) => n + 1);
@@ -4377,10 +5016,10 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         <p className="text-[#172B3A]/75">
                           {b.scheduledDate}{' '}
                           {b.endDate ? `→ ${b.endDate}` : `(${b.scheduledTime})`} ·{' '}
-                          <strong>{b.bookingStatus}</strong>
+                          <strong>{translateStatus(b.bookingStatus, language)}</strong>
                         </p>
                         <p className="font-mono text-[11px] text-[#172B3A]/75">
-                          Payment: {b.paymentMethod} ·{' '}
+                          {copy.paymentLabel}: {translateStatus(b.paymentMethod, language)} ·{' '}
                           <strong
                             className={
                               b.paymentStatus === 'SUCCESSFUL'
@@ -4388,7 +5027,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 : 'text-amber-700'
                             }
                           >
-                            {b.paymentStatus}
+                            {translateStatus(b.paymentStatus, language)}
                           </strong>
                         </p>
                         <div className="flex flex-wrap gap-2">
@@ -4493,12 +5132,12 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                   <table className="w-full min-w-[700px] text-left text-xs">
                     <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                       <tr>
-                        <th className="px-4 py-3 font-semibold">Reference</th>
-                        <th className="px-4 py-3 font-semibold">Schedule</th>
-                        <th className="px-4 py-3 font-semibold">Agreed Price</th>
-                        <th className="px-4 py-3 font-semibold">Status</th>
+                        <th className="px-4 py-3 font-semibold">{copy.thReference}</th>
+                        <th className="px-4 py-3 font-semibold">{copy.thSchedule}</th>
+                        <th className="px-4 py-3 font-semibold">{copy.thAgreedPrice}</th>
+                        <th className="px-4 py-3 font-semibold">{copy.thStatus}</th>
                         <th className="px-4 py-3 font-semibold text-right">
-                          Actions &amp; Live Chat
+                          {copy.thBookingActions}
                         </th>
                       </tr>
                     </thead>
@@ -4528,7 +5167,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   b.bookingStatus
                                 )}`}
                               >
-                                {b.bookingStatus}
+                                {translateStatus(b.bookingStatus, language)}
                               </span>
                               <p
                                 className={`mt-1 font-mono text-[10px] font-semibold ${
@@ -4537,7 +5176,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                     : 'text-amber-700'
                                 }`}
                               >
-                                {b.paymentMethod} · {b.paymentStatus}
+                                {translateStatus(b.paymentMethod, language)} · {translateStatus(b.paymentStatus, language)}
                               </p>
                             </td>
                             <td className="px-4 py-3 text-right">
@@ -4688,7 +5327,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       const presence = formatLastSeenStatus(
                         th.otherPartyLastSeenAt,
                         th.otherPartyActiveLastMinute,
-                        nowTick
+                        nowTick,
+                        language
                       );
                       return (
                         <button
@@ -4703,14 +5343,14 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="truncate text-xs font-bold text-[#172B3A]">
-                              {th.otherPartyName || 'Client'}
+                              {th.otherPartyName || copy.clientFallback}
                             </span>
                             <span className="shrink-0 font-mono text-[10px] font-semibold text-[#176B52]">
                               {th.orderNumber
                                 ? th.orderNumber
                                 : th.bookingReference
                                   ? th.bookingReference
-                                  : 'CONTACT'}
+                                  : copy.contactBadge}
                             </span>
                           </div>
                           <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[#172B3A]/65">
@@ -4763,17 +5403,18 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         orderId={selected?.orderId}
                         bookingId={selected?.bookingId}
                         recipientUid={selected?.otherPartyUid}
-                        title={`Reply to ${selected?.otherPartyName || 'Client'}`}
+                        language={language}
+                        title={`${copy.replyToPrefix} ${selected?.otherPartyName || copy.clientFallback}`}
                         subtitle={
                           selected
                             ? selected.orderNumber
-                              ? `Order ${selected.orderNumber} (${selected.orderStatus || 'ACTIVE'})`
+                              ? `${selected.orderNumber} (${translateStatus(selected.orderStatus || 'ACTIVE', language)})`
                               : selected.listingTitle || selected.businessName
-                            : 'Loading conversation...'
+                            : copy.loadingConv
                         }
                         initialLastSeenAt={selected?.otherPartyLastSeenAt}
                         initialActiveLastMinute={selected?.otherPartyActiveLastMinute}
-                        placeholder="Write a message to reply..."
+                        placeholder={copy.writeReplyPh}
                         onMessageSentOrReceived={() => loadThreadsOnly()}
                         onContractUpdated={() => setContractRefreshSignal((n) => n + 1)}
                       />
@@ -4784,8 +5425,9 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           listingId={selected?.listingId}
                           bookingId={selected?.bookingId}
                           recipientUid={selected?.otherPartyUid}
+                          language={language}
                           defaultTitle={
-                            selected?.listingTitle || selected?.businessName || 'Service Request'
+                            selected?.listingTitle || selected?.businessName || copy.serviceRequestDefault
                           }
                           isOwner
                           compact
@@ -4825,8 +5467,8 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         </span>
                       </div>
                       <p className="text-[#172B3A]/70">
-                        {a.skills} ({a.experienceYears} yrs) ·{' '}
-                        <strong>{a.applicationStatus}</strong>
+                        {a.skills} ({a.experienceYears} {copy.yrsUnit}) ·{' '}
+                        <strong>{translateStatus(a.applicationStatus, language)}</strong>
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {['SHORTLISTED', 'INTERVIEW_SCHEDULED', 'ACCEPTED', 'REJECTED'].map(
@@ -4841,7 +5483,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               {busyKey === `app-${a.id}-${st}` && (
                                 <Loader2 className="h-3 w-3 animate-spin" />
                               )}
-                              {st.replace('_', ' ')}
+                              {translateStatus(st, language)}
                             </button>
                           )
                         )}
@@ -4855,11 +5497,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                 <table className="w-full min-w-[700px] text-left text-xs">
                   <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Applicant</th>
-                      <th className="px-4 py-3 font-semibold">Skills &amp; Experience</th>
-                      <th className="px-4 py-3 font-semibold">Expected Pay</th>
-                      <th className="px-4 py-3 font-semibold">Status</th>
-                      <th className="px-4 py-3 font-semibold text-right">Pipeline</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thApplicant}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thSkillsExp}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thExpectedPay}</th>
+                      <th className="px-4 py-3 font-semibold">{copy.thStatus}</th>
+                      <th className="px-4 py-3 font-semibold text-right">{copy.thPipeline}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#172B3A]/10">
@@ -4874,7 +5516,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         <tr key={a.id} className="hover:bg-[#F4F6F5]/40">
                           <td className="px-4 py-3 font-semibold">{a.applicantName}</td>
                           <td className="px-4 py-3">
-                            {a.skills} ({a.experienceYears} yrs)
+                            {a.skills} ({a.experienceYears} {copy.yrsUnit})
                           </td>
                           <td className="px-4 py-3 font-mono tabular-nums">
                             {formatEtb(a.expectedCompensation)}
@@ -4885,7 +5527,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 a.applicationStatus
                               )}`}
                             >
-                              {a.applicationStatus}
+                              {translateStatus(a.applicationStatus, language)}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right space-x-1.5">
@@ -4901,7 +5543,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   {busyKey === `app-${a.id}-${st}` && (
                                     <Loader2 className="h-3 w-3 animate-spin" />
                                   )}
-                                  {st.replace('_', ' ')}
+                                  {translateStatus(st, language)}
                                 </button>
                               )
                             )}
@@ -4955,7 +5597,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         type="text"
                         value={bizName}
                         onChange={(e) => setBizName(e.target.value)}
-                        placeholder="e.g., Nile Fresh Market"
+                        placeholder={copy.bizNamePh}
                         className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                       />
                     </div>
@@ -4965,7 +5607,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       </label>
                       <select
                         value={bizCatId}
-                        onChange={(e) => setBizCatId(Number(e.target.value))}
+                        onChange={(e) => setBizCatId(parseEntityId(e.target.value) as number)}
                         className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs"
                       >
                         {(activeCategories.length > 0 ? activeCategories : categories).map((c) => (
@@ -5009,7 +5651,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         type="text"
                         value={licenseNumber}
                         onChange={(e) => setLicenseNumber(e.target.value)}
-                        placeholder="Trade / business license ref #"
+                        placeholder={copy.licensePh}
                         className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
                       />
                     </div>
@@ -5020,7 +5662,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       <select
                         value={subCity}
                         onChange={(e) => {
-                          const chosen = ADDIS_SUB_CITIES.find((c) => c.name === e.target.value);
+                          const chosen = subCities.find((c) => c.name === e.target.value);
                           setSubCity(e.target.value);
                           if (chosen) {
                             setBizLat(chosen.lat);
@@ -5029,7 +5671,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         }}
                         className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs"
                       >
-                        {ADDIS_SUB_CITIES.map((c) => (
+                        {subCities.map((c) => (
                           <option key={c.name} value={c.name}>
                             {c.name}
                           </option>
@@ -5061,7 +5703,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                         type="text"
                         value={landmark}
                         onChange={(e) => setLandmark(e.target.value)}
-                        placeholder="Street or nearest recognizable landmark"
+                        placeholder={copy.landmarkPh}
                         className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                       />
                     </div>
@@ -5083,6 +5725,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                     latitude={bizLat}
                     longitude={bizLng}
                     isLiveActive={bizLiveActive}
+                    language={language}
                     onChangeCoordinates={(lat, lng) => {
                       setBizLat(lat);
                       setBizLng(lng);
@@ -5135,7 +5778,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                   biz.verificationStatus
                                 )}`}
                               >
-                                {biz.verificationStatus}
+                                {translateStatus(biz.verificationStatus, language)}
                               </span>
                             </div>
 
@@ -5203,7 +5846,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       </label>
                       <select
                         value={payoutBizId}
-                        onChange={(e) => handleSelectPayoutBusiness(Number(e.target.value))}
+                        onChange={(e) => handleSelectPayoutBusiness(parseEntityId(e.target.value) as number)}
                         className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-semibold"
                       >
                         {ownedBusinesses.map((b) => (
@@ -5219,7 +5862,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       if (!activeBiz?.chapaSubaccountId) return null;
                       return (
                         <div className="rounded-lg border border-[#176B52]/25 bg-emerald-50/50 px-3 py-2 font-mono text-[11px] font-semibold text-[#176B52] break-all">
-                          Active Chapa Subaccount ID: {activeBiz.chapaSubaccountId}
+                          {copy.chapaSubIdPrefix} {activeBiz.chapaSubaccountId}
                         </div>
                       );
                     })()}
@@ -5264,7 +5907,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           type="text"
                           value={payoutAccountNumber}
                           onChange={(e) => setPayoutAccountNumber(e.target.value)}
-                          placeholder="e.g., 1000234567890"
+                          placeholder={copy.acctNumPh}
                           className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 font-mono text-xs"
                         />
                       </div>
@@ -5279,7 +5922,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           type="text"
                           value={payoutAccountName}
                           onChange={(e) => setPayoutAccountName(e.target.value)}
-                          placeholder="Legal account name"
+                          placeholder={copy.acctHolderPh}
                           className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 px-3 text-xs"
                         />
                       </div>
@@ -5375,23 +6018,23 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
                             <span className="font-bold text-[#172B3A] break-all">{ptx.txRef}</span>
                             <span className="font-bold text-[#176B52] shrink-0">
-                              {ptx.gateway} · {ptx.status}
+                              {translateStatus(ptx.gateway, language)} · {translateStatus(ptx.status, language)}
                             </span>
                           </div>
                           <p className="text-[#172B3A]/75">
-                            {ptx.transactionType} {ptx.referenceCode} · Gross:{' '}
+                            {translateStatus(ptx.transactionType, language)} {ptx.referenceCode} · {copy.grossLabel}{' '}
                             <span className="font-mono font-semibold tabular-nums">
                               {formatEtb(Number(ptx.grossAmount))}
                             </span>
                           </p>
                           <p className="font-mono text-[11px] tabular-nums text-[#176B52]">
-                            Your Net: {formatEtb(Number(ptx.providerAmount))} (
-                            {ptx.providerLegStatus})
+                            {copy.yourNetLabel} {formatEtb(Number(ptx.providerAmount))} (
+                            {translateStatus(ptx.providerLegStatus, language)})
                           </p>
                           {(isAdmin || dbUser?.isAdmin) && (
                             <p className="font-mono text-[11px] tabular-nums text-[#172B3A]/65">
-                              Platform Comm: {formatEtb(Number(ptx.commissionAmount))} (
-                              {ptx.commissionLegStatus})
+                              {copy.platformCommLabel} {formatEtb(Number(ptx.commissionAmount))} (
+                              {translateStatus(ptx.commissionLegStatus, language)})
                             </p>
                           )}
                           <div className="pt-1">
@@ -5412,19 +6055,19 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                       <table className="w-full min-w-[740px] text-left text-xs">
                         <thead className="border-b border-[#172B3A]/10 bg-[#F4F6F5] text-[#172B3A]/70">
                           <tr>
-                            <th className="px-3 py-2.5 font-semibold">Tx Ref &amp; Order</th>
-                            <th className="px-3 py-2.5 font-semibold">Gateway</th>
-                            <th className="px-3 py-2.5 font-semibold text-right">Gross</th>
+                            <th className="px-3 py-2.5 font-semibold">{copy.thTxRefOrder}</th>
+                            <th className="px-3 py-2.5 font-semibold">{copy.thGateway}</th>
+                            <th className="px-3 py-2.5 font-semibold text-right">{copy.thGross}</th>
                             {(isAdmin || dbUser?.isAdmin) && (
                               <th className="px-3 py-2.5 font-semibold text-right">
-                                Platform Commission
+                                {copy.thPlatformComm}
                               </th>
                             )}
                             <th className="px-3 py-2.5 font-semibold text-right">
-                              Your Net Sales
+                              {copy.thYourNetSales}
                             </th>
-                            <th className="px-3 py-2.5 font-semibold">Status</th>
-                            <th className="px-3 py-2.5 font-semibold text-right">Receipt</th>
+                            <th className="px-3 py-2.5 font-semibold">{copy.thStatus}</th>
+                            <th className="px-3 py-2.5 font-semibold text-right">{copy.thReceipt}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#172B3A]/10">
@@ -5437,11 +6080,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                               <td className="px-3 py-2.5 font-mono text-[11px]">
                                 <p className="font-semibold text-[#172B3A]">{ptx.txRef}</p>
                                 <p className="text-[#172B3A]/60">
-                                  {ptx.transactionType} · {ptx.referenceCode}
+                                  {translateStatus(ptx.transactionType, language)} · {ptx.referenceCode}
                                 </p>
                               </td>
                               <td className="px-3 py-2.5 font-mono text-[11px]">
-                                <p className="font-semibold">{ptx.gateway}</p>
+                                <p className="font-semibold">{translateStatus(ptx.gateway, language)}</p>
                                 <p className="text-[10px] text-[#172B3A]/55">{ptx.gatewayMode}</p>
                               </td>
                               <td className="px-3 py-2.5 text-right font-mono tabular-nums">
@@ -5451,7 +6094,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#172B3A]/75">
                                   <p>{formatEtb(Number(ptx.commissionAmount))}</p>
                                   <p className="text-[10px] text-[#172B3A]/50">
-                                    {ptx.commissionLegStatus}
+                                    {translateStatus(ptx.commissionLegStatus, language)}
                                   </p>
                                 </td>
                               )}
@@ -5459,11 +6102,11 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
                                 <p>{formatEtb(Number(ptx.providerAmount))}</p>
                                 <p className="text-[10px] font-normal text-[#176B52]">
                                   {ptx.providerPayoutAccountSnapshot?.summaryLabel ||
-                                    ptx.providerLegStatus}
+                                    translateStatus(ptx.providerLegStatus, language)}
                                 </p>
                               </td>
                               <td className="px-3 py-2.5 font-mono text-[11px] font-semibold text-[#176B52]">
-                                {ptx.status}
+                                {translateStatus(ptx.status, language)}
                               </td>
                               <td className="px-3 py-2.5 text-right">
                                 <button
@@ -5501,7 +6144,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
               <button
                 type="button"
                 onClick={() => setInspectDocModal(null)}
-                aria-label="Close document preview"
+                aria-label={copy.closeDocAria}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-[#F4F6F5]"
               >
                 <X className="h-4 w-4" />
@@ -5520,6 +6163,7 @@ export const BusinessPortalView: React.FC<BusinessPortalViewProps> = ({
 
       <LiveChatDrawer
         target={chatDrawerTarget}
+        language={language}
         onClose={() => setChatDrawerTarget(null)}
         onMessageReceived={() => loadThreadsOnly()}
       />

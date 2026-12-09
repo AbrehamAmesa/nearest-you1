@@ -67,6 +67,7 @@ export const DeliveryRoutePickerMap: React.FC<DeliveryRoutePickerMapProps> = ({
   onRouteCalculated,
 }) => {
   const t = TRANSLATIONS[language].delivery;
+  const tm = TRANSLATIONS[language].map;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -249,7 +250,7 @@ export const DeliveryRoutePickerMap: React.FC<DeliveryRoutePickerMapProps> = ({
     map.on('click', async (ev: L.LeafletMouseEvent) => {
       const lat = Number(ev.latlng.lat.toFixed(6));
       const lng = Number(ev.latlng.lng.toFixed(6));
-      let label = `Pinned (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      let label = `${tm.pinPrefix} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
       let placeId: string | null = null;
       try {
         const response = await mapsApi.reverseGeocode(lat, lng);
@@ -307,7 +308,7 @@ export const DeliveryRoutePickerMap: React.FC<DeliveryRoutePickerMapProps> = ({
             data.source === 'OSRM' ? 'OSRM' : 'HAVERSINE'
           );
           if (data.source !== 'OSRM') {
-            setRouteNotice('Using straight-line road estimate (OSRM offline fallback).');
+            setRouteNotice(tm.osrmFallbackHint);
           }
           return;
         }
@@ -354,7 +355,7 @@ export const DeliveryRoutePickerMap: React.FC<DeliveryRoutePickerMapProps> = ({
       L.marker([pickup.lat, pickup.lng], {
         icon: createRoutePin('#176B52', '#FFFFFF', 'A'),
       })
-        .bindPopup(`Pickup: ${pickup.label}`)
+        .bindPopup(`${tm.pickupPrefix} ${pickup.label}`)
         .addTo(group);
     }
 
@@ -363,7 +364,7 @@ export const DeliveryRoutePickerMap: React.FC<DeliveryRoutePickerMapProps> = ({
       L.marker([destination.lat, destination.lng], {
         icon: createRoutePin('#F4A62A', '#172B3A', 'B'),
       })
-        .bindPopup(`Destination: ${destination.label}`)
+        .bindPopup(`${tm.destinationPrefix} ${destination.label}`)
         .addTo(group);
     }
 
@@ -380,7 +381,7 @@ export const DeliveryRoutePickerMap: React.FC<DeliveryRoutePickerMapProps> = ({
     } else if (pts.length === 1) {
       map.panTo(pts[0]);
     }
-  }, [pickup, destination, routeCoords]);
+  }, [pickup, destination, routeCoords, tm]);
 
   const handleSelectSuggestion = (s: SearchPlaceResult, target: 'PICKUP' | 'DESTINATION') => {
     const pt: SelectedPlacePoint = {
@@ -462,8 +463,8 @@ export const DeliveryRoutePickerMap: React.FC<DeliveryRoutePickerMapProps> = ({
           >
             <option value="">
               {loadingPlaces
-                ? 'Loading known locations...'
-                : `Select Known Location (${knownLocations.length})`}
+                ? tm.loadingKnownLocations
+                : `${tm.selectKnownLocation} (${knownLocations.length})`}
             </option>
             {groupedKnownLocations.map(([groupLabel, items]) => (
               <optgroup key={`p-grp-${groupLabel}`} label={groupLabel}>
@@ -540,8 +541,8 @@ export const DeliveryRoutePickerMap: React.FC<DeliveryRoutePickerMapProps> = ({
           >
             <option value="">
               {loadingPlaces
-                ? 'Loading known locations...'
-                : `Select Known Location (${knownLocations.length})`}
+                ? tm.loadingKnownLocations
+                : `${tm.selectKnownLocation} (${knownLocations.length})`}
             </option>
             {groupedKnownLocations.map(([groupLabel, items]) => (
               <optgroup key={`d-grp-${groupLabel}`} label={groupLabel}>
@@ -594,8 +595,8 @@ export const DeliveryRoutePickerMap: React.FC<DeliveryRoutePickerMapProps> = ({
 
         <div className="pointer-events-none absolute right-2.5 top-2.5 z-[400] max-w-[calc(100%-3.75rem)] truncate rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-[#172B3A] shadow">
           {activePinMode === 'PICKUP'
-            ? `Pin: ${t.pickupTitle}`
-            : `Pin: ${t.destinationTitle}`}
+            ? `${tm.pinPrefix} ${t.pickupTitle}`
+            : `${tm.pinPrefix} ${t.destinationTitle}`}
         </div>
       </div>
 

@@ -140,7 +140,13 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
       setCameraError(null);
       setCameraReady(false);
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        setCameraError('Live camera access is unavailable in this browser. Select or scan an image file instead.');
+        setCameraError(
+          language === 'am'
+            ? 'ቀጥታ ካሜራ በዚህ አሳሽ ውስጥ አይገኝም። በምትኩ ምስል ይምረጡ ወይም ይቃኙ።'
+            : language === 'om'
+              ? 'Kaameeraan kallattii biraawuzarii kana keessatti hin hojjetu. Suuraa filadhaa ykn iskaan godhaa.'
+              : 'Live camera access is unavailable in this browser. Select or scan an image file instead.'
+        );
         return;
       }
 
@@ -163,8 +169,16 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
         if (!cancelled) {
           const msg =
             err instanceof Error && err.name === 'NotAllowedError'
-              ? 'Camera permission was denied. You can allow camera access or scan an uploaded image below.'
-              : 'Could not start camera stream on this device. You can upload or capture via file picker instead.';
+              ? language === 'am'
+                ? 'የካሜራ ፈቃድ ተከልክሏል። የካሜራ ፈቃድ ይስጡ ወይም ምስል ይምረጡ።'
+                : language === 'om'
+                  ? 'Eeyyamni kaameeraa dhorkameera. Eeyyama kennaa ykn suuraa ol-kaa’aa.'
+                  : 'Camera permission was denied. You can allow camera access or scan an uploaded image below.'
+              : language === 'am'
+                ? 'ካሜራውን ማስጀመር አልተቻለም። ከታች ምስል መምረጥ ይችላሉ።'
+                : language === 'om'
+                  ? 'Kaameeraa jalqabuun hin danda’amne. Suuraa armaan gaditti ol-kaa’aa.'
+                  : 'Could not start camera stream on this device. You can upload or capture via file picker instead.';
           setCameraError(msg);
         }
       }
@@ -203,7 +217,12 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
         });
         const data = res.data;
         const analysis: ImageSearchAnalysis = data?.analysis || {
-          detectedItem: 'Scanned Item',
+          detectedItem:
+            language === 'am'
+              ? 'የተቃኘ እቃ'
+              : language === 'om'
+                ? 'Mi’a Iskaan Ta’e'
+                : 'Scanned Item',
           primaryQuery: '',
           keywords: [],
         };
@@ -220,13 +239,17 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
           err?.response?.data?.error ||
           err?.response?.data?.message ||
           err?.message ||
-          'Failed to scan image. Please verify backend connection and try again.';
+          (language === 'am'
+            ? 'ምስሉን መቃኘት አልተቻለም። እባክዎ ግንኙነትዎን ያረጋግጡ።'
+            : language === 'om'
+              ? 'Suuraa iskaan gochuun hin danda’amne. Maaloo irra deebi’aa yaalaa.'
+              : 'Failed to scan image. Please verify backend connection and try again.');
         setScanError(String(apiMessage));
       } finally {
         setScanning(false);
       }
     },
-    [userLat, userLng, radiusKm, onResults, onClose, stopCameraStream]
+    [userLat, userLng, radiusKm, language, onResults, onClose, stopCameraStream]
   );
 
   const handleCaptureFrame = async () => {
@@ -241,7 +264,15 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
       stopCameraStream();
       await executeImageSearch(captured);
     } catch (err: unknown) {
-      setScanError(err instanceof Error ? err.message : 'Failed to capture camera frame.');
+      setScanError(
+        err instanceof Error
+          ? err.message
+          : language === 'am'
+            ? 'የካሜራውን ምስል መቅረጽ አልተቻለም።'
+            : language === 'om'
+              ? 'Fakkii kaameeraa qabachuun hin danda’amne.'
+              : 'Failed to capture camera frame.'
+      );
     }
   };
 
@@ -254,7 +285,15 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
       setPendingImage(processed);
       await executeImageSearch(processed);
     } catch (err: unknown) {
-      setScanError(err instanceof Error ? err.message : 'Could not read the selected image.');
+      setScanError(
+        err instanceof Error
+          ? err.message
+          : language === 'am'
+            ? 'የተመረጠውን ምስል ማንበብ አልተቻለም።'
+            : language === 'om'
+              ? 'Suuraa filatame dubbisuun hin danda’amne.'
+              : 'Could not read the selected image.'
+      );
     }
   };
 
@@ -280,7 +319,7 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
               stopCameraStream();
               onClose();
             }}
-            aria-label="Close image search"
+            aria-label={TRANSLATIONS[language].common.close}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#172B3A]/60 hover:bg-[#F4F6F5] hover:text-[#172B3A]"
           >
             <X className="h-5 w-5" />
@@ -401,7 +440,13 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
                     {!cameraReady && (
                       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#172B3A] text-white/80">
                         <Loader2 className="h-6 w-6 animate-spin text-[#F4A62A]" />
-                        <span className="text-xs">Starting camera...</span>
+                        <span className="text-xs">
+                          {language === 'am'
+                            ? 'ካሜራ በመጀመር ላይ...'
+                            : language === 'om'
+                              ? 'Kaameeraa jalqabaa jira...'
+                              : 'Starting camera...'}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -456,7 +501,11 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
               <Upload className="h-8 w-8 text-[#176B52]" />
               <p className="mt-3 text-sm font-semibold text-[#172B3A]">{t.chooseImageFile}</p>
               <p className="mt-1 text-xs text-[#172B3A]/65">
-                PNG, JPG, WEBP — drop here or tap below to scan
+                {language === 'am'
+                  ? 'PNG, JPG, WEBP — እዚህ ይጣሉ ወይም ለመቃኘት ከታች ይንኩ'
+                  : language === 'om'
+                    ? 'PNG, JPG, WEBP — asitti kaa’aa ykn iskaan gochuuf armaan gadii tuqaa'
+                    : 'PNG, JPG, WEBP — drop here or tap below to scan'}
               </p>
 
               <input

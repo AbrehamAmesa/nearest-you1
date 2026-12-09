@@ -37,6 +37,7 @@ import {
   formatPricingModelLabel,
   getCategoryLabel,
   TRANSLATIONS,
+  translateStatus,
   type AppLanguage,
 } from '../utils/i18n.ts';
 import {
@@ -124,6 +125,172 @@ function matchesSearchTokens(haystack: string, queryLower: string): boolean {
   );
 }
 
+const DISCOVER_EXTRA_COPY: Record<
+  AppLanguage,
+  {
+    liveGpsNearbyReason: string;
+    recommendedActiveReason: string;
+    providerAccountView: string;
+    providerAccountHint: string;
+    workspaceModeAria: string;
+    viewAsDiscoverer: string;
+    viewAsProvider: string;
+    exactGps: string;
+    approxIp: string;
+    savedSource: string;
+    defaultSource: string;
+    heroImgAlt: string;
+    ethiopia: string;
+    withDeliveryShort: (mins: number, freeKm: number) => string;
+    pickupOnly: string;
+    orderRequest: string;
+    instantAccept: string;
+    sellerAccept: string;
+    returnDays: (days: number) => string;
+    nonReturnable: string;
+    myAdViewEdit: string;
+    sortAria: string;
+    eventType: string;
+    skillsPrefix: string;
+    withDeliveryLong: (mins: number, freeKm: number) => string;
+    withoutDeliveryPickup: string;
+    requestAndAccept: string;
+    immediateAccept: string;
+    taxIncluded: string;
+    plusVatCheckout: string;
+    returnSummary: (days: number, pct: number, fixedEtb: number, losesDeliv: boolean) => string;
+    matchedUploadedPhoto: string;
+    cvAttached: string;
+    youtubeIntroVideo: string;
+    removeFavAria: string;
+    saveFavAria: string;
+  }
+> = {
+  en: {
+    liveGpsNearbyReason: 'Live GPS provider nearby',
+    recommendedActiveReason: 'Recommended active service',
+    providerAccountView: 'Provider Account View:',
+    providerAccountHint: 'Browse nearby marketplace listings or open your Provider Management Portal.',
+    workspaceModeAria: 'Provider workspace mode',
+    viewAsDiscoverer: '1. View as Discoverer',
+    viewAsProvider: '2. View as a Provider',
+    exactGps: 'Exact GPS',
+    approxIp: 'Approx. IP',
+    savedSource: 'Saved',
+    defaultSource: 'Default',
+    heroImgAlt: 'Commercial avenue in Addis Ababa, Ethiopia',
+    ethiopia: 'Ethiopia',
+    withDeliveryShort: (mins, freeKm) =>
+      `With Delivery ~${mins}m${freeKm > 0 ? ` (Free 0–${freeKm} km)` : ''}`,
+    pickupOnly: 'Pickup Only',
+    orderRequest: 'Order Request',
+    instantAccept: 'Instant Accept',
+    sellerAccept: 'Seller Accept',
+    returnDays: (days) => `Return ${days}d`,
+    nonReturnable: 'Non-Returnable',
+    myAdViewEdit: 'My Ad · View / Edit',
+    sortAria: 'Sort listings',
+    eventType: 'Event / Activity',
+    skillsPrefix: 'Skills:',
+    withDeliveryLong: (mins, freeKm) =>
+      `With Delivery (~${mins} min${freeKm > 0 ? ` · Free 0–${freeKm} km` : ''})`,
+    withoutDeliveryPickup: 'Without Delivery (Pickup Only)',
+    requestAndAccept: 'Request & Accept',
+    immediateAccept: 'Immediate Accept',
+    taxIncluded: 'Tax included (No extra tax)',
+    plusVatCheckout: '+VAT at checkout',
+    returnSummary: (days, pct, fixedEtb, losesDeliv) =>
+      `${days}d return (${pct > 0 || fixedEtb > 0 ? `${pct}%${fixedEtb > 0 ? `+${fixedEtb} ETB` : ''} loss` : '0% fee'}${losesDeliv ? ', loses delivery' : ''})`,
+    matchedUploadedPhoto: 'Matched uploaded photo',
+    cvAttached: 'CV attached',
+    youtubeIntroVideo: 'YouTube intro video',
+    removeFavAria: 'Remove from favorites',
+    saveFavAria: 'Save to favorites',
+  },
+  am: {
+    liveGpsNearbyReason: 'በአቅራቢያ ያለ የቀጥታ GPS አቅራቢ',
+    recommendedActiveReason: 'የተመከረ ንቁ አገልግሎት',
+    providerAccountView: 'የአቅራቢ እይታ፡',
+    providerAccountHint: 'በአቅራቢያ ያሉ ዝርዝሮችን ይመልከቱ ወይም የአቅራቢ ፖርታልን ይክፈቱ።',
+    workspaceModeAria: 'የአቅራቢ መስሪያ ሁነታ',
+    viewAsDiscoverer: '1. እንደ ደንበኛ ይመልከቱ',
+    viewAsProvider: '2. እንደ አቅራቢ ይመልከቱ',
+    exactGps: 'ትክክለኛ GPS',
+    approxIp: 'ግምታዊ IP',
+    savedSource: 'የተቀመጠ',
+    defaultSource: 'ነባሪ',
+    heroImgAlt: 'አዲስ አበባ የንግድ መንገድ፣ ኢትዮጵያ',
+    ethiopia: 'ኢትዮጵያ',
+    withDeliveryShort: (mins, freeKm) =>
+      `ማድረስ ~${mins}ደ${freeKm > 0 ? ` (ነጻ 0–${freeKm} ኪ.ሜ)` : ''}`,
+    pickupOnly: 'ከሱቅ መውሰድ ብቻ',
+    orderRequest: 'የትዕዛዝ ጥያቄ',
+    instantAccept: 'ወዲያውኑ መቀበል',
+    sellerAccept: 'የሻጭ ማረጋገጫ',
+    returnDays: (days) => `መመለስ ${days}ቀ`,
+    nonReturnable: 'የማይመለስ',
+    myAdViewEdit: 'ማስታወቂያዬ · እይ / አስተካክል',
+    sortAria: 'ዝርዝሮችን ደርድር',
+    eventType: 'ዝግጅት / እንቅስቃሴ',
+    skillsPrefix: 'ችሎታዎች:',
+    withDeliveryLong: (mins, freeKm) =>
+      `ከማድረስ ጋር (~${mins} ደቂቃ${freeKm > 0 ? ` · ነጻ 0–${freeKm} ኪ.ሜ` : ''})`,
+    withoutDeliveryPickup: 'ያለ ማድረስ (ከሱቅ መውሰድ)',
+    requestAndAccept: 'ጥያቄ እና ማረጋገጫ',
+    immediateAccept: 'ወዲያውኑ ተቀባይነት',
+    taxIncluded: 'ታክስ ተካቷል (ተጨማሪ ታክስ የለም)',
+    plusVatCheckout: '+ተ.እ.ታ በክፍያ ላይ',
+    returnSummary: (days, pct, fixedEtb, losesDeliv) =>
+      `${days}ቀ መመለስ (${pct > 0 || fixedEtb > 0 ? `${pct}%${fixedEtb > 0 ? `+${fixedEtb} ብር` : ''} ተቀናሽ` : '0% ክፍያ'}${losesDeliv ? '፣ ማድረሻ አይመለስም' : ''})`,
+    matchedUploadedPhoto: 'ከተጫነው ፎቶ ጋር ተመሳሳይ',
+    cvAttached: 'CV ተያይዟል',
+    youtubeIntroVideo: 'የYouTube መግቢያ ቪዲዮ',
+    removeFavAria: 'ከተወዳጆች አስወግድ',
+    saveFavAria: 'ወደ ተወዳጆች አስቀምጥ',
+  },
+  om: {
+    liveGpsNearbyReason: 'Dhiyeessaa GPS kallattii dhihoo',
+    recommendedActiveReason: 'Tajaajila hojjetaa gorfame',
+    providerAccountView: 'Mulʼata Kennituu:',
+    providerAccountHint: 'Tarree naannoo ilaali ykn Poortaala Hojii Kennituu bani.',
+    workspaceModeAria: 'Haala hojii kennituu',
+    viewAsDiscoverer: '1. Akka Maamilaatti Ilaali',
+    viewAsProvider: '2. Akka Kennituutti Ilaali',
+    exactGps: 'GPS Sirrii',
+    approxIp: 'IP Tilmaamaa',
+    savedSource: 'Ol-kaaʼame',
+    defaultSource: 'Durtii',
+    heroImgAlt: 'Daandii daldalaa Finfinnee, Itoophiyaa',
+    ethiopia: 'Itoophiyaa',
+    withDeliveryShort: (mins, freeKm) =>
+      `Geejjiba ~${mins}d${freeKm > 0 ? ` (Bilisaa 0–${freeKm} km)` : ''}`,
+    pickupOnly: 'Suuqiidhaa Fudhachuu Qofa',
+    orderRequest: 'Gaaffii Ajajaa',
+    instantAccept: 'Hatattamaan Fudhatama',
+    sellerAccept: 'Hayyama Gurguraa',
+    returnDays: (days) => `Deebii Guyyaa ${days}`,
+    nonReturnable: 'Hin Deebiʼu',
+    myAdViewEdit: 'Beeksisa Koo · Ilaali / Gulaali',
+    sortAria: 'Tarreeffama qindeessi',
+    eventType: 'Qophii / Sochii',
+    skillsPrefix: 'Dandeettii:',
+    withDeliveryLong: (mins, freeKm) =>
+      `Geejjiba Waliin (~${mins} daq.${freeKm > 0 ? ` · Bilisaa 0–${freeKm} km` : ''})`,
+    withoutDeliveryPickup: 'Geejjiba Malee (Suuqiidhaa Fudhachuu)',
+    requestAndAccept: 'Gaafachuu fi Fudhachuu',
+    immediateAccept: 'Hatattamaan Fudhachuu',
+    taxIncluded: 'Gibirri keessa jira (dabalata hin qabu)',
+    plusVatCheckout: '+VAT kaffaltii irratti',
+    returnSummary: (days, pct, fixedEtb, losesDeliv) =>
+      `Deebii guyyaa ${days} (${pct > 0 || fixedEtb > 0 ? `hirʼina ${pct}%${fixedEtb > 0 ? `+${fixedEtb} ETB` : ''}` : 'kaffaltii 0%'}${losesDeliv ? ', geejjibni hin deebiʼu' : ''})`,
+    matchedUploadedPhoto: 'Suuraa feʼame waliin walfakkaata',
+    cvAttached: 'CV qabsiifameera',
+    youtubeIntroVideo: 'Viidiyoo YouTube',
+    removeFavAria: 'Jaalatamoo keessaa haqi',
+    saveFavAria: 'Jaalatamootti ol kaaʼi',
+  },
+};
+
 export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
   categories,
   businesses,
@@ -161,6 +328,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
     return ids;
   }, [dbUser?.uid, firebaseUser?.uid]);
   const t = TRANSLATIONS[language].discover;
+  const dc = DISCOVER_EXTRA_COPY[language];
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [searchingBackend, setSearchingBackend] = useState(false);
@@ -571,8 +739,8 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
           category: categoryById[item.categoryId],
           distanceKm: computeLiveDist(business, null),
           reason: business.liveLocationActive
-            ? 'Live GPS provider nearby'
-            : 'Recommended active service',
+            ? dc.liveGpsNearbyReason
+            : dc.recommendedActiveReason,
         };
       })
       .sort((a, b) => {
@@ -590,7 +758,17 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
         return Number(b.listing.ratingAvg) - Number(a.listing.ratingAvg);
       })
       .slice(0, 6);
-  }, [recommendations, listings, businessById, categoryById, userLat, userLng, hasExactLocation]);
+  }, [
+    recommendations,
+    listings,
+    businessById,
+    categoryById,
+    userLat,
+    userLng,
+    hasExactLocation,
+    dc.liveGpsNearbyReason,
+    dc.recommendedActiveReason,
+  ]);
 
   const filteredBusinessesForMap = useMemo(() => {
     const ids = new Set(enrichedListings.map((e) => e.biz.id));
@@ -663,14 +841,12 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
             <div className="flex items-center gap-2 text-xs text-[#172B3A]/70">
               <Briefcase className="h-3.5 w-3.5 text-[#176B52]" />
-              <span className="font-medium text-[#172B3A]">Provider Account View:</span>
-              <span className="hidden sm:inline text-[#172B3A]/60">
-                Browse nearby marketplace listings or open your Provider Management Portal.
-              </span>
+              <span className="font-medium text-[#172B3A]">{dc.providerAccountView}</span>
+              <span className="hidden sm:inline text-[#172B3A]/60">{dc.providerAccountHint}</span>
             </div>
             <div
               role="group"
-              aria-label="Provider workspace mode"
+              aria-label={dc.workspaceModeAria}
               className="inline-flex items-center rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] p-1"
             >
               <button
@@ -678,7 +854,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                 className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
               >
                 <Compass className="h-3.5 w-3.5" />
-                <span>1. View as Discoverer</span>
+                <span>{dc.viewAsDiscoverer}</span>
               </button>
               <button
                 type="button"
@@ -686,7 +862,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                 className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-[#172B3A]/75 hover:bg-white hover:text-[#172B3A] whitespace-nowrap shrink-0"
               >
                 <Briefcase className="h-3.5 w-3.5 text-[#176B52]" />
-                <span>2. View as a Provider</span>
+                <span>{dc.viewAsProvider}</span>
               </button>
             </div>
           </div>
@@ -756,13 +932,13 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                     >
                       {detectedLocation.source === 'GPS'
                         ? detectedLocation.accuracyMeters
-                          ? `Exact GPS · ±${detectedLocation.accuracyMeters}m`
-                          : 'Exact GPS'
+                          ? `${dc.exactGps} · ±${detectedLocation.accuracyMeters}m`
+                          : dc.exactGps
                         : detectedLocation.source === 'IP_GEOLOCATION'
-                          ? 'Approx. IP'
+                          ? dc.approxIp
                           : detectedLocation.source === 'SAVED_PROFILE'
-                            ? 'Saved'
-                            : 'Default'}
+                            ? dc.savedSource
+                            : dc.defaultSource}
                     </span>
                   </div>
 
@@ -867,7 +1043,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
           <div className="relative min-h-[280px] overflow-hidden rounded-2xl border border-[#172B3A]/10 bg-[#172B3A] lg:col-span-5">
             <img
               src={heroAddisMarketplaceImg}
-              alt="Commercial avenue in Addis Ababa, Ethiopia"
+              alt={dc.heroImgAlt}
               decoding="async"
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover lg:h-full"
@@ -908,8 +1084,8 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
               const isOrderable = listing.listingType === 'PRODUCT' || listing.listingType === 'FOOD';
               const isOwnListing = Boolean(business.ownerUid && currentUids.has(business.ownerUid));
               const showProviderName = isServiceGiverOrJobSeeker(listing, business);
-              const providerRole = getPublicProviderRoleLabel(listing, business);
-              const providerLabel = getPublicProviderLabel(listing, business);
+              const providerRole = getPublicProviderRoleLabel(listing, business, language);
+              const providerLabel = getPublicProviderLabel(listing, business, language);
               return (
                 <div
                   key={`rec-${listing.id}`}
@@ -928,6 +1104,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                       cvUrl={listing.metadata?.cvUrl}
                       title={listing.title}
                       listingType={listing.listingType}
+                      language={language}
                       className="h-full w-full"
                     />
                   </button>
@@ -941,7 +1118,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                         <span className="shrink-0 font-mono font-bold tabular-nums text-[#172B3A]">
                           {distanceKm !== null && (hasExactLocation || distanceKm <= 300)
                             ? `${distanceKm} km`
-                            : business.subCity || 'Ethiopia'}
+                            : business.subCity || dc.ethiopia}
                         </span>
                       </div>
                       <button
@@ -983,17 +1160,23 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                         return (
                           <p className="mt-0.5 truncate text-[10px] text-[#172B3A]/65">
                             {pol.deliveryAvailable
-                              ? `With Delivery ~${pol.estimatedDeliveryMinutes}m${
-                                  pol.freeDeliveryMaxKm > 0 ? ` (Free 0–${pol.freeDeliveryMaxKm} km)` : ''
-                                }`
-                              : 'Pickup Only'}{' '}
+                              ? dc.withDeliveryShort(
+                                  pol.estimatedDeliveryMinutes,
+                                  pol.freeDeliveryMaxKm
+                                )
+                              : dc.pickupOnly}{' '}
                             ·{' '}
-                            {pol.isFood ? 'Order Request' : pol.immediateAcceptance ? 'Instant Accept' : 'Seller Accept'} ·{' '}
+                            {pol.isFood
+                              ? dc.orderRequest
+                              : pol.immediateAcceptance
+                                ? dc.instantAccept
+                                : dc.sellerAccept}{' '}
+                            ·{' '}
                             {pol.returnable
                               ? pol.returnLossPercent > 0 || pol.returnLossFixedEtb > 0
-                                ? `Return ${pol.returnWindowDays}d (-${pol.returnLossPercent}%${pol.returnLossFixedEtb > 0 ? `+${pol.returnLossFixedEtb} ETB` : ''})`
-                                : `Return ${pol.returnWindowDays}d`
-                              : 'Non-Returnable'}
+                                ? `${dc.returnDays(pol.returnWindowDays)} (-${pol.returnLossPercent}%${pol.returnLossFixedEtb > 0 ? `+${pol.returnLossFixedEtb} ETB` : ''})`
+                                : dc.returnDays(pol.returnWindowDays)
+                              : dc.nonReturnable}
                           </p>
                         );
                       })()}
@@ -1021,7 +1204,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                         }`}
                       >
                         {isOwnListing
-                          ? 'My Ad · View / Edit'
+                          ? dc.myAdViewEdit
                           : isOrderable
                             ? t.addToCart
                             : listing.listingType === 'JOB'
@@ -1141,7 +1324,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
               </button>
 
               <select
-                aria-label="Sort listings"
+                aria-label={dc.sortAria}
                 value={isSearching ? 'DISTANCE' : sortBy}
                 disabled={isSearching}
                 onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
@@ -1169,11 +1352,20 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                     className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-2.5 text-xs"
                   >
                     <option value="ALL">{t.allTypes}</option>
-                    {dynamicServiceTypes.map((typeCode) => (
-                      <option key={typeCode} value={typeCode}>
-                        {typeCode}
-                      </option>
-                    ))}
+                    {dynamicServiceTypes.map((typeCode) => {
+                      const visTypes = TRANSLATIONS[language].listingVisual.types as Record<
+                        string,
+                        string
+                      >;
+                      const label =
+                        visTypes[typeCode] ||
+                        (typeCode === 'EVENT' ? dc.eventType : typeCode.replace(/_/g, ' '));
+                      return (
+                        <option key={typeCode} value={typeCode}>
+                          {label}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -1190,12 +1382,12 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                     <option value="ONE_TIME_CONTRACT">{t.oneTimeContract}</option>
                     <option value="FULL_TIME">{t.fullTime}</option>
                     <option value="PER_HOUR">{t.perHour}</option>
-                    <option value="PER_DAY">Per Day</option>
-                    <option value="PER_MONTH">Per Month</option>
-                    <option value="PER_SESSION">Per Session</option>
-                    <option value="FIXED">Fixed Price</option>
-                    <option value="PER_UNIT">Per Unit</option>
-                    <option value="CALCULATED">Calculated Rate</option>
+                    <option value="PER_DAY">{formatPricingModelLabel('PER_DAY', language)}</option>
+                    <option value="PER_MONTH">{formatPricingModelLabel('PER_MONTH', language)}</option>
+                    <option value="PER_SESSION">{formatPricingModelLabel('PER_SESSION', language)}</option>
+                    <option value="FIXED">{formatPricingModelLabel('FIXED', language)}</option>
+                    <option value="PER_UNIT">{formatPricingModelLabel('PER_UNIT', language)}</option>
+                    <option value="CALCULATED">{formatPricingModelLabel('CALCULATED', language)}</option>
                   </select>
                 </div>
 
@@ -1408,8 +1600,8 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                   const isOrderable = item.listingType === 'PRODUCT' || item.listingType === 'FOOD';
                   const isOwnListing = Boolean(biz.ownerUid && currentUids.has(biz.ownerUid));
                   const showProviderName = isServiceGiverOrJobSeeker(item, biz);
-                  const providerRole = getPublicProviderRoleLabel(item, biz);
-                  const providerLabel = getPublicProviderLabel(item, biz);
+                  const providerRole = getPublicProviderRoleLabel(item, biz, language);
+                  const providerLabel = getPublicProviderLabel(item, biz, language);
 
                   return (
                     <article
@@ -1431,6 +1623,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                             cvUrl={item.metadata?.cvUrl}
                             title={item.title}
                             listingType={item.listingType}
+                            language={language}
                             className="h-full w-full"
                           />
                         </button>
@@ -1449,7 +1642,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                               <span className="font-mono font-semibold tabular-nums text-[#172B3A]">
                                 {distanceKm !== null && (hasExactLocation || distanceKm <= 300)
                                   ? `${distanceKm} km`
-                                  : biz.subCity || 'Ethiopia'}
+                                  : biz.subCity || dc.ethiopia}
                               </span>
                               {biz.liveLocationActive && (
                                 <>
@@ -1493,7 +1686,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                             </p>
                             {item.metadata?.skills && (
                               <p className="mt-1 truncate text-[11px] font-medium text-[#172B3A]/65">
-                                Skills: {item.metadata.skills}
+                                {dc.skillsPrefix} {item.metadata.skills}
                               </p>
                             )}
                           </div>
@@ -1542,41 +1735,41 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                                   : t.jobSeekerBadge
                                 : biz.faydaVerified && biz.livenessVerified
                                   ? t.faydaLiveVerified
-                                  : biz.verificationStatus}
+                                  : translateStatus(biz.verificationStatus, language)}
                             </p>
                             {isOrderable && (() => {
                               const pol = getListingPolicy(item);
                               const returnText = pol.returnable
-                                ? `${pol.returnWindowDays}d return (${
-                                    pol.returnLossPercent > 0 || pol.returnLossFixedEtb > 0
-                                      ? `${pol.returnLossPercent}%${pol.returnLossFixedEtb > 0 ? `+${pol.returnLossFixedEtb} ETB` : ''} loss`
-                                      : '0% fee'
-                                  }${pol.deliveryAvailable && pol.deliveryFeeNonRefundableOnReturn ? ', loses delivery' : ''})`
-                                : 'Non-Returnable';
+                                ? dc.returnSummary(
+                                    pol.returnWindowDays,
+                                    pol.returnLossPercent,
+                                    pol.returnLossFixedEtb,
+                                    Boolean(pol.deliveryAvailable && pol.deliveryFeeNonRefundableOnReturn)
+                                  )
+                                : dc.nonReturnable;
                               return (
                                 <p className="mt-1 line-clamp-2 text-[11px] text-[#172B3A]/70">
                                   <span className="font-semibold text-[#176B52]">
                                     {pol.deliveryAvailable
-                                      ? `With Delivery (~${pol.estimatedDeliveryMinutes} min${
-                                          pol.freeDeliveryMaxKm > 0
-                                            ? ` · Free 0–${pol.freeDeliveryMaxKm} km`
-                                            : ''
-                                        })`
-                                      : 'Without Delivery (Pickup Only)'}
+                                      ? dc.withDeliveryLong(
+                                          pol.estimatedDeliveryMinutes,
+                                          pol.freeDeliveryMaxKm
+                                        )
+                                      : dc.withoutDeliveryPickup}
                                   </span>
                                   {' · '}
                                   <span>
                                     {pol.isFood
-                                      ? 'Request & Accept'
+                                      ? dc.requestAndAccept
                                       : pol.immediateAcceptance
-                                        ? 'Immediate Accept'
-                                        : 'Seller Accept'}
+                                        ? dc.immediateAccept
+                                        : dc.sellerAccept}
                                   </span>
                                   {' · '}
                                   <span className="font-medium text-[#172B3A]">
                                     {pol.taxResponsibility === 'SELLER'
-                                      ? 'Tax included (No extra tax)'
-                                      : '+VAT at checkout'}
+                                      ? dc.taxIncluded
+                                      : dc.plusVatCheckout}
                                   </span>
                                   {' · '}
                                   <span>{returnText}</span>
@@ -1585,9 +1778,9 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                             })()}
                             {(visualImageMatch || item.metadata?.cvUrl || item.metadata?.introVideoUrl) && (
                               <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#176B52]">
-                                {visualImageMatch && <span>Matched uploaded photo</span>}
-                                {item.metadata?.cvUrl && <span>CV attached</span>}
-                                {item.metadata?.introVideoUrl && <span>YouTube intro video</span>}
+                                {visualImageMatch && <span>{dc.matchedUploadedPhoto}</span>}
+                                {item.metadata?.cvUrl && <span>{dc.cvAttached}</span>}
+                                {item.metadata?.introVideoUrl && <span>{dc.youtubeIntroVideo}</span>}
                               </p>
                             )}
                           </div>
@@ -1610,7 +1803,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onToggleFavorite(item.id)}
-                            aria-label={isSaved ? 'Remove from favorites' : 'Save to favorites'}
+                            aria-label={isSaved ? dc.removeFavAria : dc.saveFavAria}
                             className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors ${
                               isSaved
                                 ? 'text-[#F4A62A]'
@@ -1627,7 +1820,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
                             onClick={() => onSelectListing(item)}
                             className="min-h-[38px] rounded-lg border border-[#176B52]/35 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-[#176B52] transition-colors hover:bg-emerald-100 whitespace-nowrap shrink-0"
                           >
-                            My Ad · View / Edit
+                            {dc.myAdViewEdit}
                           </button>
                         ) : isOrderable ? (
                           <button
@@ -1672,6 +1865,7 @@ export const CustomerDiscoverView: React.FC<CustomerDiscoverViewProps> = ({
               liveProviders={filteredProvidersForMap}
               userLat={userLat}
               userLng={userLng}
+              language={language}
               onSelectListing={onSelectListing}
               heightClass={viewMode === 'MAP' ? 'h-[420px] sm:h-[560px]' : 'h-[340px] sm:h-[420px]'}
             />

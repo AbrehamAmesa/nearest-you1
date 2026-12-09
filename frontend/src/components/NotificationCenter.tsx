@@ -6,6 +6,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import type { AppSection } from './TopBar.tsx';
+import { getStoredAppLanguage, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 
 export type NotificationKind = 'message' | 'offer' | 'success' | 'error';
 
@@ -27,6 +28,7 @@ export interface AppNotification {
 
 interface NotificationCenterProps {
   notifications: AppNotification[];
+  language?: AppLanguage;
   onMarkAsRead: (id: string) => void;
   onMarkAllRead: () => void;
   onExecuteAction: (item: AppNotification) => void;
@@ -35,11 +37,14 @@ interface NotificationCenterProps {
 
 export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   notifications,
+  language,
   onMarkAsRead,
   onMarkAllRead,
   onExecuteAction,
   onOpenInbox,
 }) => {
+  const activeLang = language || getStoredAppLanguage();
+  const tn = TRANSLATIONS[activeLang].notifications;
   const unread = notifications.filter((n) => !n.read);
   if (unread.length === 0) return null;
 
@@ -56,7 +61,10 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
           <span className="inline-flex items-center gap-2 font-semibold">
             <Bell className="h-3.5 w-3.5 text-[#F4A62A]" />
             <span>
-              +{hiddenCount} more unread {hiddenCount === 1 ? 'notification' : 'notifications'}
+              {(hiddenCount === 1 ? tn.moreUnreadSingular : tn.moreUnreadPlural).replace(
+                '{n}',
+                String(hiddenCount)
+              )}
             </span>
           </span>
           <div className="flex items-center gap-2 shrink-0">
@@ -66,7 +74,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                 onClick={onOpenInbox}
                 className="rounded-md bg-white/15 px-2 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
               >
-                View All
+                {tn.viewAll}
               </button>
             )}
             <button
@@ -74,7 +82,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
               onClick={onMarkAllRead}
               className="rounded-md bg-[#176B52] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#125641]"
             >
-              Mark all read
+              {tn.markAllRead}
             </button>
           </div>
         </div>
@@ -102,12 +110,12 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
               : 'border-[#172B3A]/20';
 
         const kindBadgeLabel = isMessage
-          ? 'Unread Message'
+          ? tn.unreadMessage
           : isOffer
-            ? 'Unread Offer / Request'
+            ? tn.unreadOffer
             : isError
-              ? 'Unread Alert'
-              : 'Unread Notification';
+              ? tn.unreadAlert
+              : tn.unreadNotification;
 
         const HeaderIcon = isMessage ? MessageSquare : Bell;
 
@@ -147,11 +155,11 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                     e.stopPropagation();
                     onMarkAsRead(item.id);
                   }}
-                  aria-label="Mark notification as read"
+                  aria-label={tn.markRead}
                   className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/25"
                 >
                   <CheckCheck className="h-3 w-3" />
-                  <span>Mark read</span>
+                  <span>{tn.markRead}</span>
                 </button>
               </div>
             </div>
@@ -182,12 +190,12 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                     }`}
                   >
                     <HeaderIcon className="h-3 w-3" />
-                    <span>{item.actionLabel || (isMessage ? 'Open Message' : 'Open')}</span>
+                    <span>{item.actionLabel || (isMessage ? tn.openMessage : tn.open)}</span>
                     <ArrowRight className="h-3 w-3" />
                   </button>
                 ) : (
                   <span className="text-[10px] font-medium text-[#172B3A]/50">
-                    Stays visible until marked as read
+                    {tn.staysVisibleHint}
                   </span>
                 )}
 
@@ -200,7 +208,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                   className="inline-flex items-center gap-1 rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-2.5 py-1 text-[11px] font-semibold text-[#172B3A] hover:bg-[#E8ECEA]"
                 >
                   <CheckCheck className="h-3 w-3 text-[#176B52]" />
-                  <span>Read &amp; Dismiss</span>
+                  <span>{tn.readAndDismiss}</span>
                 </button>
               </div>
             </div>

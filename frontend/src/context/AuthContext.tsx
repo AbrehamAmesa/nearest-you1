@@ -17,6 +17,7 @@ import { auth, googleAuthProvider } from '../lib/firebase.ts';
 import type { DbUserRecord } from '../types/nearestyou.ts';
 import api, { setApiTokenProvider } from '../api/axios.ts';
 import { userApi } from '../api/index.ts';
+import { getStoredAppLanguage, TRANSLATIONS } from '../utils/i18n.ts';
 
 export type AuthModalMode = 'signin' | 'signup' | null;
 
@@ -145,19 +146,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const code = error?.code as string | undefined;
     const backendMessage = error?.response?.data?.error || error?.response?.data?.message;
     const status = error?.response?.status;
+    const lang = getStoredAppLanguage();
+    const ae = TRANSLATIONS[lang].authErrors;
 
     if (code === 'auth/popup-blocked') {
-      return 'The browser blocked the Google sign-in popup. Allow popups for this site or sign in with your email and password.';
+      return ae.popupBlocked;
     }
     if (code === 'auth/popup-closed-by-user') {
-      return 'Google sign-in was cancelled. You can try again or use your email and password.';
+      return ae.popupClosed;
     }
     if (
       code === 'auth/unauthorized-domain' ||
       code === 'auth/operation-not-allowed' ||
       code === 'auth/configuration-not-found'
     ) {
-      return 'Google sign-in is unavailable right now. Please sign in or create an account using your email and password.';
+      return ae.operationNotAllowed;
     }
     if (
       code === 'auth/invalid-credential' ||
@@ -165,38 +168,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       code === 'auth/user-not-found' ||
       status === 401
     ) {
-      return 'Invalid email or password. Please check your credentials and try again.';
+      return ae.invalidCredential;
     }
     if (code === 'auth/email-already-in-use' || status === 409) {
-      return 'An account with this email already exists. Try signing in instead.';
+      return ae.emailInUse;
     }
     if (code === 'auth/weak-password') {
-      return 'Password is too weak. Use at least 6 characters.';
+      return ae.weakPassword;
     }
     if (code === 'auth/invalid-email') {
-      return 'Please enter a valid email address.';
+      return ae.invalidEmail;
     }
     if (code === 'auth/too-many-requests') {
-      return 'Too many failed attempts. Please wait a moment and try again.';
+      return ae.tooManyRequests;
     }
     if (code === 'auth/requires-recent-login') {
-      return 'For security, please sign out and sign back in before changing your password.';
+      return ae.requiresRecentLogin;
     }
     if (code === 'auth/network-request-failed') {
-      return 'Unable to reach the sign-in service. Check your connection or try email and password.';
+      return ae.networkFailed;
     }
     if (backendMessage && !/firebase/i.test(String(backendMessage))) {
       return String(backendMessage);
     }
     if (status === 403) {
-      return 'Account is suspended by platform administration.';
+      return lang === 'am'
+        ? 'መለያው በመድረክ አስተዳደር ታግዷል።'
+        : lang === 'om'
+          ? 'Akkaawuntiin bulchiinsa waltajjiitiin dhorkameera.'
+          : 'Account is suspended by platform administration.';
     }
     if (status && status >= 500) {
-      return 'Authentication service is temporarily unavailable. Please try again shortly.';
+      return ae.serviceUnavailable;
     }
     return error?.message && !/firebase/i.test(String(error.message))
       ? String(error.message)
-      : 'Authentication failed. Please check your details and try again.';
+      : ae.fallbackFailed;
   };
 
   const syncBackendProfile = async (
@@ -307,7 +314,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!synced) {
         await signOut(auth).catch(() => {});
         setFirebaseUser(null);
-        setAuthError('Google sign-in could not be verified right now. Please sign in with your email and password.');
+        setAuthError(TRANSLATIONS[getStoredAppLanguage()].authErrors.operationNotAllowed);
         return null;
       }
       setFirebaseUser(cred.user);
@@ -465,7 +472,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setAuthModalMode(null);
         return sessionUser;
       }
-      setAuthError('Account creation failed. Please try again.');
+      setAuthError(TRANSLATIONS[getStoredAppLanguage()].authErrors.fallbackFailed);
       return null;
     } catch (dbErr: unknown) {
       setAuthError(getUnifiedFailureMessage(dbErr));
@@ -480,12 +487,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return true;
     } catch (err: any) {
       const code = err?.code as string | undefined;
+      const ae = TRANSLATIONS[getStoredAppLanguage()].authErrors;
       if (code === 'auth/invalid-email') {
-        setAuthError('Please enter a valid email address.');
+        setAuthError(ae.invalidEmail);
       } else {
-        setAuthError(
-          'Password reset email could not be sent right now. If you remember your current password, sign in and update it under Security.'
-        );
+        setAuthError(ae.serviceUnavailable);
       }
       return false;
     }
@@ -496,7 +502,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const current = auth.currentUser;
     const dbToken = getStoredDbToken();
     if (!current && !dbToken) {
-      setAuthError('You must be signed in to update your profile.');
+      setAuthError(TRANSLATIONS[getStoredAppLanguage()].authErrors.requiresRecentLogin);
       return null;
     }
     try {
@@ -576,7 +582,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (!current && !dbToken) {
-      setAuthError('Signed-in account required to update password.');
+      setAuthError(TRANSLATIONS[getStoredAppLanguage()].authErrors.requiresRecentLogin);
       return false;
     }
 
@@ -597,7 +603,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const current = auth.currentUser;
     const dbToken = getStoredDbToken();
     if (!current && !dbToken) {
-      setAuthError('Signed-in account is required.');
+      setAuthError(TRANSLATIONS[getStoredAppLanguage()].authErrors.requiresRecentLogin);
       return false;
     }
 
@@ -723,15 +729,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           aria-live="assertive"
           className="fixed left-1/2 top-4 z-[1000] flex w-[min(92vw,680px)] -translate-x-1/2 items-start gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 shadow-xl"
         >
-          <span className="mt-0.5 shrink-0 font-bold">Authentication issue:</span>
+          <span className="mt-0.5 shrink-0 font-bold">
+            {TRANSLATIONS[getStoredAppLanguage()].authErrors.bannerPrefix}
+          </span>
           <span className="min-w-0 flex-1 break-words">{authError}</span>
           <button
             type="button"
-            aria-label="Dismiss authentication error"
+            aria-label={TRANSLATIONS[getStoredAppLanguage()].authErrors.dismiss}
             onClick={() => setAuthError(null)}
             className="shrink-0 rounded px-2 py-1 font-semibold hover:bg-red-100"
           >
-            Dismiss
+            {TRANSLATIONS[getStoredAppLanguage()].authErrors.dismiss}
           </button>
         </div>
       )}

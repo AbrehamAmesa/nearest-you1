@@ -10,10 +10,44 @@ const defaultVercelApiBase =
     ? 'https://nearest-you-backend.onrender.com'
     : '';
 
+const JS_MAX_SAFE_INT_BIG = 9007199254740991n;
+
+export function safeParseJsonWithLargeIds<T = unknown>(raw: string): T {
+  const sanitized = raw.replace(
+    /("(?:\\.|[^"\\])*")|(:[\s]*|\[[\s]*|,[\s]*)(-?\d{16,})(?=[\s,\]\}])/g,
+    (full, strLit: string | undefined, prefix: string | undefined, numToken: string | undefined) => {
+      if (strLit !== undefined) return strLit;
+      if (!numToken) return full;
+      try {
+        const val = BigInt(numToken);
+        if (val > JS_MAX_SAFE_INT_BIG || val < -JS_MAX_SAFE_INT_BIG) {
+          return `${prefix}"${numToken}"`;
+        }
+      } catch {
+        // leave untouched if BigInt parsing fails
+      }
+      return full;
+    }
+  );
+  return JSON.parse(sanitized) as T;
+}
+
 const api = axios.create({
   baseURL: (import.meta.env.VITE_API_BASE_URL || defaultVercelApiBase).replace(/\/+$/, ''),
   headers: { 'Content-Type': 'application/json' },
   timeout: 90000,
+  transformResponse: [
+    (data) => {
+      if (typeof data !== 'string') return data;
+      const trimmed = data.trim();
+      if (!trimmed) return data;
+      try {
+        return safeParseJsonWithLargeIds(trimmed);
+      } catch {
+        return data;
+      }
+    },
+  ],
 });
 
 api.interceptors.request.use(async (config) => {

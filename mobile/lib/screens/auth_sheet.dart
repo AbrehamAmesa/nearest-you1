@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/config/app_config.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/design_system.dart';
@@ -41,6 +40,8 @@ class _AuthSheetState extends State<AuthSheet> {
   void initState() {
     super.initState();
     _isSignUp = widget.initialSignUp;
+    final subs = context.read<AppState>().availableSubCities;
+    if (subs.isNotEmpty) _subCity = subs.first;
   }
 
   @override
@@ -167,15 +168,18 @@ class _AuthSheetState extends State<AuthSheet> {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: _subCity,
+                value: app.availableSubCities.contains(_subCity)
+                    ? _subCity
+                    : app.availableSubCities.first,
                 decoration: const InputDecoration(
                   labelText: 'Default Addis Ababa Sub-City',
                   prefixIcon: Icon(Icons.location_city_outlined),
                 ),
-                items: AppConfig.addisSubCities
+                items: app.availableSubCities
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                     .toList(),
-                onChanged: (v) => setState(() => _subCity = v ?? 'Bole'),
+                onChanged: (v) =>
+                    setState(() => _subCity = v ?? app.availableSubCities.first),
               ),
               const SizedBox(height: 10),
             ],

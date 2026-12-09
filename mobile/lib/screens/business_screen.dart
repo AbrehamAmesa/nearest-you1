@@ -201,7 +201,7 @@ class _BusinessScreenState extends State<BusinessScreen>
         TextEditingController(text: app.currentUser?.phoneNumber ?? '');
     final faydaCtrl = TextEditingController();
     final landmarkCtrl = TextEditingController();
-    String subCity = AppConfig.addisSubCities.first;
+    String subCity = app.availableSubCities.first;
     int? catId = app.categories.isNotEmpty ? app.categories.first.id : null;
     String? faydaFront;
     String? profilePhoto;
@@ -276,12 +276,12 @@ class _BusinessScreenState extends State<BusinessScreen>
                           value: subCity,
                           decoration:
                               const InputDecoration(labelText: 'Sub-City *'),
-                          items: AppConfig.addisSubCities
+                          items: app.availableSubCities
                               .map((s) =>
                                   DropdownMenuItem(value: s, child: Text(s)))
                               .toList(),
-                          onChanged: (v) =>
-                              setSheet(() => subCity = v ?? 'Bole'),
+                          onChanged: (v) => setSheet(
+                              () => subCity = v ?? app.availableSubCities.first),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -517,7 +517,7 @@ class _BusinessScreenState extends State<BusinessScreen>
     final phoneCtrl =
         TextEditingController(text: app.currentUser?.phoneNumber ?? '');
     final landmarkCtrl = TextEditingController();
-    String subCity = AppConfig.addisSubCities.first;
+    String subCity = app.availableSubCities.first;
     int? catId = app.categories.isNotEmpty ? app.categories.first.id : null;
     bool submitting = false;
     String? dialogErr;
@@ -576,10 +576,11 @@ class _BusinessScreenState extends State<BusinessScreen>
                 DropdownButtonFormField<String>(
                   value: subCity,
                   decoration: const InputDecoration(labelText: 'Sub-City *'),
-                  items: AppConfig.addisSubCities
+                  items: app.availableSubCities
                       .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                       .toList(),
-                  onChanged: (v) => setDlg(() => subCity = v ?? 'Bole'),
+                  onChanged: (v) => setDlg(
+                      () => subCity = v ?? app.availableSubCities.first),
                 ),
                 const SizedBox(height: 8),
                 TextField(

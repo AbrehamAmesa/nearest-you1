@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../core/config/app_config.dart';
 import '../core/models/models.dart';
 import '../core/providers/app_state.dart';
 import '../core/theme/app_theme.dart';
@@ -53,11 +52,12 @@ class _AccountSheetState extends State<AccountSheet> {
     final app = context.read<AppState>();
     final u = app.currentUser;
     if (u != null) {
+      final subs = app.availableSubCities;
       _nameCtrl.text = u.fullName;
       _phoneCtrl.text = u.phoneNumber ?? '';
-      _subCity = AppConfig.addisSubCities.contains(u.defaultSubCity)
+      _subCity = subs.contains(u.defaultSubCity)
           ? u.defaultSubCity
-          : 'Bole';
+          : subs.first;
       _bankCode = u.payoutBankCode;
       _accountNumberCtrl.text = u.payoutAccountNumber ?? '';
       _accountNameCtrl.text = u.payoutAccountName ?? u.fullName;
@@ -280,12 +280,15 @@ class _AccountSheetState extends State<AccountSheet> {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: _subCity,
+                value: app.availableSubCities.contains(_subCity)
+                    ? _subCity
+                    : app.availableSubCities.first,
                 decoration: const InputDecoration(labelText: 'Default Sub-City'),
-                items: AppConfig.addisSubCities
+                items: app.availableSubCities
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                     .toList(),
-                onChanged: (v) => setState(() => _subCity = v ?? 'Bole'),
+                onChanged: (v) =>
+                    setState(() => _subCity = v ?? app.availableSubCities.first),
               ),
               const SizedBox(height: 10),
               ElevatedButton(

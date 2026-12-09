@@ -9,6 +9,13 @@ import type {
   LiveProviderPublicMarker,
 } from '../types/nearestyou.ts';
 import { calculateDistanceKm, formatEtb } from '../utils/geo.ts';
+import {
+  getCategoryLabel,
+  getStoredAppLanguage,
+  translateStatus,
+  TRANSLATIONS,
+  type AppLanguage,
+} from '../utils/i18n.ts';
 import { getPublicProviderLabel } from '../utils/sellerDisplay.ts';
 
 function createDivPin(color: string, borderColor: string, innerHtml: string, size = 30) {
@@ -47,6 +54,7 @@ interface ServiceDiscoveryMapProps {
   userLng: number;
   onSelectListing: (listing: Listing) => void;
   heightClass?: string;
+  language?: AppLanguage;
 }
 
 export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
@@ -58,7 +66,12 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
   userLng,
   onSelectListing,
   heightClass = 'h-[360px] sm:h-[460px]',
+  language,
 }) => {
+  const activeLang = language || getStoredAppLanguage();
+  const tm = TRANSLATIONS[activeLang].map;
+  const td = TRANSLATIONS[activeLang].discover;
+  const tc = TRANSLATIONS[activeLang].common;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
@@ -92,7 +105,7 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
           key: `biz-${biz.id}`,
           kind: 'BUSINESS',
           title: getPublicProviderLabel(featured, biz),
-          subtitle: cat?.name || 'Verified Service',
+          subtitle: getCategoryLabel(cat, activeLang, tm.servicePopup),
           lat,
           lng,
           subCity: biz.subCity,
@@ -116,7 +129,7 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
           key: `prov-${prov.id}`,
           kind: 'LIVE_PROVIDER',
           title: prov.fullName,
-          subtitle: `${cat?.name || 'Independent Provider'} · Live KYC Provider`,
+          subtitle: `${getCategoryLabel(cat, activeLang, tm.servicePopup)} · ${td.liveGps}`,
           lat,
           lng,
           subCity: prov.subCity,
@@ -130,7 +143,7 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
       });
 
     return [...bizItems, ...providerItems];
-  }, [businesses, listings, liveProviders, categoryById, viewerCoords]);
+  }, [businesses, listings, liveProviders, categoryById, viewerCoords, activeLang, tm.servicePopup, td.liveGps]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -177,7 +190,7 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
       icon: createDivPin('#172B3A', '#FFFFFF', 'ME', 28),
       zIndexOffset: 300,
     })
-      .bindPopup('Your Reference GPS Location')
+      .bindPopup(tm.centerMyGps)
       .addTo(group);
 
     for (const item of markerItems) {
@@ -197,7 +210,7 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
 
       const subEl = document.createElement('p');
       subEl.className = 'text-[11px] text-[#172B3A]/70 m-0';
-      subEl.textContent = `${item.subtitle} · ${item.distanceKm} km away`;
+      subEl.textContent = `${item.subtitle} · ${item.distanceKm} ${td.kmAway}`;
       wrapper.appendChild(subEl);
 
       const addrEl = document.createElement('p');
@@ -207,8 +220,8 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
 
       const kycEl = document.createElement('p');
       kycEl.className = 'font-mono text-[10px] text-[#176B52] m-0';
-      kycEl.textContent = `${item.faydaVerified ? 'Fayda & Liveness Verified' : 'Verified'} · ${
-        item.isLive ? 'Live GPS Tracked' : 'Fixed Pin'
+      kycEl.textContent = `${item.faydaVerified ? td.faydaLiveVerified : tc.verified} · ${
+        item.isLive ? td.liveGps : tm.amberStorefront
       }`;
       wrapper.appendChild(kycEl);
 
@@ -231,7 +244,7 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
         btn.type = 'button';
         btn.className =
           'mt-2 w-full rounded bg-[#176B52] px-3 py-2 text-center text-xs font-semibold text-white hover:bg-[#125641] cursor-pointer';
-        btn.textContent = 'View Service & Book';
+        btn.textContent = td.bookNow;
         btn.onclick = () => onSelectListing(listingRef);
         box.appendChild(btn);
 
@@ -240,7 +253,7 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
 
       marker.bindPopup(wrapper).addTo(group);
     }
-  }, [markerItems, viewerCoords.lat, viewerCoords.lng, onSelectListing]);
+  }, [markerItems, viewerCoords.lat, viewerCoords.lng, onSelectListing, tm, td, tc]);
 
   const handleUseBrowserGps = () => {
     if (!navigator.geolocation) return;
@@ -262,12 +275,12 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
         <div className="flex flex-wrap items-center gap-2 text-[#172B3A]/75 sm:gap-3">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
             <Radio className="h-3.5 w-3.5" />
-            Real-Time OpenStreetMap ({markerItems.length})
+            {tm.openMapTitle} ({markerItems.length})
           </span>
           <span className="hidden sm:inline">·</span>
-          <span className="text-[11px]">Green: Live GPS</span>
+          <span className="text-[11px]">{tm.greenLiveGps}</span>
           <span className="hidden sm:inline">·</span>
-          <span className="text-[11px]">Amber: Storefront</span>
+          <span className="text-[11px]">{tm.amberStorefront}</span>
         </div>
 
         <button
@@ -276,7 +289,7 @@ export const ServiceDiscoveryMap: React.FC<ServiceDiscoveryMapProps> = ({
           className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#172B3A]/15 bg-white px-3 py-1.5 font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
         >
           <Navigation className="h-3.5 w-3.5 text-[#176B52]" />
-          Center on My GPS
+          {tm.centerMyGps}
         </button>
       </div>
 
@@ -292,6 +305,7 @@ interface RealtimeLocationPickerMapProps {
   onChangeCoordinates: (lat: number, lng: number) => void;
   onToggleLive?: (active: boolean) => void;
   heightClass?: string;
+  language?: AppLanguage;
 }
 
 export const RealtimeLocationPickerMap: React.FC<RealtimeLocationPickerMapProps> = ({
@@ -301,7 +315,13 @@ export const RealtimeLocationPickerMap: React.FC<RealtimeLocationPickerMapProps>
   onChangeCoordinates,
   onToggleLive,
   heightClass = 'h-[280px] sm:h-[320px]',
+  language,
 }) => {
+  const activeLang = language || getStoredAppLanguage();
+  const tm = TRANSLATIONS[activeLang].map;
+  const tmRef = useRef(tm);
+  tmRef.current = tm;
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
@@ -309,7 +329,7 @@ export const RealtimeLocationPickerMap: React.FC<RealtimeLocationPickerMapProps>
   onChangeRef.current = onChangeCoordinates;
 
   const [trackingWatchId, setTrackingWatchId] = useState<number | null>(null);
-  const [gpsStatus, setGpsStatus] = useState<string>('Tap map or lock live GPS');
+  const [gpsStatus, setGpsStatus] = useState<string>('');
 
   useEffect(() => {
     return () => {
@@ -340,7 +360,7 @@ export const RealtimeLocationPickerMap: React.FC<RealtimeLocationPickerMapProps>
       const nextLat = Number(e.latlng.lat.toFixed(6));
       const nextLng = Number(e.latlng.lng.toFixed(6));
       onChangeRef.current(nextLat, nextLng);
-      setGpsStatus(`Pinned (${nextLat.toFixed(5)}, ${nextLng.toFixed(5)})`);
+      setGpsStatus(`${tmRef.current.pinnedPopup} (${nextLat.toFixed(5)}, ${nextLng.toFixed(5)})`);
     });
 
     mapRef.current = map;
@@ -368,20 +388,20 @@ export const RealtimeLocationPickerMap: React.FC<RealtimeLocationPickerMapProps>
 
   const handleLockRealtimeGps = () => {
     if (!navigator.geolocation) {
-      setGpsStatus('Browser geolocation unavailable; tap map to pin coordinates.');
+      setGpsStatus(tm.gpsNotSupported);
       return;
     }
-    setGpsStatus('Acquiring real-time GPS...');
+    setGpsStatus(tm.capturingGps);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         onChangeCoordinates(lat, lng);
         onToggleLive?.(true);
-        setGpsStatus(`Live GPS locked (${lat.toFixed(5)}, ${lng.toFixed(5)})`);
+        setGpsStatus(`${tm.gpsCapturedSuccess} (${lat.toFixed(5)}, ${lng.toFixed(5)})`);
       },
       () => {
-        setGpsStatus('Location permission denied; tap map to place pin.');
+        setGpsStatus(tm.gpsErrorPrefix);
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
@@ -410,7 +430,7 @@ export const RealtimeLocationPickerMap: React.FC<RealtimeLocationPickerMapProps>
             {latitude.toFixed(6)}, {longitude.toFixed(6)}
           </span>
           <span className="hidden sm:inline">·</span>
-          <span className="text-[#176B52]">{gpsStatus}</span>
+          <span className="text-[#176B52]">{gpsStatus || tm.gpsPrompt}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -422,7 +442,7 @@ export const RealtimeLocationPickerMap: React.FC<RealtimeLocationPickerMapProps>
                 onChange={(e) => onToggleLive(e.target.checked)}
                 className="h-4 w-4 accent-[#176B52]"
               />
-              Real-Time Active
+              {tm.realTimeActive}
             </label>
           )}
           <button
@@ -431,7 +451,7 @@ export const RealtimeLocationPickerMap: React.FC<RealtimeLocationPickerMapProps>
             className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#176B52] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#125641]"
           >
             <Navigation className="h-3.5 w-3.5" />
-            Use Real-Time GPS
+            {tm.useRealTimeGps}
           </button>
         </div>
       </div>
@@ -456,6 +476,7 @@ interface LiveDriverTrackerMapProps {
   driverName?: string | null;
   driverUpdatedAt?: string | null;
   heightClass?: string;
+  language?: AppLanguage;
 }
 
 export const LiveDriverTrackerMap: React.FC<LiveDriverTrackerMapProps> = ({
@@ -470,7 +491,10 @@ export const LiveDriverTrackerMap: React.FC<LiveDriverTrackerMapProps> = ({
   driverName,
   driverUpdatedAt,
   heightClass = 'h-[280px] sm:h-[340px]',
+  language,
 }) => {
+  const activeLang = language || getStoredAppLanguage();
+  const tm = TRANSLATIONS[activeLang].map;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -519,7 +543,7 @@ export const LiveDriverTrackerMap: React.FC<LiveDriverTrackerMapProps> = ({
       const pt: L.LatLngExpression = [pickupLat, pickupLng];
       boundsPoints.push(pt);
       L.marker(pt, { icon: createDivPin('#176B52', '#FFFFFF', 'A', 28) })
-        .bindPopup(`Pickup: ${pickupLabel}`)
+        .bindPopup(`${tm.pickupPrefix} ${pickupLabel}`)
         .addTo(layer);
     }
 
@@ -532,7 +556,7 @@ export const LiveDriverTrackerMap: React.FC<LiveDriverTrackerMapProps> = ({
       const pt: L.LatLngExpression = [destinationLat, destinationLng];
       boundsPoints.push(pt);
       L.marker(pt, { icon: createDivPin('#F4A62A', '#172B3A', 'B', 28) })
-        .bindPopup(`Destination: ${destinationLabel}`)
+        .bindPopup(`${tm.destinationPrefix} ${destinationLabel}`)
         .addTo(layer);
     }
 
@@ -565,7 +589,7 @@ export const LiveDriverTrackerMap: React.FC<LiveDriverTrackerMapProps> = ({
       });
       L.marker(dPt, { icon: driverIcon, zIndexOffset: 500 })
         .bindPopup(
-          `${driverName || 'Assigned Driver'} · Live GPS (${driverLat.toFixed(5)}, ${driverLng.toFixed(5)})`
+          `${driverName || tm.assignedPartnerLive} · ${tm.gpsActiveStatus} (${driverLat.toFixed(5)}, ${driverLng.toFixed(5)})`
         )
         .addTo(layer);
     }
@@ -585,6 +609,7 @@ export const LiveDriverTrackerMap: React.FC<LiveDriverTrackerMapProps> = ({
     driverLat,
     driverLng,
     driverName,
+    tm,
   ]);
 
   return (
@@ -592,14 +617,14 @@ export const LiveDriverTrackerMap: React.FC<LiveDriverTrackerMapProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#172B3A]/10 bg-[#F4F6F5] px-3 py-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
           <Radio className="h-3.5 w-3.5" />
-          Live Driver Telemetry {driverName ? `· ${driverName}` : ''}
+          {tm.driverTelemetryTitle} {driverName ? `· ${driverName}` : ''}
         </span>
         <span className="font-mono text-[11px] text-[#172B3A]/70">
           {driverLat != null && driverLng != null
             ? `${driverLat.toFixed(5)}, ${driverLng.toFixed(5)}${
                 driverUpdatedAt ? ` · ${new Date(driverUpdatedAt).toLocaleTimeString()}` : ''
               }`
-            : 'Waiting for driver GPS signal...'}
+            : tm.waitingDriverGps}
         </span>
       </div>
       <div ref={containerRef} className={`w-full ${heightClass}`} />
@@ -610,12 +635,16 @@ export const LiveDriverTrackerMap: React.FC<LiveDriverTrackerMapProps> = ({
 interface GroupedRouteMapProps {
   group: DeliveryGroupRecord;
   heightClass?: string;
+  language?: AppLanguage;
 }
 
 export const GroupedRouteMap: React.FC<GroupedRouteMapProps> = ({
   group,
   heightClass = 'h-[240px] sm:h-[290px]',
+  language,
 }) => {
+  const activeLang = language || getStoredAppLanguage();
+  const tm = TRANSLATIONS[activeLang].map;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -662,7 +691,7 @@ export const GroupedRouteMap: React.FC<GroupedRouteMapProps> = ({
       if (Number.isFinite(hLat) && Number.isFinite(hLng)) {
         bounds.push([hLat, hLng]);
         L.marker([hLat, hLng], { icon: createDivPin('#172B3A', '#F4A62A', 'H', 28) })
-          .bindPopup(`Route Hub · ${group.roadName}`)
+          .bindPopup(`${tm.routeHubLabel} · ${group.roadName}`)
           .addTo(layer);
       }
     }
@@ -704,7 +733,7 @@ export const GroupedRouteMap: React.FC<GroupedRouteMapProps> = ({
         });
         L.marker(pt, { icon: pin })
           .bindPopup(
-            `Stop #${stop.stopSequence}: ${stop.orderNumberOrCode} (${stop.stopStatus})<br/>${stop.dropoffLabel}`
+            `${tm.stopPrefix} #${stop.stopSequence}: ${stop.orderNumberOrCode} (${translateStatus(stop.stopStatus, activeLang)})<br/>${stop.dropoffLabel}`
           )
           .addTo(layer);
       }
@@ -731,7 +760,7 @@ export const GroupedRouteMap: React.FC<GroupedRouteMapProps> = ({
           icon: createDivPin('#F4A62A', '#172B3A', 'DRV', 30),
           zIndexOffset: 500,
         })
-          .bindPopup(`${group.driverName || 'Assigned Partner'} · Live Position`)
+          .bindPopup(group.driverName ? `${group.driverName} · ${tm.gpsActiveStatus}` : tm.assignedPartnerLive)
           .addTo(layer);
       }
     }
@@ -741,18 +770,18 @@ export const GroupedRouteMap: React.FC<GroupedRouteMapProps> = ({
     } else if (bounds.length === 1) {
       map.setView(bounds[0], 14);
     }
-  }, [group]);
+  }, [group, activeLang, tm]);
 
   return (
     <div className="overflow-hidden rounded-xl border border-[#172B3A]/12 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#172B3A]/10 bg-[#F4F6F5] px-3 py-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[#176B52]">
           <Route className="h-3.5 w-3.5" />
-          Optimized Road Corridor · {group.roadName}
+          {tm.routeCorridorLabel} · {group.roadName}
         </span>
         <span className="font-mono text-[11px] tabular-nums text-[#172B3A]/75">
-          {group.stops?.length || group.memberCount} stops ·{' '}
-          {group.totalRouteDistanceKm ? `${group.totalRouteDistanceKm} km` : 'OSRM route'} · ~
+          {group.stops?.length || group.memberCount} {tm.stopsUnit} ·{' '}
+          {group.totalRouteDistanceKm ? `${group.totalRouteDistanceKm} km` : tm.osrmRouteLabel} · ~
           {group.estimatedRouteMinutes || 25} min
         </span>
       </div>

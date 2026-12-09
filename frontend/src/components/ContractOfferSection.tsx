@@ -4,6 +4,12 @@ import { engagementApi } from '../api/index.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import type { ServiceContractRecord } from '../types/nearestyou.ts';
 import { formatEtb } from '../utils/geo.ts';
+import {
+  getStoredAppLanguage,
+  translateStatus,
+  TRANSLATIONS,
+  type AppLanguage,
+} from '../utils/i18n.ts';
 
 interface ContractOfferSectionProps {
   threadKey?: string | null;
@@ -16,25 +22,10 @@ interface ContractOfferSectionProps {
   defaultAmount?: number;
   isOwner?: boolean;
   compact?: boolean;
+  language?: AppLanguage;
   refreshSignal?: number;
   onContractChanged?: (contract: ServiceContractRecord) => void;
 }
-
-const CONTRACT_TYPE_OPTIONS = [
-  { value: 'ONE_TIME_CONTRACT', label: 'One-Time Contract' },
-  { value: 'PER_HOUR', label: 'Per Hour Rate' },
-  { value: 'FULL_TIME', label: 'Full-Time Engagement' },
-  { value: 'PER_DAY', label: 'Per Day Rate' },
-  { value: 'PER_MONTH', label: 'Monthly Retainer' },
-];
-
-const PAYMENT_SCHEDULE_OPTIONS = [
-  { value: 'ON_COMPLETION', label: 'On Completion' },
-  { value: 'MILESTONE', label: 'Milestone Based' },
-  { value: 'UPFRONT_ESCROW', label: 'Upfront Escrow' },
-  { value: 'WEEKLY', label: 'Weekly Payout' },
-  { value: 'MONTHLY', label: 'Monthly Payout' },
-];
 
 function normalizeDefaultContractType(raw?: string): string {
   const upper = (raw || '').toUpperCase();
@@ -45,16 +36,44 @@ function normalizeDefaultContractType(raw?: string): string {
   return 'ONE_TIME_CONTRACT';
 }
 
-function formatContractTypeLabel(code: string): string {
+function getContractTypeOptions(lang: AppLanguage) {
+  const tc = TRANSLATIONS[lang].contracts;
+  return [
+    { value: 'ONE_TIME_CONTRACT', label: tc.typeOneTime },
+    { value: 'PER_HOUR', label: tc.typePerHour },
+    { value: 'FULL_TIME', label: tc.typeFullTime },
+    { value: 'PER_DAY', label: tc.typePerDay },
+    { value: 'PER_MONTH', label: tc.typePerMonth },
+  ];
+}
+
+function getPaymentScheduleOptions(lang: AppLanguage) {
+  const tc = TRANSLATIONS[lang].contracts;
+  return [
+    { value: 'ON_COMPLETION', label: tc.schedCompletion },
+    { value: 'MILESTONE', label: tc.schedMilestone },
+    {
+      value: 'UPFRONT_ESCROW',
+      label: lang === 'am' ? 'ቅድመ ኤስክሮ' : lang === 'om' ? 'Eeskroo Dursaa' : 'Upfront Escrow',
+    },
+    {
+      value: 'WEEKLY',
+      label: lang === 'am' ? 'ሳምንታዊ ክፍያ' : lang === 'om' ? 'Kaffaltii Torbanii' : 'Weekly Payout',
+    },
+    { value: 'MONTHLY', label: tc.schedMonthly },
+  ];
+}
+
+function formatContractTypeLabel(code: string, lang: AppLanguage): string {
   return (
-    CONTRACT_TYPE_OPTIONS.find((o) => o.value === code)?.label ||
+    getContractTypeOptions(lang).find((o) => o.value === code)?.label ||
     code.replace(/_/g, ' ')
   );
 }
 
-function formatPaymentScheduleLabel(code: string): string {
+function formatPaymentScheduleLabel(code: string, lang: AppLanguage): string {
   return (
-    PAYMENT_SCHEDULE_OPTIONS.find((o) => o.value === code)?.label ||
+    getPaymentScheduleOptions(lang).find((o) => o.value === code)?.label ||
     code.replace(/_/g, ' ')
   );
 }
@@ -87,9 +106,16 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
   defaultAmount,
   isOwner = false,
   compact = false,
+  language,
   refreshSignal = 0,
   onContractChanged,
 }) => {
+  const activeLang = language || getStoredAppLanguage();
+  const tCon = TRANSLATIONS[activeLang].contracts;
+  const tc = TRANSLATIONS[activeLang].common;
+  const contractTypeOptions = getContractTypeOptions(activeLang);
+  const paymentScheduleOptions = getPaymentScheduleOptions(activeLang);
+
   const { dbUser, firebaseUser, openAuthModal } = useAuth();
   const myUids = new Set(
     [dbUser?.uid, dbUser?.firebaseUid, firebaseUser?.uid].filter(Boolean) as string[]
@@ -105,7 +131,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
   const [contractType, setContractType] = useState(() =>
     normalizeDefaultContractType(defaultContractType)
   );
-  const [title, setTitle] = useState(defaultTitle || 'Service Agreement');
+  const [title, setTitle] = useState(defaultTitle || tCon.titlePlaceholder);
   const [scopeSummary, setScopeSummary] = useState('');
   const [deliverables, setDeliverables] = useState('');
   const [paymentSchedule, setPaymentSchedule] = useState('ON_COMPLETION');
@@ -202,11 +228,11 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
 
     const parsedAmount = Number(agreedAmount);
     if (!title.trim() || !scopeSummary.trim()) {
-      setErrorMsg('Please provide a contract title and clear scope summary.');
+      setErrorMsg(tCon.titlePriceRequired);
       return;
     }
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setErrorMsg('Contract agreed amount must be greater than 0 ETB.');
+      setErrorMsg(tCon.titlePriceRequired);
       return;
     }
 
@@ -245,11 +271,11 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
       setScopeSummary('');
       setDeliverables('');
       setShowCreateForm(false);
-      setSuccessMsg('Contract offer submitted and posted to the conversation timeline.');
+      setSuccessMsg(tCon.offerSent);
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        (err instanceof Error ? err.message : 'Could not submit contract offer.');
+        (err instanceof Error ? err.message : tCon.couldNotSend);
       setErrorMsg(msg);
     } finally {
       setSubmitting(false);
@@ -267,7 +293,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
     if (action === 'COUNTER') {
       const parsed = Number(counterAmount);
       if (!Number.isFinite(parsed) || parsed <= 0) {
-        setErrorMsg('Counter-offer amount must be greater than 0 ETB.');
+        setErrorMsg(tCon.counterPositiveRequired);
         return;
       }
       payload.counterAmount = parsed;
@@ -289,23 +315,22 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
       setCounterOpenId(null);
       setCounterNotes('');
       setCounterDeliverables('');
-      const actionVerb =
-        action === 'ACCEPT'
-          ? 'accepted'
-          : action === 'COUNTER'
-            ? 'countered'
-            : action === 'DECLINE'
-              ? 'declined'
-              : action === 'CANCEL'
-                ? 'withdrawn'
-                : action === 'START'
-                  ? 'started'
-                  : 'marked completed';
-      setSuccessMsg(`Contract ${contract.contractReference} ${actionVerb}.`);
+      const statusLabel = updated ? translateStatus(updated.status, activeLang) : '';
+      setSuccessMsg(
+        action === 'COUNTER'
+          ? tCon.counterSent
+          : statusLabel
+            ? `${contract.contractReference} · ${statusLabel}`
+            : tCon.statusUpdated
+      );
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        (err instanceof Error ? err.message : 'Unable to update contract status.');
+        (err instanceof Error
+          ? err.message
+          : action === 'COUNTER'
+            ? tCon.couldNotCounter
+            : tCon.couldNotUpdate);
       setErrorMsg(msg);
     } finally {
       setActingId(null);
@@ -316,13 +341,13 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
     return (
       <div className="rounded-xl border border-[#172B3A]/10 bg-[#F4F6F5] p-4 text-center">
         <FileText className="mx-auto mb-1.5 h-6 w-6 text-[#176B52]" />
-        <p className="text-xs font-semibold text-[#172B3A]">Sign in to propose or manage contracts</p>
+        <p className="text-xs font-semibold text-[#172B3A]">{tCon.signInPrompt}</p>
         <button
           type="button"
           onClick={() => openAuthModal('signin')}
           className="mt-2.5 rounded-lg bg-[#176B52] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
         >
-          Sign In
+          {TRANSLATIONS[activeLang].nav.signIn}
         </button>
       </div>
     );
@@ -335,13 +360,11 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
           <div className="flex items-center gap-1.5">
             <FileText className="h-4 w-4 shrink-0 text-[#176B52]" />
             <h4 className="text-xs font-bold text-[#172B3A] sm:text-sm">
-              Service Contracts & Terms
+              {tCon.heading}
             </h4>
           </div>
           <p className="text-[11px] text-[#172B3A]/60">
-            {effectiveIsOwner
-              ? 'Review contract offers sent by clients, counter-offer, accept, and track delivery milestones'
-              : 'Initialize a contract offer from this advertisement, counter-offer, accept, and track milestones'}
+            {tCon.oneClickHint}
           </p>
         </div>
 
@@ -350,7 +373,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
             type="button"
             onClick={loadContracts}
             disabled={loading}
-            aria-label="Refresh contracts"
+            aria-label={tc.refresh}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#172B3A]/15 text-[#172B3A]/70 hover:bg-[#F4F6F5] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -362,18 +385,12 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
               onClick={() => setShowCreateForm((v) => !v)}
               className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641]"
             >
-              <span>{showCreateForm ? 'Close Form' : 'Propose Contract'}</span>
+              <span>{showCreateForm ? tCon.hideForm : tCon.createBtn}</span>
               {showCreateForm ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
           )}
         </div>
       </div>
-
-      {effectiveIsOwner && (
-        <p className="text-[11px] text-[#172B3A]/65">
-          Contract offers are initialized by clients contacting you from your advertisement. Once a client sends an offer, you can accept, counter-offer, or decline here.
-        </p>
-      )}
 
       {errorMsg && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -394,14 +411,14 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                Contract Delivering Type
+                {tCon.typeLabel}
               </label>
               <select
                 value={contractType}
                 onChange={(e) => setContractType(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-[#172B3A]/15 bg-white px-2.5 py-2 text-xs text-[#172B3A]"
               >
-                {CONTRACT_TYPE_OPTIONS.map((opt) => (
+                {contractTypeOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
@@ -410,14 +427,14 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                Payment Schedule
+                {tCon.scheduleLabel}
               </label>
               <select
                 value={paymentSchedule}
                 onChange={(e) => setPaymentSchedule(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-[#172B3A]/15 bg-white px-2.5 py-2 text-xs text-[#172B3A]"
               >
-                {PAYMENT_SCHEDULE_OPTIONS.map((opt) => (
+                {paymentScheduleOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
@@ -428,14 +445,14 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
 
           <div>
             <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-              Contract Title
+              {tCon.titleLabel}
             </label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Full Bathroom Plumbing Repair & Pipe Replacement"
+              placeholder={tCon.titlePlaceholder}
               className="mt-1 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 text-xs text-[#172B3A]"
             />
           </div>
@@ -444,7 +461,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                  Hourly Rate (ETB)
+                  {tCon.typePerHour} (ETB)
                 </label>
                 <input
                   type="number"
@@ -457,7 +474,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                  Estimated Hours
+                  {tCon.schedHourly}
                 </label>
                 <input
                   type="number"
@@ -470,7 +487,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                  Total Agreed (ETB)
+                  {tCon.priceLabel}
                 </label>
                 <input
                   type="number"
@@ -485,7 +502,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
           ) : (
             <div>
               <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                Agreed Contract Amount (ETB)
+                {tCon.priceLabel}
               </label>
               <input
                 type="number"
@@ -493,7 +510,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                 required
                 value={agreedAmount}
                 onChange={(e) => setAgreedAmount(e.target.value)}
-                placeholder="e.g., 3500"
+                placeholder="3500"
                 className="mt-1 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 font-mono text-xs font-semibold tabular-nums text-[#172B3A]"
               />
             </div>
@@ -501,27 +518,27 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
 
           <div>
             <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-              Scope of Work & Terms
+              {tCon.deliverablesLabel}
             </label>
             <textarea
               required
               rows={compact ? 2 : 3}
               value={scopeSummary}
               onChange={(e) => setScopeSummary(e.target.value)}
-              placeholder="Describe tasks covered, materials included/excluded, quality expectations..."
+              placeholder={tCon.deliverablesPlaceholder}
               className="mt-1 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 text-xs text-[#172B3A]"
             />
           </div>
 
           <div>
             <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-              Deliverables / Milestones (optional)
+              {tCon.deliverablesPrefix}
             </label>
             <input
               type="text"
               value={deliverables}
               onChange={(e) => setDeliverables(e.target.value)}
-              placeholder="e.g., Inspection report, installation complete, 7-day workmanship check"
+              placeholder={tCon.deliverablesPlaceholder}
               className="mt-1 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 text-xs text-[#172B3A]"
             />
           </div>
@@ -529,7 +546,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                Start Date (optional)
+                {tCon.startDateLabel}
               </label>
               <input
                 type="date"
@@ -540,7 +557,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                Target End Date (optional)
+                {tCon.endDateLabel}
               </label>
               <input
                 type="date"
@@ -557,7 +574,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
               onClick={() => setShowCreateForm(false)}
               className="min-h-[38px] rounded-lg border border-[#172B3A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A]/75 hover:bg-[#F4F6F5]"
             >
-              Cancel
+              {tc.cancel}
             </button>
             <button
               type="submit"
@@ -565,7 +582,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {submitting ? 'Sending Offer...' : 'Send Contract Offer'}
+              {submitting ? tCon.sendingOfferBtn : tCon.sendOfferBtn}
             </button>
           </div>
         </form>
@@ -575,15 +592,11 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
       {loading && contracts.length === 0 ? (
         <p className="inline-flex items-center gap-2 py-2 text-xs text-[#172B3A]/55">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-[#176B52]" />
-          Loading contract history...
+          {tc.loading}
         </p>
       ) : contracts.length === 0 ? (
         <p className="text-xs text-[#172B3A]/60">
-          {effectiveIsOwner
-            ? 'No contract offers from clients yet.'
-            : canCreateOffer
-              ? 'No formal contract offers on this advertisement yet. Click Propose Contract above to send an offer.'
-              : 'No contract offers yet. Open a job seeker or service provider advertisement and click Contact to send a contract offer.'}
+          {tCon.emptyMsg}
         </p>
       ) : (
         <div className="space-y-2.5">
@@ -609,10 +622,10 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                     <p className="mt-0.5 break-words text-[11px] text-[#172B3A]/65">
                       <span className="font-mono">{c.contractReference}</span> ·{' '}
                       <span className={`font-semibold ${statusTextTone(c.status)}`}>
-                        {c.status}
+                        {translateStatus(c.status, activeLang)}
                       </span>{' '}
-                      · {formatContractTypeLabel(c.contractType)} ·{' '}
-                      {formatPaymentScheduleLabel(c.paymentSchedule)}
+                      · {formatContractTypeLabel(c.contractType, activeLang)} ·{' '}
+                      {formatPaymentScheduleLabel(c.paymentSchedule, activeLang)}
                     </p>
                   </div>
                   <div className="text-left sm:text-right shrink-0">
@@ -621,14 +634,14 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                     </p>
                     {c.contractType === 'PER_HOUR' && c.hourlyRate && c.estimatedHours && (
                       <p className="font-mono text-[10px] tabular-nums text-[#172B3A]/60">
-                        {formatEtb(c.hourlyRate)}/hr × {c.estimatedHours} hrs
+                        {formatEtb(c.hourlyRate)} × {c.estimatedHours}
                       </p>
                     )}
                   </div>
                 </div>
 
                 <p className="text-[11px] text-[#172B3A]/75">
-                  Service Giver: <strong className="font-semibold">{c.serviceGiverName}</strong> · Client:{' '}
+                  {tCon.serviceGiverLabel} <strong className="font-semibold">{c.serviceGiverName}</strong> · {tCon.clientLabel}{' '}
                   <strong className="font-semibold">{c.clientName}</strong>
                 </p>
 
@@ -636,19 +649,19 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
 
                 {c.deliverables && (
                   <p className="text-[11px] text-[#172B3A]/70">
-                    Deliverables: {c.deliverables}
+                    {tCon.deliverablesPrefix} {c.deliverables}
                   </p>
                 )}
 
                 {(c.startDate || c.endDate) && (
                   <p className="font-mono text-[11px] tabular-nums text-[#172B3A]/60">
-                    Timeline: {c.startDate || 'TBD'} → {c.endDate || 'Open'}
+                    {tCon.timelinePrefix} {c.startDate || tCon.tbd} → {c.endDate || tCon.openTimeline}
                   </p>
                 )}
 
                 {c.counterNotes && (
                   <p className="rounded bg-white px-2.5 py-1.5 text-[11px] text-[#172B3A]/80 border border-[#172B3A]/10">
-                    Note: {c.counterNotes}
+                    {tCon.notePrefix} {c.counterNotes}
                   </p>
                 )}
 
@@ -656,7 +669,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                 {isPendingTurn && isOfferor && (
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="text-[11px] font-medium text-amber-700">
-                      Offer sent · Awaiting response from counterparty
+                      {tCon.awaitingOther}
                     </span>
                     <button
                       type="button"
@@ -665,7 +678,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                       className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >
                       {busy && <Loader2 className="h-3 w-3 animate-spin" />}
-                      {busy ? 'Working...' : 'Withdraw Offer'}
+                      {busy ? tc.saving : tCon.withdrawOffer}
                     </button>
                   </div>
                 )}
@@ -684,7 +697,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                         ) : (
                           <CheckCircle2 className="h-3.5 w-3.5" />
                         )}
-                        <span>{busy ? 'Processing...' : 'Accept Contract'}</span>
+                        <span>{busy ? tc.saving : tCon.acceptContract}</span>
                       </button>
                       <button
                         type="button"
@@ -702,7 +715,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                         }}
                         className="min-h-[38px] rounded-lg border border-[#172B3A]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5] disabled:opacity-50"
                       >
-                        {counterFormOpen ? 'Close Counter' : 'Counter Offer'}
+                        {counterFormOpen ? tc.close : tCon.counterOfferBtn}
                       </button>
                       <button
                         type="button"
@@ -711,7 +724,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                         className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                       >
                         <XCircle className="h-3.5 w-3.5" />
-                        <span>Decline</span>
+                        <span>{tCon.declineBtn}</span>
                       </button>
                     </div>
 
@@ -720,7 +733,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                         <div className="grid gap-2 sm:grid-cols-2">
                           <div>
                             <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                              Counter Amount (ETB)
+                              {tCon.counterPriceLabel}
                             </label>
                             <input
                               type="number"
@@ -732,14 +745,14 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                           </div>
                           <div>
                             <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                              Payment Schedule
+                              {tCon.scheduleLabel}
                             </label>
                             <select
                               value={counterSchedule}
                               onChange={(e) => setCounterSchedule(e.target.value)}
                               className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-2.5 py-1.5 text-xs"
                             >
-                              {PAYMENT_SCHEDULE_OPTIONS.map((opt) => (
+                              {paymentScheduleOptions.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
                                   {opt.label}
                                 </option>
@@ -749,7 +762,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                            Updated Deliverables (optional)
+                            {tCon.deliverablesLabel}
                           </label>
                           <input
                             type="text"
@@ -760,13 +773,13 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-[#172B3A]/75">
-                            Counter-Offer Reason / Note
+                            {tCon.notePrefix}
                           </label>
                           <input
                             type="text"
                             value={counterNotes}
                             onChange={(e) => setCounterNotes(e.target.value)}
-                            placeholder="Explain proposed rate or terms adjustment..."
+                            placeholder={tCon.counterNotePlaceholder}
                             className="mt-1 w-full rounded-lg border border-[#172B3A]/15 px-2.5 py-1.5 text-xs"
                           />
                         </div>
@@ -776,7 +789,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                             onClick={() => setCounterOpenId(null)}
                             className="min-h-[36px] rounded-lg border border-[#172B3A]/15 px-3 py-1 text-xs font-semibold text-[#172B3A]/70"
                           >
-                            Cancel
+                            {tc.cancel}
                           </button>
                           <button
                             type="button"
@@ -785,7 +798,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                           >
                             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                            {busy ? 'Sending...' : 'Send Counter-Offer'}
+                            {busy ? tCon.sendingOfferBtn : tCon.sendCounterBtn}
                           </button>
                         </div>
                       </div>
@@ -802,7 +815,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                       className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#172B3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#172B3A]/90 disabled:opacity-50"
                     >
                       {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      Start Work
+                      {tCon.startWorkBtn}
                     </button>
                     <button
                       type="button"
@@ -811,7 +824,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                       className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                     >
                       {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      Mark Completed
+                      {tCon.markCompletedBtn}
                     </button>
                   </div>
                 )}
@@ -825,7 +838,7 @@ export const ContractOfferSection: React.FC<ContractOfferSectionProps> = ({
                       className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#176B52] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                     >
                       {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      Mark Completed
+                      {tCon.markCompletedBtn}
                     </button>
                   </div>
                 )}

@@ -1,3 +1,5 @@
+import type { KnownLocationRecord } from '../types/nearestyou.ts';
+
 export interface AddisSubCity {
   name: string;
   nameAm: string;
@@ -14,6 +16,33 @@ export const ADDIS_SUB_CITIES: AddisSubCity[] = [
   { name: 'CMC / Lemi Kura', nameAm: 'ሲኤምሲ / ለሚ ኩራ', lat: 9.0285, lng: 38.8312 },
   { name: 'Akaky Kaliti', nameAm: 'አቃቂ ቃሊቲ', lat: 8.9401, lng: 38.7615 },
 ];
+
+export function extractSubCitiesFromKnownLocations(
+  knownLocations?: KnownLocationRecord[] | null
+): AddisSubCity[] {
+  if (!Array.isArray(knownLocations) || knownLocations.length === 0) {
+    return ADDIS_SUB_CITIES;
+  }
+  const bySubCity = new Map<string, AddisSubCity>();
+  const addisFirst = knownLocations.filter(
+    (k) => k.active !== false && /addis\s*ababa/i.test(String(k.city || ''))
+  );
+  const source = addisFirst.length > 0 ? addisFirst : knownLocations.filter((k) => k.active !== false);
+  for (const loc of source) {
+    const label = String(loc.subCity || '').trim();
+    if (!label || bySubCity.has(label)) continue;
+    const lat = Number(loc.latitude);
+    const lng = Number(loc.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    bySubCity.set(label, {
+      name: label,
+      nameAm: String(loc.nameAm || label),
+      lat,
+      lng,
+    });
+  }
+  return bySubCity.size > 0 ? Array.from(bySubCity.values()) : ADDIS_SUB_CITIES;
+}
 
 export function calculateDistanceKm(
   lat1: number,

@@ -1,3 +1,24 @@
+export type EntityId = number | string;
+
+export function parseEntityId(raw: string | number | null | undefined): EntityId {
+  if (typeof raw === 'number') return raw;
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return 0;
+  if (/^-?\d+$/.test(trimmed)) {
+    const num = Number(trimmed);
+    if (Number.isSafeInteger(num)) return num;
+  }
+  return trimmed;
+}
+
+export function sameEntityId(
+  a: EntityId | null | undefined,
+  b: EntityId | null | undefined
+): boolean {
+  if (a === null || a === undefined || b === null || b === undefined) return false;
+  return String(a) === String(b);
+}
+
 export interface PricingFormula {
   baseFee?: number;
   perKmRate?: number;

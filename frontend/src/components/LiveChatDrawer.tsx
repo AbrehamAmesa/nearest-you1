@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, FileText } from 'lucide-react';
 import { LiveChatPanel } from './LiveChatPanel.tsx';
 import { ContractOfferSection } from './ContractOfferSection.tsx';
 import type { ChatMessage } from '../types/nearestyou.ts';
+import { getStoredAppLanguage, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 
 export interface ActiveChatTarget {
   threadKey: string;
@@ -21,12 +22,14 @@ export interface ActiveChatTarget {
 
 interface LiveChatDrawerProps {
   target: ActiveChatTarget | null;
+  language?: AppLanguage;
   onClose: () => void;
   onMessageReceived?: (msg: ChatMessage) => void;
 }
 
 export const LiveChatDrawer: React.FC<LiveChatDrawerProps> = ({
   target,
+  language,
   onClose,
   onMessageReceived,
 }) => {
@@ -34,6 +37,9 @@ export const LiveChatDrawer: React.FC<LiveChatDrawerProps> = ({
   const [contractSignal, setContractSignal] = useState(0);
 
   if (!target) return null;
+
+  const activeLang = language || getStoredAppLanguage();
+  const tChat = TRANSLATIONS[activeLang].chat;
 
   const canShowContracts =
     Boolean(target.enableContracts) ||
@@ -62,6 +68,7 @@ export const LiveChatDrawer: React.FC<LiveChatDrawerProps> = ({
           subtitle={target.subtitle}
           initialLastSeenAt={target.initialLastSeenAt}
           initialActiveLastMinute={target.initialActiveLastMinute}
+          language={activeLang}
           onClose={onClose}
           onMessageSentOrReceived={onMessageReceived}
           onContractUpdated={() => setContractSignal((n) => n + 1)}
@@ -76,7 +83,7 @@ export const LiveChatDrawer: React.FC<LiveChatDrawerProps> = ({
             >
               <span className="inline-flex items-center gap-1.5">
                 <FileText className="h-3.5 w-3.5 text-[#176B52]" />
-                <span>Contract Offers & Acceptance</span>
+                <span>{tChat.contractOffersHeading}</span>
               </span>
               {showContracts ? (
                 <ChevronUp className="h-4 w-4 text-slate-500" />
@@ -93,6 +100,7 @@ export const LiveChatDrawer: React.FC<LiveChatDrawerProps> = ({
                   bookingId={target.bookingId}
                   recipientUid={target.recipientUid}
                   isOwner={Boolean(target.isOwner)}
+                  language={activeLang}
                   compact
                   refreshSignal={contractSignal}
                   onContractChanged={() => setContractSignal((n) => n + 1)}

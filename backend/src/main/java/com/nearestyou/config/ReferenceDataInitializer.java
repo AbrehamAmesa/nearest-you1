@@ -83,54 +83,39 @@ public class ReferenceDataInitializer implements ApplicationRunner {
             }
         }
 
-        if (settingRepo.findBySettingKey("onboarding_governance").isEmpty()) {
-            PlatformSetting gov = new PlatformSetting();
-            gov.setSettingKey("onboarding_governance");
-            Map<String, Object> govValue = new LinkedHashMap<>();
-            govValue.put("minAccountAgeDays", 30);
-            govValue.put("qrExpiryMinutes", 10);
-            govValue.put("allowedVoucherRoles", List.of("PEER_VOUCHER", "PROVIDER", "BUSINESS_OWNER", "DELIVERY_PARTNER", "ADMIN", "SUPER_ADMIN"));
-            govValue.put("exceptionalVoucherRoles", List.of("ADMIN", "SUPER_ADMIN"));
-            govValue.put("allowedApproverRoles", List.of("PROVIDER_APPROVER", "ADMIN", "SUPER_ADMIN"));
-            govValue.put("requirePeerQrAfterFirstProvider", true);
-            gov.setSettingValue(govValue);
-            settingRepo.save(gov);
-        }
+        upsertDefaultSetting("onboarding_governance", Map.ofEntries(
+                Map.entry("minAccountAgeDays", 30),
+                Map.entry("qrExpiryMinutes", 10),
+                Map.entry("allowedVoucherRoles", List.of("PEER_VOUCHER", "PROVIDER", "BUSINESS_OWNER", "DELIVERY_PARTNER", "ADMIN", "SUPER_ADMIN")),
+                Map.entry("exceptionalVoucherRoles", List.of("ADMIN", "SUPER_ADMIN")),
+                Map.entry("allowedApproverRoles", List.of("PROVIDER_APPROVER", "ADMIN", "SUPER_ADMIN")),
+                Map.entry("requirePeerQrAfterFirstProvider", true)
+        ));
 
-        if (settingRepo.findBySettingKey("platform_commission_account").isEmpty()) {
-            PlatformSetting commAcc = new PlatformSetting();
-            commAcc.setSettingKey("platform_commission_account");
-            Map<String, Object> accValue = new LinkedHashMap<>();
-            accValue.put("accountHolderName", "Nearest You Platform Commission Pool");
-            accValue.put("bankCode", "128");
-            accValue.put("bankName", "Commercial Bank of Ethiopia (CBE)");
-            accValue.put("accountNumber", "1000458921403");
-            accValue.put("telebirrNumber", "+251911000111");
-            accValue.put("chapaSettlementLabel", "Nearest You Master Chapa Settlement");
-            accValue.put("payoAccountHandle", "NY-PLATFORM-COMM-01");
-            accValue.put("chapaEnabled", true);
-            accValue.put("payoEnabled", true);
-            commAcc.setSettingValue(accValue);
-            settingRepo.save(commAcc);
-        }
+        upsertDefaultSetting("platform_commission_account", Map.ofEntries(
+                Map.entry("accountHolderName", "Nearest You Platform Commission Pool"),
+                Map.entry("bankCode", "128"),
+                Map.entry("bankName", "Commercial Bank of Ethiopia (CBE)"),
+                Map.entry("accountNumber", "1000458921403"),
+                Map.entry("telebirrNumber", "+251911000111"),
+                Map.entry("chapaSettlementLabel", "Nearest You Master Chapa Settlement"),
+                Map.entry("payoAccountHandle", "NY-PLATFORM-COMM-01"),
+                Map.entry("chapaEnabled", true),
+                Map.entry("payoEnabled", true)
+        ));
 
-        if (settingRepo.findBySettingKey("group_delivery_policy").isEmpty()) {
-            PlatformSetting groupPolicy = new PlatformSetting();
-            groupPolicy.setSettingKey("group_delivery_policy");
-            Map<String, Object> gpVal = new LinkedHashMap<>();
-            gpVal.put("enabled", true);
-            gpVal.put("maxGroupingDistanceKm", 3.5);
-            gpVal.put("maxDetourRatio", 1.35);
-            gpVal.put("maxOrdersPerGroup", 5);
-            gpVal.put("maxWaitMinutes", 12);
-            gpVal.put("feeSharingRule", "EQUAL_SPLIT");
-            gpVal.put("routeDiscountFactor", 0.72);
-            gpVal.put("minSavingsPercent", 10);
-            gpVal.put("eligibleRoads", List.of());
-            gpVal.put("eligibleZones", List.of());
-            groupPolicy.setSettingValue(gpVal);
-            settingRepo.save(groupPolicy);
-        }
+        upsertDefaultSetting("group_delivery_policy", Map.ofEntries(
+                Map.entry("enabled", true),
+                Map.entry("maxGroupingDistanceKm", 3.5),
+                Map.entry("maxDetourRatio", 1.35),
+                Map.entry("maxOrdersPerGroup", 5),
+                Map.entry("maxWaitMinutes", 12),
+                Map.entry("feeSharingRule", "EQUAL_SPLIT"),
+                Map.entry("routeDiscountFactor", 0.72),
+                Map.entry("minSavingsPercent", 10),
+                Map.entry("eligibleRoads", List.of()),
+                Map.entry("eligibleZones", List.of())
+        ));
 
         Map<String, DocumentType> docTypeMap = ensureDocumentTypes();
 
@@ -141,6 +126,31 @@ public class ReferenceDataInitializer implements ApplicationRunner {
         }
 
         ensureKnownLocations();
+    }
+
+    private void upsertDefaultSetting(String settingKey, Map<String, Object> defaults) {
+        Optional<PlatformSetting> existingOpt = settingRepo.findBySettingKey(settingKey);
+        if (existingOpt.isEmpty()) {
+            PlatformSetting setting = new PlatformSetting();
+            setting.setSettingKey(settingKey);
+            setting.setSettingValue(new LinkedHashMap<>(defaults));
+            settingRepo.save(setting);
+            return;
+        }
+        PlatformSetting existing = existingOpt.get();
+        Map<String, Object> currentVal = existing.getSettingValue();
+        Map<String, Object> merged = new LinkedHashMap<>(currentVal != null ? currentVal : Map.of());
+        boolean changed = currentVal == null;
+        for (Map.Entry<String, Object> entry : defaults.entrySet()) {
+            if (!merged.containsKey(entry.getKey())) {
+                merged.put(entry.getKey(), entry.getValue());
+                changed = true;
+            }
+        }
+        if (changed) {
+            existing.setSettingValue(merged);
+            settingRepo.save(existing);
+        }
     }
 
     private Map<String, DocumentType> ensureDocumentTypes() {

@@ -13,9 +13,21 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import type { Category, DetectedLocation, Listing } from '../types/nearestyou.ts';
-import { ADDIS_SUB_CITIES, formatEtb } from '../utils/geo.ts';
-import { getCategoryLabel, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
+import {
+  type Category,
+  type DetectedLocation,
+  type KnownLocationRecord,
+  type Listing,
+  parseEntityId,
+} from '../types/nearestyou.ts';
+import { extractSubCitiesFromKnownLocations, formatEtb } from '../utils/geo.ts';
+import {
+  formatPricingModelLabel,
+  getCategoryLabel,
+  translateStatus,
+  TRANSLATIONS,
+  type AppLanguage,
+} from '../utils/i18n.ts';
 import {
   compressImageFile,
   extractYouTubeVideoId,
@@ -29,6 +41,7 @@ interface JobSeekerAdvertiseModalProps {
   open: boolean;
   categories: Category[];
   detectedLocation: DetectedLocation;
+  knownLocations?: KnownLocationRecord[];
   language: AppLanguage;
   onClose: () => void;
   onSuccess: () => void;
@@ -40,6 +53,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
   open,
   categories,
   detectedLocation,
+  knownLocations,
   language,
   onClose,
   onSuccess,
@@ -47,6 +61,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
   onEditAd,
 }) => {
   const { dbUser, firebaseUser, openAuthModal } = useAuth();
+  const subCities = useMemo(() => extractSubCitiesFromKnownLocations(knownLocations), [knownLocations]);
   const t = TRANSLATIONS[language].jobSeeker;
   const tc = TRANSLATIONS[language].common;
 
@@ -77,7 +92,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
   const [pricingUnit, setPricingUnit] = useState('PER_HOUR');
   const [phoneNumber, setPhoneNumber] = useState(dbUser?.phoneNumber || '');
   const [subCity, setSubCity] = useState(
-    detectedLocation.subCity || dbUser?.defaultSubCity || ADDIS_SUB_CITIES[0].name
+    detectedLocation.subCity || dbUser?.defaultSubCity || subCities[0].name
   );
   const [landmark, setLandmark] = useState(detectedLocation.label || '');
   const [latitude, setLatitude] = useState<number>(detectedLocation.lat || 9.005401);
@@ -131,7 +146,13 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
 
   const handleUseCurrentGps = () => {
     if (!navigator.geolocation) {
-      onNotify('Browser geolocation is unavailable here.');
+      onNotify(
+        language === 'am'
+          ? 'ጂፒኤስ በዚህ ብራውዘር ላይ አይገኝም።'
+          : language === 'om'
+            ? 'GPSn biraawuzara kana keessatti hin argamu.'
+            : 'Browser geolocation is unavailable here.'
+      );
       return;
     }
     setLocatingGps(true);
@@ -142,11 +163,23 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
         setLatitude(lat);
         setLongitude(lng);
         setLocatingGps(false);
-        onNotify(`Updated your ad coordinates (${lat.toFixed(4)}, ${lng.toFixed(4)}).`);
+        onNotify(
+          language === 'am'
+            ? `የማስታወቂያ ቦታ ታድሷል (${lat.toFixed(4)}, ${lng.toFixed(4)})።`
+            : language === 'om'
+              ? `Bakki beeksisaa haaromfameera (${lat.toFixed(4)}, ${lng.toFixed(4)}).`
+              : `Updated your ad coordinates (${lat.toFixed(4)}, ${lng.toFixed(4)}).`
+        );
       },
       () => {
         setLocatingGps(false);
-        onNotify('Could not access GPS; using selected Addis sub-city coordinates.');
+        onNotify(
+          language === 'am'
+            ? 'ጂፒኤስ ማግኘት አልተቻለም፤ የተመረጠው የአዲስ አበባ ክፍለ ከተማ ጥቅም ላይ ውሏል።'
+            : language === 'om'
+              ? 'GPS argachuun hin danda’amne; koo’oordineetii kutaa magaalaa filatamee fayyadameera.'
+              : 'Could not access GPS; using selected Addis sub-city coordinates.'
+        );
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
@@ -157,7 +190,13 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
     setErrorMsg(null);
     const remaining = MAX_PRODUCT_IMAGES - images.length;
     if (remaining <= 0) {
-      setErrorMsg(`Maximum ${MAX_PRODUCT_IMAGES} photos allowed.`);
+      setErrorMsg(
+        language === 'am'
+          ? `ቢበዛ ${MAX_PRODUCT_IMAGES} ፎቶዎች ብቻ ይፈቀዳሉ።`
+          : language === 'om'
+            ? `Suuraawwan baay’inaan ${MAX_PRODUCT_IMAGES} qofatu hayyamama.`
+            : `Maximum ${MAX_PRODUCT_IMAGES} photos allowed.`
+      );
       return;
     }
     setMediaBusy(true);
@@ -174,7 +213,15 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
         return next;
       });
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to process photo.');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : language === 'am'
+            ? 'ፎቶውን ማዘጋጀት አልተቻለም።'
+            : language === 'om'
+              ? 'Suuraa qopheessuun hin danda’amne.'
+              : 'Failed to process photo.'
+      );
     } finally {
       setMediaBusy(false);
     }
@@ -190,7 +237,15 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
       setCvUrl(dataUrl);
       setCvFileName(file.name);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to read CV file.');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : language === 'am'
+            ? 'የሲቪ ፋይሉን ማንበብ አልተቻለም።'
+            : language === 'om'
+              ? 'Faayilii CV dubbisuun hin danda’amne.'
+              : 'Failed to read CV file.'
+      );
     } finally {
       setMediaBusy(false);
     }
@@ -205,11 +260,23 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
       return;
     }
     if (introVideoUrl.trim() && !extractYouTubeVideoId(introVideoUrl.trim())) {
-      setErrorMsg('Please enter a valid YouTube link (youtube.com or youtu.be).');
+      setErrorMsg(
+        language === 'am'
+          ? 'ትክክለኛ የዩቲዩብ ሊንክ ያስገቡ (youtube.com ወይም youtu.be)።'
+          : language === 'om'
+            ? 'Liinkii YouTube sirrii galchi (youtube.com ykn youtu.be).'
+            : 'Please enter a valid YouTube link (youtube.com or youtu.be).'
+      );
       return;
     }
     if (!negotiable && (!expectedPay || Number(expectedPay) <= 0)) {
-      setErrorMsg('Enter an expected pay in ETB or check "Negotiable / Quote on contact".');
+      setErrorMsg(
+        language === 'am'
+          ? 'የሚጠበቅ ክፍያ በብር ያስገቡ ወይም "በስምምነት" የሚለውን ይምረጡ።'
+          : language === 'om'
+            ? 'Mindaa eegamu ETBn galchi ykn "Mariidhaan" filadhu.'
+            : 'Enter an expected pay in ETB or check "Negotiable / Quote on contact".'
+      );
       return;
     }
 
@@ -263,7 +330,13 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
         introVideoUrl: introVideoUrl.trim() || undefined,
       });
 
-      onNotify('Your job seeker advertisement is now live and searchable by description!');
+      onNotify(
+        language === 'am'
+          ? 'የስራ ፈላጊ ማስታወቂያዎ አሁን በቀጥታ ታትሟል።'
+          : language === 'om'
+            ? 'Beeksisni barbaacha hojii keessan amma kallattiin maxxanfameera.'
+            : 'Your job seeker advertisement is now live and searchable by description!'
+      );
       setTitle('');
       setDescription('');
       setSkills('');
@@ -278,7 +351,13 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
     } catch (err: unknown) {
       const serverErr =
         (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        (err instanceof Error ? err.message : 'Could not publish advertisement.');
+        (err instanceof Error
+          ? err.message
+          : language === 'am'
+            ? 'ማስታወቂያውን ማተም አልተቻለም።'
+            : language === 'om'
+              ? 'Beeksisa maxxansuun hin danda’amne.'
+              : 'Could not publish advertisement.');
       setErrorMsg(serverErr);
     } finally {
       setSubmitting(false);
@@ -290,11 +369,17 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
     setBusyAdId(ad.id);
     try {
       await businessApi.updateAvailability(ad.id, { availabilityStatus: next });
-      onNotify(`"${ad.title}" marked ${next}.`);
+      onNotify(`"${ad.title}" · ${translateStatus(next, language)}.`);
       await loadMine();
       onSuccess();
     } catch {
-      onNotify('Failed to update availability.');
+      onNotify(
+        language === 'am'
+          ? 'ዝግጁነትን ማዘመን አልተቻለም።'
+          : language === 'om'
+            ? 'Haala qophii haaromsuun hin danda’amne.'
+            : 'Failed to update availability.'
+      );
     } finally {
       setBusyAdId(null);
     }
@@ -304,11 +389,23 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
     setBusyAdId(ad.id);
     try {
       await jobSeekerApi.remove(ad.id);
-      onNotify(`Removed "${ad.title}".`);
+      onNotify(
+        language === 'am'
+          ? `"${ad.title}" ተወግዷል።`
+          : language === 'om'
+            ? `"${ad.title}" haqameera.`
+            : `Removed "${ad.title}".`
+      );
       await loadMine();
       onSuccess();
     } catch {
-      onNotify('Could not remove advertisement.');
+      onNotify(
+        language === 'am'
+          ? 'ማስታወቂያውን ማስወገድ አልተቻለም።'
+          : language === 'om'
+            ? 'Beeksisa haquun hin danda’amne.'
+            : 'Could not remove advertisement.'
+      );
     } finally {
       setBusyAdId(null);
     }
@@ -367,7 +464,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                 </label>
                 <select
                   value={categoryId}
-                  onChange={(e) => setCategoryId(Number(e.target.value))}
+                  onChange={(e) => setCategoryId(parseEntityId(e.target.value) as number)}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-medium"
                 >
                   {(activeCategories.length > 0 ? activeCategories : categories).map((c) => (
@@ -484,7 +581,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                 <select
                   value={subCity}
                   onChange={(e) => {
-                    const chosen = ADDIS_SUB_CITIES.find((c) => c.name === e.target.value);
+                    const chosen = subCities.find((c) => c.name === e.target.value);
                     setSubCity(e.target.value);
                     if (chosen) {
                       setLatitude(chosen.lat);
@@ -493,7 +590,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                   }}
                   className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs"
                 >
-                  {ADDIS_SUB_CITIES.map((c) => (
+                  {subCities.map((c) => (
                     <option key={c.name} value={c.name}>
                       {c.name}
                     </option>
@@ -644,7 +741,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                         <p className="mt-1 font-mono text-[11px] text-[#176B52]">
                           {ad.isUnpaid && Number(ad.basePrice) === 0
                             ? t.negotiable
-                            : `${formatEtb(ad.basePrice)} / ${ad.pricingUnit}`}
+                            : `${formatEtb(ad.basePrice)} · ${formatPricingModelLabel(ad.pricingModel, language)}`}
                           {ad.metadata?.cvFileName && (
                             <span className="ml-2 inline-flex items-center gap-1 text-[#172B3A]/70">
                               <FileText className="h-3 w-3" /> {ad.metadata.cvFileName}
@@ -683,7 +780,7 @@ export const JobSeekerAdvertiseModal: React.FC<JobSeekerAdvertiseModalProps> = (
                           type="button"
                           disabled={busyAdId === ad.id}
                           onClick={() => handleRemoveAd(ad)}
-                          aria-label={`Remove ${ad.title}`}
+                          aria-label={`${tc.remove} ${ad.title}`}
                           className="flex h-9 w-9 items-center justify-center rounded-md border border-red-200 bg-white text-red-700 hover:bg-red-50 disabled:opacity-55"
                         >
                           {busyAdId === ad.id ? (

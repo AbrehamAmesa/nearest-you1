@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { BookingRecord, Business, Listing, ListingMetadata, ReviewItem } from '../types/nearestyou.ts';
 import { calculateDistanceKm, formatEtb } from '../utils/geo.ts';
-import { formatPricingModelLabel, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
+import { formatPricingModelLabel, translateStatus, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
 import {
   compressImageFile,
   extractYouTubeVideoId,
@@ -1588,6 +1588,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                       cvUrl={listing.metadata?.cvUrl}
                       title={listing.title}
                       listingType={listing.listingType}
+                      language={language}
                       className="mx-auto aspect-[3/4] w-full max-w-[260px] rounded-xl border border-[#172B3A]/10 shadow-xs sm:max-w-[290px]"
                       showSlideControls={gallery.length > 1}
                       activeSlideIndex={galleryIndex}
@@ -1681,10 +1682,10 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                     : showProviderName
                       ? business.verificationStatus === 'APPROVED'
                         ? copy.verifiedServiceGiver
-                        : business.verificationStatus
+                        : translateStatus(business.verificationStatus, language)
                       : business.verificationStatus === 'APPROVED'
                         ? providerLabel
-                        : business.verificationStatus}
+                        : translateStatus(business.verificationStatus, language)}
                 </span>
                 {(showProviderName || isOwner) && (
                   <>
@@ -1981,25 +1982,25 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         <div className="grid gap-2.5 sm:grid-cols-2">
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              Skills (Searchable)
+                              {copy.skillsSearchableLabel}
                             </label>
                             <input
                               type="text"
                               value={editSkills}
                               onChange={(e) => setEditSkills(e.target.value)}
-                              placeholder="e.g., Electrical, Plumbing"
+                              placeholder={copy.skillsPlaceholder}
                               className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 px-2.5 text-xs"
                             />
                           </div>
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              Experience Summary
+                              {copy.experienceSummaryLabel}
                             </label>
                             <input
                               type="text"
                               value={editExperienceSummary}
                               onChange={(e) => setEditExperienceSummary(e.target.value)}
-                              placeholder="Years & shift preference"
+                              placeholder={copy.experiencePlaceholder}
                               className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 px-2.5 text-xs"
                             />
                           </div>
@@ -2008,12 +2009,12 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         <div className="grid gap-2.5 sm:grid-cols-2">
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              CV Document
+                              {copy.cvDocumentLabel}
                             </label>
                             <div className="mt-1 flex flex-wrap items-center gap-2">
                               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-[#F4F6F5] px-2.5 py-1.5 text-[11px] font-semibold text-[#176B52]">
                                 <Upload className="h-3.5 w-3.5" />
-                                {editCvUrl ? 'Replace CV' : 'Upload CV'}
+                                {editCvUrl ? copy.replaceCv : copy.uploadCv}
                                 <input
                                   type="file"
                                   accept=".pdf,.doc,.docx,image/*"
@@ -2034,7 +2035,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                                   }}
                                   className="text-[11px] font-medium text-red-600 hover:underline"
                                 >
-                                  Remove CV
+                                  {copy.removeCv}
                                 </button>
                               )}
                             </div>
@@ -2046,7 +2047,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           </div>
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              YouTube Intro Link
+                              {copy.youtubeLinkLabel}
                             </label>
                             <div className="relative mt-1">
                               <Video className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#176B52]" />
@@ -2066,12 +2067,12 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                     {isJob && (
                       <div className="space-y-2 rounded-lg border border-[#172B3A]/10 bg-white p-3">
                         <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                          Company Logo
+                          {copy.companyLogoLabel}
                         </label>
                         <div className="flex flex-wrap items-center gap-2">
                           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-[#F4F6F5] px-2.5 py-1.5 text-[11px] font-semibold text-[#176B52]">
                             <Upload className="h-3.5 w-3.5" />
-                            Upload Logo
+                            {copy.uploadLogo}
                             <input
                               type="file"
                               accept="image/*"
@@ -2087,7 +2088,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             type="url"
                             value={editCompanyLogoUrl.startsWith('data:') ? '' : editCompanyLogoUrl}
                             onChange={(e) => setEditCompanyLogoUrl(e.target.value)}
-                            placeholder="Or paste logo URL..."
+                            placeholder={copy.pasteLogoUrl}
                             className="h-9 min-w-0 flex-1 rounded-lg border border-[#172B3A]/15 px-2.5 text-xs"
                           />
                         </div>
@@ -2099,13 +2100,13 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="inline-flex items-center gap-1.5 font-semibold text-[#172B3A]">
                             <ImagePlus className="h-3.5 w-3.5 text-[#176B52]" />
-                            Photos ({editImages.length}/{MAX_PRODUCT_IMAGES})
+                            {copy.photosLabel} ({editImages.length}/{MAX_PRODUCT_IMAGES})
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#176B52]/30 bg-[#F4F6F5] px-2.5 py-1.5 text-[11px] font-semibold text-[#176B52]">
                             <Upload className="h-3.5 w-3.5" />
-                            Add Photos
+                            {copy.addPhotos}
                             <input
                               type="file"
                               accept="image/*"
@@ -2123,7 +2124,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               type="url"
                               value={editImageUrlInput}
                               onChange={(e) => setEditImageUrlInput(e.target.value)}
-                              placeholder="Or paste image URL..."
+                              placeholder={copy.pasteImageUrl}
                               className="h-9 min-w-0 flex-1 rounded-lg border border-[#172B3A]/15 px-2.5 text-xs"
                             />
                             <button
@@ -2134,7 +2135,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               }
                               className="h-9 shrink-0 rounded-lg border border-[#172B3A]/15 px-2.5 text-xs font-semibold text-[#172B3A] disabled:opacity-45"
                             >
-                              Add
+                              {copy.addBtn}
                             </button>
                           </div>
                         </div>
@@ -2147,7 +2148,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               >
                                 <img
                                   src={src}
-                                  alt={`Edit preview ${idx + 1}`}
+                                  alt={`${listing.title} ${idx + 1}`}
                                   referrerPolicy="no-referrer"
                                   className="h-full w-full object-cover object-[50%_20%]"
                                 />
@@ -2156,7 +2157,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                                   onClick={() =>
                                     setEditImages((prev) => prev.filter((_, i) => i !== idx))
                                   }
-                                  aria-label={`Remove photo ${idx + 1}`}
+                                  aria-label={`${commonT.remove} ${idx + 1}`}
                                   className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#172B3A]/80 text-white"
                                 >
                                   <X className="h-3 w-3" />
@@ -2171,13 +2172,13 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                     {isCartItem && (
                       <div className="space-y-3 rounded-lg border border-[#172B3A]/12 bg-white p-3">
                         <p className="text-xs font-bold text-[#172B3A]">
-                          Delivery, Order Acceptance &amp; Unsatisfied Return Policy
+                          {copy.policySectionTitle}
                         </p>
 
                         <div className="grid gap-2.5 sm:grid-cols-2">
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              Delivery Availability
+                              {copy.deliveryAvailLabel}
                             </label>
                             <select
                               value={editDeliveryAvailable ? 'WITH_DELIVERY' : 'PICKUP_ONLY'}
@@ -2186,18 +2187,18 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               }
                               className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 px-2.5 text-xs"
                             >
-                              <option value="WITH_DELIVERY">With Delivery Available</option>
-                              <option value="PICKUP_ONLY">Without Delivery (Store Pickup Only)</option>
+                              <option value="WITH_DELIVERY">{copy.withDeliveryOption}</option>
+                              <option value="PICKUP_ONLY">{copy.pickupOnlyOption}</option>
                             </select>
                           </div>
 
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              Order Acceptance Mode
+                              {copy.orderAcceptLabel}
                             </label>
                             {listing.listingType === 'FOOD' ? (
                               <p className="mt-1.5 text-[11px] font-medium text-amber-800">
-                                Food Order Request (Seller reviews &amp; confirms ready/delivery time)
+                                {copy.foodOrderRequestNote}
                               </p>
                             ) : (
                               <select
@@ -2207,8 +2208,8 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                                 }
                                 className="mt-1 h-9 w-full rounded-lg border border-[#172B3A]/15 px-2.5 text-xs"
                               >
-                                <option value="IMMEDIATE">Immediate Acceptance on Checkout</option>
-                                <option value="REQUEST">Order Request (Seller Accepts First)</option>
+                                <option value="IMMEDIATE">{copy.immediateAcceptOption}</option>
+                                <option value="REQUEST">{copy.requestAcceptOption}</option>
                               </select>
                             )}
                           </div>
@@ -2217,7 +2218,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         <div className="grid gap-2.5 sm:grid-cols-2">
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              Approx. Ready Time (minutes)
+                              {copy.readyTimeLabel}
                             </label>
                             <input
                               type="number"
@@ -2229,7 +2230,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           </div>
                           <div>
                             <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                              Approx. Delivery Time (minutes)
+                              {copy.deliveryTimeLabel}
                             </label>
                             <input
                               type="number"
@@ -2245,7 +2246,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         {editDeliveryAvailable && (
                           <div className="rounded-lg border border-[#176B52]/20 bg-[#F4F6F5]/60 p-2.5">
                             <label className="block text-[11px] font-semibold text-[#172B3A]">
-                              Provider-Covered Delivery Radius (0 to X km)
+                              {copy.providerRadiusLabel}
                             </label>
                             <div className="mt-1 flex items-center gap-2">
                               <span className="font-mono text-[11px] text-[#172B3A]/70">0 km →</span>
@@ -2261,15 +2262,15 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             </div>
                             <p className="mt-1 text-[10px] text-[#172B3A]/65">
                               {Number(editFreeDeliveryMaxKm) > 0
-                                ? `0 to ${Number(editFreeDeliveryMaxKm)} km delivery is from you (0 ETB for buyer); beyond ${Number(editFreeDeliveryMaxKm)} km buyer pays.`
-                                : 'When 0 km, buyer pays distance delivery (no extra flat fee needed).'}
+                                ? copy.radiusFreeNote(Number(editFreeDeliveryMaxKm))
+                                : copy.radiusBuyerPaysNote}
                             </p>
                           </div>
                         )}
 
                         <div className="space-y-2 rounded-lg border border-[#F4A62A]/45 bg-amber-50/50 p-2.5">
                           <p className="text-[11px] font-bold text-[#172B3A]">
-                            Tax Responsibility (Seller Must Confirm First)
+                            {copy.taxRespTitle}
                           </p>
                           <div className="grid gap-2 sm:grid-cols-2">
                             <label
@@ -2291,10 +2292,10 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               />
                               <div>
                                 <p className="text-[11px] font-bold text-[#172B3A]">
-                                  Tax from Seller (Included)
+                                  {copy.taxSellerTitle}
                                 </p>
                                 <p className="text-[10px] text-[#172B3A]/70">
-                                  Buyer pays only the visible amount; no tax added.
+                                  {copy.taxSellerDesc}
                                 </p>
                               </div>
                             </label>
@@ -2317,10 +2318,10 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               />
                               <div>
                                 <p className="text-[11px] font-bold text-[#172B3A]">
-                                  Tax from Buyer (Added)
+                                  {copy.taxBuyerTitle}
                                 </p>
                                 <p className="text-[10px] text-[#172B3A]/70">
-                                  VAT added on top of visible price at checkout.
+                                  {copy.taxBuyerDesc}
                                 </p>
                               </div>
                             </label>
@@ -2334,30 +2335,30 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             />
                             <span>
                               {editTaxResponsibility === 'SELLER'
-                                ? 'I confirm tax is from the seller (buyer pays only visible amount, no tax added).'
-                                : 'I confirm tax is from the buyer (VAT added at checkout).'}
+                                ? copy.taxConfirmSeller
+                                : copy.taxConfirmBuyer}
                             </span>
                           </label>
                         </div>
 
                         <div className="space-y-2 border-t border-[#172B3A]/10 pt-2.5">
                           <label className="block text-[11px] font-medium text-[#172B3A]/75">
-                            If Buyer Is Unsatisfied (Returnability)
+                            {copy.unsatisfiedTitle}
                           </label>
                           <select
                             value={editReturnable ? 'RETURNABLE' : 'NON_RETURNABLE'}
                             onChange={(e) => setEditReturnable(e.target.value === 'RETURNABLE')}
                             className="h-9 w-full rounded-lg border border-[#172B3A]/15 px-2.5 text-xs"
                           >
-                            <option value="RETURNABLE">Returnable within Return Window</option>
-                            <option value="NON_RETURNABLE">Cannot Be Returned (Final Sale — 100% Loss)</option>
+                            <option value="RETURNABLE">{copy.returnableOption}</option>
+                            <option value="NON_RETURNABLE">{copy.nonReturnableOption}</option>
                           </select>
 
                           {editReturnable && (
                             <div className="grid gap-2 sm:grid-cols-3">
                               <div>
                                 <label className="block text-[10px] font-medium text-[#172B3A]/70">
-                                  Window (Days)
+                                  {copy.windowDaysLabel}
                                 </label>
                                 <input
                                   type="number"
@@ -2369,7 +2370,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               </div>
                               <div>
                                 <label className="block text-[10px] font-medium text-[#172B3A]/70">
-                                  Buyer Loss (%)
+                                  {copy.buyerLossPctLabel}
                                 </label>
                                 <input
                                   type="number"
@@ -2382,7 +2383,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               </div>
                               <div>
                                 <label className="block text-[10px] font-medium text-[#172B3A]/70">
-                                  Fixed Deduction (ETB)
+                                  {copy.fixedDeductionLabel}
                                 </label>
                                 <input
                                   type="number"
@@ -2403,14 +2404,14 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               onChange={(e) => setEditDeliveryFeeNonRefundable(e.target.checked)}
                               className="h-3.5 w-3.5 accent-[#176B52]"
                             />
-                            Buyer loses delivery fee if returned unsatisfied
+                            {copy.buyerLosesDeliveryCheck}
                           </label>
 
                           <input
                             type="text"
                             value={editReturnPolicyNote}
                             onChange={(e) => setEditReturnPolicyNote(e.target.value)}
-                            placeholder="Condition note (e.g., original seal/packaging required)"
+                            placeholder={copy.conditionNotePlaceholder}
                             className="h-9 w-full rounded-lg border border-[#172B3A]/15 px-2.5 text-xs"
                           />
 
@@ -2429,12 +2430,13 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             });
                             return (
                               <p className="rounded bg-[#F4F6F5] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#172B3A]/80">
-                                Preview (1 unit @ {formatEtb(sampleItem)}
-                                {freeKm > 0
-                                  ? ` + 0 ETB delivery within 0–${freeKm} km`
-                                  : ` + ${formatEtb(sampleDeliv)} delivery`}
-                                ): Buyer loses {formatEtb(loss.totalLossEtb)} · Refund{' '}
-                                {formatEtb(loss.refundEtb)}
+                                {copy.previewReturnSummary(
+                                  formatEtb(sampleItem),
+                                  freeKm,
+                                  formatEtb(sampleDeliv),
+                                  formatEtb(loss.totalLossEtb),
+                                  formatEtb(loss.refundEtb)
+                                )}
                               </p>
                             );
                           })()}
@@ -2445,21 +2447,21 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Availability
+                          {copy.availabilityLabel}
                         </label>
                         <select
                           value={editAvailabilityStatus}
                           onChange={(e) => setEditAvailabilityStatus(e.target.value)}
                           className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 text-xs font-medium"
                         >
-                          <option value="AVAILABLE">AVAILABLE</option>
-                          <option value="UNAVAILABLE">UNAVAILABLE</option>
-                          {isCartItem && <option value="OUT_OF_STOCK">OUT_OF_STOCK</option>}
+                          <option value="AVAILABLE">{copy.availAvailable}</option>
+                          <option value="UNAVAILABLE">{copy.availUnavailable}</option>
+                          {isCartItem && <option value="OUT_OF_STOCK">{copy.availOutOfStock}</option>}
                         </select>
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-[#172B3A]/75">
-                          Listing Visibility
+                          {copy.listingVisibilityLabel}
                         </label>
                         <select
                           value={editStatus}
@@ -2468,8 +2470,8 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           }
                           className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 text-xs font-medium"
                         >
-                          <option value="ACTIVE">ACTIVE (Visible in Search)</option>
-                          <option value="DRAFT">DRAFT (Hidden)</option>
+                          <option value="ACTIVE">{copy.visActive}</option>
+                          <option value="DRAFT">{copy.visDraft}</option>
                         </select>
                       </div>
                     </div>
@@ -2478,18 +2480,17 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                     <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-[11px] text-amber-950">
                       <p className="flex items-center gap-1.5 font-semibold">
                         <Lock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                        Protected Fields (Cannot Be Edited)
+                        {copy.protectedFieldsTitle}
                       </p>
                       <p className="mt-1 break-words opacity-85">
-                        Profile: <strong>{business.businessName}</strong> · Type:{' '}
-                        <strong>{listing.listingType}</strong> · Currency:{' '}
-                        <strong>{listing.currency}</strong> · Verification:{' '}
-                        <strong>{business.verificationStatus}</strong>
-                        {!isJobSeeker && ` · License: ${business.licenseNumber}`}
+                        {copy.profileField} <strong>{business.businessName}</strong> · {copy.typeField}{' '}
+                        <strong>{TRANSLATIONS[language].listingVisual.types[listing.listingType as keyof typeof TRANSLATIONS.en.listingVisual.types] || listing.listingType}</strong> · {copy.currencyField}{' '}
+                        <strong>{listing.currency}</strong> · {copy.verificationField}{' '}
+                        <strong>{translateStatus(business.verificationStatus, language)}</strong>
+                        {!isJobSeeker && ` · ${copy.licenseField} ${business.licenseNumber}`}
                       </p>
                       <p className="mt-0.5 text-[10px] opacity-75">
-                        Identity, verification status, category, license, and currency are locked
-                        for marketplace safety.
+                        {copy.protectedFieldsHint}
                       </p>
                     </div>
 
@@ -2510,14 +2511,14 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         ) : (
                           <CheckCircle2 className="h-4 w-4" />
                         )}
-                        {editSaving ? 'Saving Changes...' : 'Save Advertisement Changes'}
+                        {editSaving ? copy.savingChanges : copy.saveAdChanges}
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditMode(false)}
                         className="min-h-[42px] rounded-lg border border-[#172B3A]/20 bg-white px-4 py-2 text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                       >
-                        Cancel
+                        {copy.cancel}
                       </button>
                     </div>
                   </form>
@@ -2526,64 +2527,63 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                     <div className="rounded-xl border border-[#176B52]/25 bg-white p-4 space-y-2">
                       <div className="flex items-center gap-2 text-xs font-bold text-[#176B52]">
                         <ShieldAlert className="h-4 w-4 shrink-0" />
-                        <span>This is your advertisement</span>
+                        <span>{copy.yourAdTitle}</span>
                       </div>
                       <p className="text-xs leading-relaxed text-[#172B3A]/75">
-                        You cannot send messages, orders, or service requests to yourself. Clients
-                        who contact you appear in your Messages &amp; Live Chat inbox.
+                        {copy.yourAdDesc}
                       </p>
                     </div>
 
                     <div className="rounded-lg border border-[#172B3A]/10 bg-white p-3.5 text-xs space-y-1.5">
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#172B3A]/65">Availability</span>
+                        <span className="text-[#172B3A]/65">{copy.availabilityLabel}</span>
                         <span className="font-semibold text-[#176B52]">
-                          {listing.availabilityStatus}
+                          {translateStatus(listing.availabilityStatus, language)}
                         </span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#172B3A]/65">Status</span>
-                        <span className="font-semibold text-[#172B3A]">{listing.status}</span>
+                        <span className="text-[#172B3A]/65">{copy.statusLabel}</span>
+                        <span className="font-semibold text-[#172B3A]">{translateStatus(listing.status, language)}</span>
                       </div>
                       {isCartItem && (() => {
                         const pol = getListingPolicy(listing);
                         return (
                           <>
                             <div className="flex justify-between gap-2">
-                              <span className="text-[#172B3A]/65">Delivery</span>
+                              <span className="text-[#172B3A]/65">{copy.deliveryLabel}</span>
                               <span className="font-semibold text-[#172B3A]">
                                 {pol.deliveryAvailable
-                                  ? `With Delivery (~${pol.estimatedDeliveryMinutes} min${
-                                      pol.freeDeliveryMaxKm > 0
-                                        ? ` · Free 0–${pol.freeDeliveryMaxKm} km`
-                                        : ' · Buyer pays delivery'
-                                    })`
-                                  : 'Without Delivery (Pickup Only)'}
+                                  ? copy.withDeliveryShort(pol.estimatedDeliveryMinutes, pol.freeDeliveryMaxKm)
+                                  : copy.pickupOnlyShort}
                               </span>
                             </div>
                             <div className="flex justify-between gap-2">
-                              <span className="text-[#172B3A]/65">Tax / VAT</span>
+                              <span className="text-[#172B3A]/65">{copy.taxVatLabel}</span>
                               <span className="font-semibold text-[#172B3A]">
                                 {pol.taxResponsibility === 'SELLER'
-                                  ? 'From Seller (Buyer pays visible amount only)'
-                                  : 'From Buyer (+VAT added at checkout)'}
+                                  ? copy.taxSellerShort
+                                  : copy.taxBuyerShort}
                               </span>
                             </div>
                             <div className="flex justify-between gap-2">
-                              <span className="text-[#172B3A]/65">Return if Unsatisfied</span>
+                              <span className="text-[#172B3A]/65">{copy.returnIfUnsatisfiedLabel}</span>
                               <span className="font-semibold text-[#172B3A]">
                                 {pol.returnable
-                                  ? `${pol.returnWindowDays}d · ${pol.returnLossPercent}% + ${formatEtb(pol.returnLossFixedEtb)} loss`
-                                  : 'Non-Returnable'}
+                                  ? copy.returnSummaryShort(
+                                      pol.returnWindowDays,
+                                      pol.returnLossPercent,
+                                      formatEtb(pol.returnLossFixedEtb)
+                                    )
+                                  : copy.nonReturnable}
                               </span>
                             </div>
                           </>
                         );
                       })()}
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#172B3A]/65">Verification (Locked)</span>
+                        <span className="text-[#172B3A]/65">{copy.verificationLockedLabel}</span>
                         <span className="font-semibold text-[#172B3A]">
-                          {business.verificationStatus}
+                          {translateStatus(business.verificationStatus, language)}
                         </span>
                       </div>
                     </div>
@@ -2594,7 +2594,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                       className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-3 text-sm font-semibold text-white hover:bg-[#125641]"
                     >
                       <Pencil className="h-4 w-4" />
-                      Edit Advertisement (Non-Sensitive Fields)
+                      {copy.editAdNonSensitiveBtn}
                     </button>
                   </div>
                 )
@@ -2611,59 +2611,65 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         return (
                           <div className="space-y-2 rounded-xl border border-[#172B3A]/12 bg-white p-3.5 text-xs">
                             <p className="font-bold text-[#172B3A]">
-                              Delivery, Tax, Acceptance &amp; Unsatisfied Return Disclosure
+                              {copy.disclosureTitle}
                             </p>
                             <div className="space-y-1 text-[#172B3A]/80">
                               <p>
-                                <strong className="text-[#172B3A]">Delivery:</strong>{' '}
+                                <strong className="text-[#172B3A]">{copy.deliveryBold}</strong>{' '}
                                 {pol.deliveryAvailable
-                                  ? `With Delivery · Ready in ~${pol.estimatedReadyMinutes} min · Deliverable in ~${pol.estimatedDeliveryMinutes} min · ${
-                                      pol.freeDeliveryMaxKm > 0
-                                        ? `Free from 0–${pol.freeDeliveryMaxKm} km (covered by provider); buyer pays beyond ${pol.freeDeliveryMaxKm} km`
-                                        : 'Buyer pays distance delivery fee'
-                                    }`
-                                  : `Without Delivery (Store Pickup Only at ${business.landmark}, ${business.subCity}) · Ready in ~${pol.estimatedReadyMinutes} min`}
+                                  ? copy.withDeliveryDisclosure(
+                                      pol.estimatedReadyMinutes,
+                                      pol.estimatedDeliveryMinutes,
+                                      pol.freeDeliveryMaxKm
+                                    )
+                                  : copy.pickupOnlyDisclosure(
+                                      business.landmark,
+                                      business.subCity,
+                                      pol.estimatedReadyMinutes
+                                    )}
                               </p>
                               <p>
-                                <strong className="text-[#172B3A]">Tax / VAT:</strong>{' '}
+                                <strong className="text-[#172B3A]">{copy.taxVatBold}</strong>{' '}
                                 {pol.taxResponsibility === 'SELLER'
-                                  ? 'Tax is covered by Seller — Buyer pays only the visible price (no extra tax added at checkout).'
-                                  : 'Tax is paid by Buyer — Platform VAT is added on top of the visible price at checkout.'}
+                                  ? copy.taxSellerDisclosure
+                                  : copy.taxBuyerDisclosure}
                               </p>
                               <p>
-                                <strong className="text-[#172B3A]">Order Acceptance:</strong>{' '}
+                                <strong className="text-[#172B3A]">{copy.orderAcceptBold}</strong>{' '}
                                 {pol.isFood
-                                  ? 'Order Request — Seller reviews your order and confirms exact prep & delivery time.'
+                                  ? copy.foodOrderDisclosure
                                   : pol.immediateAcceptance
-                                    ? `Immediate Acceptance — Confirmed on checkout with ~${pol.estimatedReadyMinutes} min ready / ~${pol.estimatedDeliveryMinutes} min delivery.`
-                                    : 'Order Request — Seller accepts/rejects and confirms ready & delivery time.'}
+                                    ? copy.immediateAcceptDisclosure(
+                                        pol.estimatedReadyMinutes,
+                                        pol.estimatedDeliveryMinutes
+                                      )
+                                    : copy.requestAcceptDisclosure}
                               </p>
                               <p>
-                                <strong className="text-[#172B3A]">If Unsatisfied (Returns):</strong>{' '}
+                                <strong className="text-[#172B3A]">{copy.ifUnsatisfiedBold}</strong>{' '}
                                 {pol.returnable
-                                  ? `Returnable within ${pol.returnWindowDays} day(s). Deduction: ${pol.returnLossPercent}% item fee${pol.returnLossFixedEtb > 0 ? ` + ${formatEtb(pol.returnLossFixedEtb)}` : ''}. ${
-                                      pol.deliveryAvailable
-                                        ? pol.deliveryFeeNonRefundableOnReturn
-                                          ? 'Buyer loses the delivery fee upon return.'
-                                          : 'Delivery fee is refunded on return.'
-                                        : ''
-                                    }`
-                                  : 'Non-Returnable (Final Sale). Buyer bears 100% of item and delivery cost if unsatisfied.'}
+                                  ? copy.returnableDisclosure(
+                                      pol.returnWindowDays,
+                                      pol.returnLossPercent,
+                                      formatEtb(pol.returnLossFixedEtb),
+                                      pol.deliveryAvailable,
+                                      pol.deliveryFeeNonRefundableOnReturn
+                                    )
+                                  : copy.nonReturnableDisclosure}
                               </p>
                               <p className="font-mono text-[11px] tabular-nums text-[#176B52]">
-                                Sample buyer loss (1 unit @ {formatEtb(itemPrice)}
-                                {pol.deliveryAvailable
-                                  ? pol.freeDeliveryMaxKm > 0
-                                    ? ` + 0 ETB delivery within 0–${pol.freeDeliveryMaxKm} km`
-                                    : ` + ${formatEtb(sampleDeliveryFee)} est. delivery`
-                                  : ''}
-                                ):{' '}
-                                <strong>{formatEtb(loss.totalLossEtb)} lost</strong> (Refund:{' '}
-                                <strong>{formatEtb(loss.refundEtb)}</strong>)
+                                {copy.sampleBuyerLoss(
+                                  formatEtb(itemPrice),
+                                  pol.deliveryAvailable,
+                                  pol.freeDeliveryMaxKm,
+                                  formatEtb(sampleDeliveryFee),
+                                  formatEtb(loss.totalLossEtb),
+                                  formatEtb(loss.refundEtb)
+                                )}
                               </p>
                               {pol.returnPolicyNote && (
                                 <p className="text-[11px] text-[#172B3A]/65">
-                                  Seller note: {pol.returnPolicyNote}
+                                  {copy.sellerNotePrefix} {pol.returnPolicyNote}
                                 </p>
                               )}
                             </div>
@@ -2674,7 +2680,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                       {variants.length > 0 && (
                         <div>
                           <span className="block text-xs font-medium text-[#172B3A]/75">
-                            Select Variant / Option
+                            {copy.selectVariant}
                           </span>
                           <div className="mt-2 flex flex-wrap gap-2">
                             {variants.map((v) => (
@@ -2703,10 +2709,10 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         }}
                         className="w-full min-h-[44px] rounded-lg bg-[#176B52] px-5 py-3 text-sm font-semibold text-white hover:bg-[#125641]"
                       >
-                        Add to Cart · {formatEtb(listing.discountPrice || listing.basePrice)}{' '}
+                        {copy.addToCartPrefix} · {formatEtb(listing.discountPrice || listing.basePrice)}{' '}
                         {getListingPolicy(listing).taxResponsibility === 'SELLER'
-                          ? '(No extra tax)'
-                          : '(+VAT)'}
+                          ? copy.noExtraTax
+                          : copy.plusVat}
                       </button>
                     </div>
                   )}
@@ -2716,19 +2722,22 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                       {isServiceDelivering && (
                         <div className="min-w-0 space-y-3">
                           <LiveChatPanel
+                            language={language}
                             threadKey={contactThreadKey}
                             businessId={business.id}
                             listingId={listing.id}
                             recipientUid={business.ownerUid}
                             title={
                               isJobSeeker
-                                ? `Contact & Live Chat · ${advertiserProfileName}`
-                                : `Contact & Write Message · ${messageTimeLabel}`
+                                ? copy.contactLiveChat(advertiserProfileName)
+                                : copy.contactWriteMessage(messageTimeLabel)
                             }
-                            maskedTitle="Contact & Write Message"
+                            maskedTitle={copy.maskedMessageTitle}
                             revealTitleOnMessage={!showProviderName}
-                            subtitle={`${formatPricingModelLabel(listing.pricingModel)} · Instant WebSocket replies`}
-                            placeholder="Write a message to contact or reply..."
+                            subtitle={copy.wsRepliesSubtitle(
+                              formatPricingModelLabel(listing.pricingModel, language)
+                            )}
+                            placeholder={copy.writeMessagePlaceholder}
                             onMessageSent={(text) =>
                               onMessageDelivered?.({
                                 recipientLabel: messageTimeLabel,
@@ -2740,6 +2749,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           />
 
                           <ContractOfferSection
+                            language={language}
                             threadKey={contactThreadKey}
                             businessId={business.id}
                             listingId={listing.id}
@@ -2759,9 +2769,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#172B3A]/15 bg-white px-3.5 py-2.5 text-left text-xs font-semibold text-[#172B3A] hover:bg-[#F4F6F5]"
                           >
                             <span className="min-w-0 break-words">
-                              {isJobSeeker
-                                ? 'Schedule Visit / Dated Engagement Request (Optional)'
-                                : 'Schedule Service Date & Estimate Request (Optional)'}
+                              {isJobSeeker ? copy.scheduleVisitBtn : copy.scheduleServiceBtn}
                             </span>
                             {showServiceProposalForm ? (
                               <ChevronUp className="h-4 w-4 shrink-0 text-[#176B52]" />
@@ -2777,12 +2785,12 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           {listing.pricingModel === 'CALCULATED' && listing.pricingFormula && (
                             <div className="space-y-3 rounded-lg border border-[#172B3A]/10 bg-white p-4">
                               <p className="text-xs font-semibold text-[#172B3A]">
-                                Interactive Price Calculator
+                                {copy.calculatorTitle}
                               </p>
                               {listing.pricingFormula.perKmRate && (
                                 <div>
                                   <div className="flex justify-between text-xs">
-                                    <span>Distance</span>
+                                    <span>{copy.distanceLabel}</span>
                                     <span className="font-mono font-semibold tabular-nums">
                                       {distanceKm} km
                                     </span>
@@ -2800,9 +2808,9 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               {listing.pricingFormula.perWorkerRate && (
                                 <div>
                                   <div className="flex justify-between text-xs">
-                                    <span>Crew / Workers</span>
+                                    <span>{copy.crewWorkersLabel}</span>
                                     <span className="font-mono font-semibold tabular-nums">
-                                      {workers} workers
+                                      {workers} {copy.workersUnit}
                                     </span>
                                   </div>
                                   <input
@@ -2818,7 +2826,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               {listing.pricingFormula.perSqmRate && (
                                 <div>
                                   <div className="flex justify-between text-xs">
-                                    <span>Surface Area</span>
+                                    <span>{copy.surfaceAreaLabel}</span>
                                     <span className="font-mono font-semibold tabular-nums">
                                       {areaSqm} m²
                                     </span>
@@ -2841,7 +2849,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             listing.listingType !== 'RENTAL' && (
                               <div>
                                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                                  Duration / Quantity ({listing.pricingUnit}s)
+                                  {copy.durationQtyLabel(listing.pricingUnit)}
                                 </label>
                                 <input
                                   type="number"
@@ -2857,7 +2865,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           <div className="grid gap-3 sm:grid-cols-2">
                             <div>
                               <label className="block text-xs font-medium text-[#172B3A]/75">
-                                {listing.listingType === 'RENTAL' ? 'Start Date' : 'Preferred Date'}
+                                {listing.listingType === 'RENTAL' ? copy.startDateLabel : copy.preferredDateLabel}
                               </label>
                               <input
                                 type="date"
@@ -2869,7 +2877,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             {listing.listingType === 'RENTAL' ? (
                               <div>
                                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                                  End Date (Overlap Protected)
+                                  {copy.endDateLabel}
                                 </label>
                                 <input
                                   type="date"
@@ -2881,7 +2889,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                             ) : (
                               <div>
                                 <label className="block text-xs font-medium text-[#172B3A]/75">
-                                  Preferred Time
+                                  {copy.preferredTimeLabel}
                                 </label>
                                 <input
                                   type="time"
@@ -2895,13 +2903,13 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
 
                           <div>
                             <label className="block text-xs font-medium text-[#172B3A]/75">
-                              Service / Reservation Notes
+                              {copy.notesLabel}
                             </label>
                             <input
                               type="text"
                               value={notes}
                               onChange={(e) => setNotes(e.target.value)}
-                              placeholder="Floor level, gate instructions, or special needs"
+                              placeholder={copy.notesPlaceholder}
                               className="mt-1 w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 text-xs"
                             />
                           </div>
@@ -2909,7 +2917,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           {/* Transparent Itemized Breakdown */}
                           <div className="space-y-1.5 rounded-lg border border-[#172B3A]/10 bg-white p-3.5 text-xs">
                             <p className="font-semibold text-[#172B3A]">
-                              Itemized Estimate Before Confirmation
+                              {copy.itemizedEstimateTitle}
                             </p>
                             {formulaEstimate.breakdown.map((line, i) => (
                               <div
@@ -2923,7 +2931,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               </div>
                             ))}
                             <div className="flex justify-between gap-2 border-t border-[#172B3A]/10 pt-2 font-semibold text-[#172B3A]">
-                              <span>Total Payable</span>
+                              <span>{copy.totalPayableLabel}</span>
                               <span className="shrink-0 font-mono text-sm tabular-nums text-[#176B52]">
                                 {formatEtb(formulaEstimate.total)}
                               </span>
@@ -2936,7 +2944,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                               { id: 'PAYO', label: 'Payo' },
                               { id: 'TELEBIRR', label: 'Telebirr' },
                               { id: 'CBE_BIRR', label: 'CBE Birr' },
-                              { id: 'CASH', label: 'Cash' },
+                              { id: 'CASH', label: copy.cashLabel },
                             ] as const).map((pm) => (
                               <button
                                 key={pm.id}
@@ -2961,18 +2969,18 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           >
                             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                             {submitting
-                              ? 'Sending...'
+                              ? copy.sending
                               : isJobSeeker
                                 ? isNegotiable
-                                  ? 'Send Hire Proposal (Negotiable)'
-                                  : `Send Hire Proposal · ${formatEtb(formulaEstimate.total)}`
+                                  ? copy.sendHireProposalNeg
+                                  : copy.sendHireProposal(formatEtb(formulaEstimate.total))
                                 : isServiceDelivering
                                   ? listing.isQuoteBased
-                                    ? `Send Service Quote Request · Est. ${formatEtb(formulaEstimate.total)}`
-                                    : `Send Service Request · ${formatEtb(formulaEstimate.total)}`
+                                    ? copy.sendQuoteRequest(formatEtb(formulaEstimate.total))
+                                    : copy.sendServiceRequest(formatEtb(formulaEstimate.total))
                                   : listing.listingType === 'RENTAL'
-                                    ? `Reserve Dates · ${formatEtb(formulaEstimate.total)}`
-                                    : `Confirm Booking · ${formatEtb(formulaEstimate.total)}`}
+                                    ? copy.reserveDates(formatEtb(formulaEstimate.total))
+                                    : copy.confirmBooking(formatEtb(formulaEstimate.total))}
                           </button>
                         </div>
                       )}
@@ -2982,22 +2990,22 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                   {isJob && (
                     <div className="space-y-3">
                       <p className="text-xs font-medium text-[#172B3A]/75">
-                        Employment Type: {listing.metadata?.employmentType || 'Contract'} ·{' '}
-                        {listing.metadata?.contractType || 'Verified Vacancy'}
+                        {copy.employmentTypeLabel} {listing.metadata?.employmentType || copy.optOneTime} ·{' '}
+                        {listing.metadata?.contractType || copy.verifiedVacancyFallback}
                       </p>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <input
                           type="text"
                           value={applicantName}
                           onChange={(e) => setApplicantName(e.target.value)}
-                          placeholder="Full name"
+                          placeholder={copy.fullNamePlaceholder}
                           className="min-w-0 rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 text-xs"
                         />
                         <input
                           type="text"
                           value={applicantPhone}
                           onChange={(e) => setApplicantPhone(e.target.value)}
-                          placeholder="Phone (+251...)"
+                          placeholder={copy.phonePlaceholder}
                           className="min-w-0 rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 text-xs"
                         />
                       </div>
@@ -3006,7 +3014,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           type="text"
                           value={skills}
                           onChange={(e) => setSkills(e.target.value)}
-                          placeholder="Key skills (e.g., Java, Electrical)"
+                          placeholder={copy.keySkillsPlaceholder}
                           className="min-w-0 rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 text-xs"
                         />
                         <input
@@ -3014,7 +3022,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                           min={0}
                           value={experienceYears}
                           onChange={(e) => setExperienceYears(Number(e.target.value))}
-                          placeholder="Years experience"
+                          placeholder={copy.yearsExpPlaceholder}
                           className="min-w-0 rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 font-mono text-xs"
                         />
                       </div>
@@ -3022,14 +3030,14 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         type="number"
                         value={expectedComp || Number(listing.basePrice)}
                         onChange={(e) => setExpectedComp(Number(e.target.value))}
-                        placeholder="Expected compensation (ETB)"
+                        placeholder={copy.expectedCompPlaceholder}
                         className="w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 font-mono text-xs"
                       />
                       <textarea
                         rows={3}
                         value={coverLetter}
                         onChange={(e) => setCoverLetter(e.target.value)}
-                        placeholder="Brief experience summary and availability..."
+                        placeholder={copy.coverLetterPlaceholder}
                         className="w-full rounded-lg border border-[#172B3A]/15 bg-white px-3 py-2 text-xs"
                       />
                       <button
@@ -3039,7 +3047,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                         className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#176B52] px-5 py-3 text-sm font-semibold text-white hover:bg-[#125641] disabled:opacity-50"
                       >
                         {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                        {submitting ? 'Submitting Application...' : 'Submit Job Application'}
+                        {submitting ? copy.submittingApp : copy.submitJobApp}
                       </button>
                     </div>
                   )}
@@ -3053,20 +3061,21 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                   {!isServiceDelivering && (
                     <div className="min-w-0 border-t border-[#172B3A]/10 pt-4">
                       <LiveChatPanel
+                        language={language}
                         compact
                         threadKey={contactThreadKey}
                         businessId={business.id}
                         listingId={listing.id}
                         recipientUid={business.ownerUid}
-                        title={`Live Chat · ${messageTimeLabel}`}
-                        maskedTitle={isJob ? 'Message Employer' : 'Message Seller'}
+                        title={copy.liveChatTitle(messageTimeLabel)}
+                        maskedTitle={isJob ? copy.messageEmployer : copy.messageSeller}
                         revealTitleOnMessage={!showProviderName}
                         subtitle={
                           !showProviderName
-                            ? 'Seller name is revealed when you send a message'
-                            : 'Write a message below for instant replies'
+                            ? copy.sellerRevealedSubtitle
+                            : copy.writeMessageBelowSubtitle
                         }
-                        placeholder="Write a message to contact or reply..."
+                        placeholder={copy.writeMessagePlaceholder}
                         onMessageSent={(text) =>
                           onMessageDelivered?.({
                             recipientLabel: messageTimeLabel,

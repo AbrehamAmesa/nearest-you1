@@ -293,16 +293,17 @@ public class UserSyncService {
     public void touchUserPresence(String uid, boolean force) {
         if (uid == null || uid.isBlank()) return;
         Instant now = Instant.now();
-        if (!force) {
-            Instant previous = lastPresenceTouchMap.get(uid);
-            if (previous != null && Duration.between(previous, now).getSeconds() < 60) {
-                return;
+        final boolean[] shouldWrite = {force};
+        lastPresenceTouchMap.compute(uid, (key, previous) -> {
+            if (force || previous == null || Duration.between(previous, now).getSeconds() >= 60) {
+                shouldWrite[0] = true;
+                return now;
             }
-        }
-        lastPresenceTouchMap.put(uid, now);
-        userRepo.findByUid(uid).ifPresent(user -> {
-            user.setLastSeenAt(now);
-            userRepo.save(user);
+            return previous;
         });
+        if (!shouldWrite[0]) {
+            return;
+        }
+        userRepo.updateLastSeenAtByUid(uid, now);
     }
 }

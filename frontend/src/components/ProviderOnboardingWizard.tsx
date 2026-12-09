@@ -13,14 +13,22 @@ import {
   ShieldCheck,
   Upload,
 } from 'lucide-react';
-import type {
-  Category,
-  CategoryDocumentRequirement,
-  OnboardingGovernance,
-  ProviderRegistration,
+import {
+  type Category,
+  type CategoryDocumentRequirement,
+  type KnownLocationRecord,
+  type OnboardingGovernance,
+  type ProviderRegistration,
+  parseEntityId,
 } from '../types/nearestyou.ts';
-import { ADDIS_SUB_CITIES } from '../utils/geo.ts';
-import { getCategoryLabel, getDocumentLabel, type AppLanguage } from '../utils/i18n.ts';
+import { extractSubCitiesFromKnownLocations } from '../utils/geo.ts';
+import {
+  getCategoryLabel,
+  getDocumentLabel,
+  translateRole,
+  translateStatus,
+  type AppLanguage,
+} from '../utils/i18n.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { RealtimeLocationPickerMap } from './ServiceMap.tsx';
 
@@ -29,6 +37,7 @@ interface ProviderOnboardingWizardProps {
   requirements: CategoryDocumentRequirement[];
   existingRegistration: ProviderRegistration | null;
   governance?: OnboardingGovernance;
+  knownLocations?: KnownLocationRecord[];
   language?: AppLanguage;
   onSuccess: () => void;
   onNotify: (msg: string) => void;
@@ -135,6 +144,25 @@ const WIZARD_COPY: Record<
     docsErrBefore: string;
     docsErrAfter: string;
     portraitFirstErr: string;
+    webcamApiErr: string;
+    camPermErr: string;
+    livenessSealToast: string;
+    livenessSealSteps: string[];
+    readFaydaErr: string;
+    readPortraitErr: string;
+    readDocErr: (name: string) => string;
+    kycFailedErr: string;
+    kycSubmittedPeer: string;
+    kycSubmittedAdmin: string;
+    submitErr: string;
+    qrRegenFailed: string;
+    qrRegenSuccess: (mins: number) => string;
+    qrRegenErr: string;
+    faydaIdLabel: string;
+    aliveScoreLabel: string;
+    peerAuthLabel: string;
+    qrAlt: string;
+    livenessAlt: string;
   }
 > = {
   en: {
@@ -214,6 +242,29 @@ const WIZARD_COPY: Record<
     docsErrBefore: 'Upload all',
     docsErrAfter: 'Admin-required documents for the selected service category.',
     portraitFirstErr: 'Upload your Profile Photo first to complete fallback frame verification.',
+    webcamApiErr: 'Live webcam API is not exposed in this browser context.',
+    camPermErr: 'Camera permission unavailable or no webcam attached.',
+    livenessSealToast: 'Liveness verification frame sealed.',
+    livenessSealSteps: [
+      'Biometric portrait frame check',
+      'Fayda ID photo match check',
+      'Timestamped liveness seal',
+    ],
+    readFaydaErr: 'Could not read the selected Fayda ID image.',
+    readPortraitErr: 'Could not read the selected portrait photo.',
+    readDocErr: (name) => `Could not read document file for "${name}".`,
+    kycFailedErr: 'Provider KYC submission failed.',
+    kycSubmittedPeer: 'KYC submitted! Your 10-minute Peer Authentication QR code is ready below.',
+    kycSubmittedAdmin: 'First-provider registration submitted for Admin direct verification.',
+    submitErr: 'Submission error.',
+    qrRegenFailed: 'Could not regenerate 10-minute QR code.',
+    qrRegenSuccess: (mins) => `Fresh ${mins}-minute Peer QR voucher generated.`,
+    qrRegenErr: 'QR regeneration error.',
+    faydaIdLabel: 'Fayda ID',
+    aliveScoreLabel: 'Alive Score',
+    peerAuthLabel: 'Peer Authenticated',
+    qrAlt: 'Peer Authentication QR Code',
+    livenessAlt: 'Liveness verification selfie',
   },
   am: {
     livenessSteps: [
@@ -289,6 +340,29 @@ const WIZARD_COPY: Record<
     docsErrBefore: 'ለተመረጠው አገልግሎት የሚፈለጉትን',
     docsErrAfter: 'ግዴታዊ ሰነዶች በሙሉ ይጫኑ።',
     portraitFirstErr: 'መለዋወጫ ፍተሻ ለማጠናቀቅ መጀመሪያ የፊት ፎቶዎን ይጫኑ።',
+    webcamApiErr: 'በዚህ አሳሽ ውስጥ የቀጥታ ካሜራ API አይገኝም።',
+    camPermErr: 'የካሜራ ፈቃድ የለም ወይም ካሜራ አልተገናኘም።',
+    livenessSealToast: 'የቀጥታ ማንነት ማረጋገጫ ፍሬም ተዘግቷል።',
+    livenessSealSteps: [
+      'የባዮሜትሪክ የፊት ፎቶ ፍተሻ',
+      'የፋይዳ መታወቂያ ፎቶ ማዛመድ',
+      'የጊዜ ማህተም ያለው ማረጋገጫ',
+    ],
+    readFaydaErr: 'የተመረጠውን የፋይዳ መታወቂያ ምስል ማንበብ አልተቻለም።',
+    readPortraitErr: 'የተመረጠውን የፊት ፎቶ ማንበብ አልተቻለም።',
+    readDocErr: (name) => `ለ"${name}" የተመረጠውን ሰነድ ማንበብ አልተቻለም።`,
+    kycFailedErr: 'የአቅራቢ KYC ማስገባት አልተሳካም።',
+    kycSubmittedPeer: 'KYC ገብቷል! ባለ 10-ደቂቃ የQR ማረጋገጫ ኮድዎ ከዚህ በታች ዝግጁ ነው።',
+    kycSubmittedAdmin: 'የመጀመሪያ አቅራቢ ምዝገባ ለአስተዳዳሪ ቀጥታ ማረጋገጫ ቀርቧል።',
+    submitErr: 'የማስገባት ስህተት።',
+    qrRegenFailed: 'አዲስ ባለ 10-ደቂቃ QR ኮድ መፍጠር አልተቻለም።',
+    qrRegenSuccess: (mins) => `አዲስ ባለ ${mins}-ደቂቃ የአቻ QR ኮድ ተፈጥሯል።`,
+    qrRegenErr: 'የQR ኮድ ዳግም መፍጠር ስህተት።',
+    faydaIdLabel: 'ፋይዳ መታወቂያ',
+    aliveScoreLabel: 'የቀጥታ ፍተሻ ነጥብ',
+    peerAuthLabel: 'በአቻ የተረጋገጠ',
+    qrAlt: 'የአቻ ማረጋገጫ QR ኮድ',
+    livenessAlt: 'የቀጥታ ማረጋገጫ ፎቶ',
   },
   om: {
     livenessSteps: [
@@ -364,6 +438,29 @@ const WIZARD_COPY: Record<
     docsErrBefore: 'Sanadoota dirqamaa',
     docsErrAfter: 'ramaddii tajaajilaa filatameef barbaachisan hunda feʼaa.',
     portraitFirstErr: 'Mirkaneessa bakka buʼaa xumuruuf jalqaba suuraa fuula keessanii feʼaa.',
+    webcamApiErr: 'Birawuzarii kana keessatti kaameeraan kallattii hin argamu.',
+    camPermErr: 'Hayyamni kaameeraa hin argamne ykn kaameeraan hin hidhamne.',
+    livenessSealToast: 'Suuraan mirkaneessa kallattii qabameera.',
+    livenessSealSteps: [
+      'Qorannoo suuraa baayomeetirikii',
+      'Walsimsiisa suuraa Fayda ID',
+      'Mirkaneessa yeroo qabu',
+    ],
+    readFaydaErr: 'Suuraa Fayda ID filatame dubbisuun hin dandaʼamne.',
+    readPortraitErr: 'Suuraa fuulaa filatame dubbisuun hin dandaʼamne.',
+    readDocErr: (name) => `Sanada "${name}" dubbisuun hin dandaʼamne.`,
+    kycFailedErr: 'Galmeen KYC dhiyeessaa hin milkoofne.',
+    kycSubmittedPeer: 'KYC ergameera! QR koodiin daqiiqaa 10 gadi kanatti qophaaʼeera.',
+    kycSubmittedAdmin: 'Galmeen dhiyeessaa jalqabaa mirkaneessa Bulchaaf ergameera.',
+    submitErr: 'Dogoggora erguu.',
+    qrRegenFailed: 'QR koodii daqiiqaa 10 haaromsuun hin dandaʼamne.',
+    qrRegenSuccess: (mins) => `QR koodiin hiriyaa daqiiqaa ${mins} haaraan uumameera.`,
+    qrRegenErr: 'Dogoggora QR haaromsuu.',
+    faydaIdLabel: 'Fayda ID',
+    aliveScoreLabel: 'Qabxii Kallattii',
+    peerAuthLabel: 'Hiriyaan Mirkanaaʼe',
+    qrAlt: 'QR Koodii Mirkaneessa Hiriyaa',
+    livenessAlt: 'Suuraa mirkaneessa kallattii',
   },
 };
 
@@ -372,12 +469,14 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
   requirements,
   existingRegistration,
   governance,
+  knownLocations,
   language = 'en',
   onSuccess,
   onNotify,
 }) => {
   const wc = WIZARD_COPY[language];
   const livenessSteps = wc.livenessSteps;
+  const subCities = useMemo(() => extractSubCitiesFromKnownLocations(knownLocations), [knownLocations]);
   const activeCategories = useMemo(
     () =>
       categories.filter(
@@ -437,14 +536,14 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
 
   // Real-time service location state
   const [subCity, setSubCity] = useState(
-    existingRegistration?.subCity || ADDIS_SUB_CITIES[0].name
+    existingRegistration?.subCity || subCities[0].name
   );
   const [landmark, setLandmark] = useState(existingRegistration?.landmark || '');
   const [latitude, setLatitude] = useState(
-    Number(existingRegistration?.latitude || ADDIS_SUB_CITIES[0].lat)
+    Number(existingRegistration?.latitude || subCities[0].lat)
   );
   const [longitude, setLongitude] = useState(
-    Number(existingRegistration?.longitude || ADDIS_SUB_CITIES[0].lng)
+    Number(existingRegistration?.longitude || subCities[0].lng)
   );
   const [isLiveLocationActive, setIsLiveLocationActive] = useState(
     existingRegistration ? existingRegistration.isLiveLocationActive : true
@@ -545,7 +644,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
     setCameraError(null);
     setChallengeIdx(0);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Live webcam API is not exposed in this browser context.');
+      setCameraError(wc.webcamApiErr);
       return;
     }
     try {
@@ -561,7 +660,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
         }
       }, 50);
     } catch {
-      setCameraError('Camera permission unavailable or no webcam attached.');
+      setCameraError(wc.camPermErr);
     }
   };
 
@@ -632,12 +731,8 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
         setLivenessSelfieImage(canvas.toDataURL('image/jpeg', 0.8));
         setLivenessPassed(true);
         setLivenessScore(92);
-        setLivenessChallenges([
-          'Biometric portrait frame check',
-          'Fayda ID photo match check',
-          'Timestamped liveness seal',
-        ]);
-        onNotify('Liveness verification frame sealed.');
+        setLivenessChallenges(wc.livenessSealSteps);
+        onNotify(wc.livenessSealToast);
       }
     };
     img.src = profilePhotoImage;
@@ -651,7 +746,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       const url = await compressImageFileToDataUrl(file);
       setFaydaFrontImage(url);
     } catch {
-      setErrorMsg('Could not read the selected Fayda ID image.');
+      setErrorMsg(wc.readFaydaErr);
     }
   };
 
@@ -663,7 +758,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       const url = await compressImageFileToDataUrl(file);
       setProfilePhotoImage(url);
     } catch {
-      setErrorMsg('Could not read the selected portrait photo.');
+      setErrorMsg(wc.readPortraitErr);
     }
   };
 
@@ -687,7 +782,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
         },
       }));
     } catch {
-      setErrorMsg(`Could not read document file for "${req.documentName}".`);
+      setErrorMsg(wc.readDocErr(getDocumentLabel(req, language)));
     }
   };
 
@@ -750,18 +845,14 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || 'Provider KYC submission failed.');
+        setErrorMsg(data.error || wc.kycFailedErr);
         return;
       }
       const nextStatus = data.registration?.status;
-      onNotify(
-        nextStatus === 'PENDING_PEER_AUTH'
-          ? 'KYC submitted! Your 10-minute Peer Authentication QR code is ready below.'
-          : 'First-provider registration submitted for Admin direct verification.'
-      );
+      onNotify(nextStatus === 'PENDING_PEER_AUTH' ? wc.kycSubmittedPeer : wc.kycSubmittedAdmin);
       onSuccess();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Submission error.');
+      setErrorMsg(err instanceof Error ? err.message : wc.submitErr);
     } finally {
       setSubmitting(false);
     }
@@ -773,13 +864,13 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
       const res = await authFetch('/api/v1/provider/regenerate-qr', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
-        onNotify(data.error || 'Could not regenerate 10-minute QR code.');
+        onNotify(data.error || wc.qrRegenFailed);
         return;
       }
-      onNotify(`Fresh ${governance?.qrExpiryMinutes || 10}-minute Peer QR voucher generated.`);
+      onNotify(wc.qrRegenSuccess(governance?.qrExpiryMinutes || 10));
       onSuccess();
     } catch (err: unknown) {
-      onNotify(err instanceof Error ? err.message : 'QR regeneration error.');
+      onNotify(err instanceof Error ? err.message : wc.qrRegenErr);
     } finally {
       setRegeneratingQr(false);
     }
@@ -800,18 +891,18 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
               <ShieldCheck className="h-5 w-5" />
               {wc.verifiedTitle}
               {existingRegistration.approvedByRole
-                ? ` (${existingRegistration.approvedByRole})`
+                ? ` (${translateRole(existingRegistration.approvedByRole, language)})`
                 : ''}
             </span>
             <p className="opacity-85 font-mono">
-              Fayda ID: {existingRegistration.faydaIdNumber} · Alive Score:{' '}
+              {wc.faydaIdLabel}: {existingRegistration.faydaIdNumber} · {wc.aliveScoreLabel}:{' '}
               {existingRegistration.livenessScore}% · GPS:{' '}
               {Number(existingRegistration.latitude).toFixed(5)},{' '}
               {Number(existingRegistration.longitude).toFixed(5)}
             </p>
             {existingRegistration.vouchedByName && (
               <p className="font-medium text-[#176B52]">
-                Peer Authenticated: {existingRegistration.vouchedByName} (
+                {wc.peerAuthLabel}: {existingRegistration.vouchedByName} (
                 {existingRegistration.vouchedAt
                   ? new Date(existingRegistration.vouchedAt).toLocaleString()
                   : ''}
@@ -845,10 +936,12 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
             <div className="space-y-1">
               <p className="font-semibold">
                 {wc.verificationStatus}{' '}
-                <span className="font-mono font-bold">{existingRegistration.status}</span>
+                <span className="font-mono font-bold">
+                  {translateStatus(existingRegistration.status, language)}
+                </span>
               </p>
               <p className="opacity-80 font-mono">
-                Fayda ID: {existingRegistration.faydaIdNumber} · Alive Score:{' '}
+                {wc.faydaIdLabel}: {existingRegistration.faydaIdNumber} · {wc.aliveScoreLabel}:{' '}
                 {existingRegistration.livenessScore}% · GPS:{' '}
                 {Number(existingRegistration.latitude).toFixed(5)},{' '}
                 {Number(existingRegistration.longitude).toFixed(5)}
@@ -874,7 +967,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
                 {qrImageUrl ? (
                   <img
                     src={qrImageUrl}
-                    alt="Peer Authentication QR Code"
+                    alt={wc.qrAlt}
                     className="h-40 w-40 sm:h-48 sm:w-48 rounded-lg border border-[#172B3A]/15 p-2 bg-white"
                   />
                 ) : (
@@ -949,7 +1042,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
             <label className="block text-xs font-medium text-[#172B3A]/75">{wc.serviceCategory}</label>
             <select
               value={serviceCategoryId}
-              onChange={(e) => setServiceCategoryId(Number(e.target.value))}
+              onChange={(e) => setServiceCategoryId(parseEntityId(e.target.value) as number)}
               className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs font-medium"
             >
               {activeCategories.map((c) => (
@@ -1146,7 +1239,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
             {livenessSelfieImage ? (
               <img
                 src={livenessSelfieImage}
-                alt="Liveness verification selfie"
+                alt={wc.livenessAlt}
                 className="h-48 w-full rounded-xl border border-[#176B52]/30 object-cover"
               />
             ) : (
@@ -1248,7 +1341,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
             <select
               value={subCity}
               onChange={(e) => {
-                const chosen = ADDIS_SUB_CITIES.find((c) => c.name === e.target.value);
+                const chosen = subCities.find((c) => c.name === e.target.value);
                 setSubCity(e.target.value);
                 if (chosen) {
                   setLatitude(chosen.lat);
@@ -1257,7 +1350,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
               }}
               className="mt-1 h-10 w-full rounded-lg border border-[#172B3A]/15 bg-[#F4F6F5] px-3 text-xs"
             >
-              {ADDIS_SUB_CITIES.map((c) => (
+              {subCities.map((c) => (
                 <option key={c.name} value={c.name}>
                   {c.name}
                 </option>
@@ -1281,6 +1374,7 @@ export const ProviderOnboardingWizard: React.FC<ProviderOnboardingWizardProps> =
           latitude={latitude}
           longitude={longitude}
           isLiveActive={isLiveLocationActive}
+          language={language}
           onChangeCoordinates={(lat, lng) => {
             setLatitude(lat);
             setLongitude(lng);
