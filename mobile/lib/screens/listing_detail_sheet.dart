@@ -199,7 +199,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
         _appPhoneCtrl.text.trim().isEmpty ||
         _appSkillsCtrl.text.trim().isEmpty ||
         _appCoverCtrl.text.trim().isEmpty) {
-      setState(() => _statusMsg = 'Please complete all required fields.');
+      setState(() => _statusMsg = app.t('please_complete_required_fields'));
       return;
     }
     setState(() {
@@ -216,7 +216,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
         'coverLetter': _appCoverCtrl.text.trim(),
       });
       await app.refreshWorkspace();
-      setState(() => _statusMsg = 'Application submitted.');
+      setState(() => _statusMsg = app.t('application_submitted'));
     } catch (e) {
       setState(() => _statusMsg = e.toString());
     } finally {
@@ -232,7 +232,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
     }
     if (_reviewTxCtrl.text.trim().isEmpty ||
         _reviewCommentCtrl.text.trim().isEmpty) {
-      setState(() => _statusMsg = 'Enter your reference code and comment.');
+      setState(() => _statusMsg = app.t('enter_reference_comment'));
       return;
     }
     setState(() {
@@ -249,7 +249,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
       });
       _reviewCommentCtrl.clear();
       await app.loadCatalog(silent: true);
-      setState(() => _statusMsg = 'Review published.');
+      setState(() => _statusMsg = app.t('review_published'));
     } catch (e) {
       setState(() => _statusMsg = e.toString());
     } finally {
@@ -395,9 +395,9 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
               children: [
                 Text(
                   l.isUnpaid
-                      ? 'Volunteer'
+                      ? app.t('volunteer')
                       : l.isQuoteBased
-                          ? 'Quote'
+                          ? app.t('quote')
                           : '${AppConfig.formatEtb(l.effectivePrice)} / ${l.pricingUnit}',
                   style: const TextStyle(
                     fontSize: 18,
@@ -407,7 +407,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  AppTranslations.formatPricingModel(l.pricingModel),
+                  AppTranslations.formatPricingModel(l.pricingModel, app.language),
                   style: const TextStyle(
                     fontSize: 12.5,
                     color: AppTheme.mutedInk,
@@ -457,8 +457,8 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                   children: [
                     Text(
                       pol.isSellerTax
-                          ? 'Tax covered by seller'
-                          : '+${app.policy.taxRatePercent.round()}% VAT at checkout',
+                          ? app.t('seller_tax_covered')
+                          : app.t('vat_checkout').replaceAll('{percent}', '${app.policy.taxRatePercent.round()}'),
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -469,17 +469,22 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                     Text(
                       pol.deliveryAvailable
                           ? (pol.freeDeliveryMaxKm > 0
-                              ? 'Free delivery up to ${pol.freeDeliveryMaxKm.toStringAsFixed(1)} km · Ready ~${pol.estimatedReadyMinutes}m'
-                              : 'Standard delivery · Ready ~${pol.estimatedReadyMinutes}m')
-                          : 'Self-pickup only',
+                              ? app.t('free_delivery_ready')
+                                  .replaceAll('{km}', pol.freeDeliveryMaxKm.toStringAsFixed(1))
+                                  .replaceAll('{minutes}', '${pol.estimatedReadyMinutes}')
+                              : app.t('standard_delivery_ready')
+                                  .replaceAll('{minutes}', '${pol.estimatedReadyMinutes}'))
+                          : app.t('self_pickup_only'),
                       style: const TextStyle(
                           fontSize: 12.5, color: AppTheme.mutedInk),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       pol.returnable
-                          ? 'Returns accepted within ${pol.returnWindowDays} day(s) (${pol.returnLossPercent.round()}% fee)'
-                          : 'Final sale (non-returnable)',
+                          ? app.t('returns_accepted')
+                              .replaceAll('{days}', '${pol.returnWindowDays}')
+                              .replaceAll('{percent}', '${pol.returnLossPercent.round()}')
+                          : app.t('final_sale'),
                       style: const TextStyle(
                           fontSize: 12.5, color: AppTheme.mutedInk),
                     ),
@@ -493,7 +498,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                 onPressed: () => launchUrl(Uri.parse(introVideoUrl),
                     mode: LaunchMode.externalApplication),
                 icon: const Icon(Icons.play_circle_outline_rounded),
-                label: const Text('Watch Intro Video'),
+                label: Text(app.t('watch_intro_video')),
               ),
             ],
             const SizedBox(height: 14),
@@ -510,7 +515,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                 const SizedBox(width: 10),
                 OutlinedButton(
                   onPressed: () => app.toggleCompare(l.id),
-                  child: Text(isComparing ? 'Comparing' : '+ Compare'),
+                  child: Text(isComparing ? app.t('comparing') : app.t('add_compare')),
                 ),
               ],
             ),
@@ -542,13 +547,13 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                   app.addToCart(l, b);
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('${l.title} added to Cart')),
+                    SnackBar(content: Text(app.t('item_added_to_cart').replaceAll('{item}', l.title))),
                   );
                 },
               ),
             ] else if (l.isJobListing) ...[
-              const Text(
-                'Apply',
+              Text(
+                app.t('apply'),
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -557,17 +562,17 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
               const SizedBox(height: 10),
               TextField(
                 controller: _appNameCtrl,
-                decoration: const InputDecoration(labelText: 'Full Name *'),
+                decoration: InputDecoration(labelText: app.t('full_name_required')),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _appPhoneCtrl,
-                decoration: const InputDecoration(labelText: 'Phone Number *'),
+                decoration: InputDecoration(labelText: app.t('phone_number_required')),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _appSkillsCtrl,
-                decoration: const InputDecoration(labelText: 'Key Skills *'),
+                decoration: InputDecoration(labelText: app.t('key_skills')),
               ),
               const SizedBox(height: 10),
               Row(
@@ -577,7 +582,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                       controller: _appExpCtrl,
                       keyboardType: TextInputType.number,
                       decoration:
-                          const InputDecoration(labelText: 'Experience (Yrs)'),
+                          InputDecoration(labelText: app.t('experience_years')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -586,7 +591,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                       controller: _appPayCtrl,
                       keyboardType: TextInputType.number,
                       decoration:
-                          const InputDecoration(labelText: 'Expected Pay (ETB)'),
+                          InputDecoration(labelText: app.t('expected_pay')),
                     ),
                   ),
                 ],
@@ -595,18 +600,18 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
               TextField(
                 controller: _appCoverCtrl,
                 maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Cover Letter *'),
+                decoration: InputDecoration(labelText: app.t('cover_letter')),
               ),
               const SizedBox(height: 14),
               NyPrimaryButton(
                 loading: _busyAction == 'job',
-                label: 'Submit Application',
+                label: app.t('submit_application'),
                 loadingLabel: 'Submitting...',
                 onPressed: _busy ? null : _submitJobApplication,
               ),
             ] else if (!l.isJobSeekerAd) ...[
               Text(
-                l.isRentalOrEvent ? 'Reserve Dates' : 'Book Now',
+                l.isRentalOrEvent ? app.t('reserve_dates') : app.t('book_now'),
                 style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -618,8 +623,8 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                   Expanded(
                     child: TextField(
                       controller: _dateCtrl,
-                      decoration: const InputDecoration(
-                          labelText: 'Start Date (YYYY-MM-DD)'),
+                      decoration: InputDecoration(
+                          labelText: app.t('start_date')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -627,13 +632,13 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                     child: l.isRentalOrEvent
                         ? TextField(
                             controller: _endDateCtrl,
-                            decoration: const InputDecoration(
-                                labelText: 'End Date (YYYY-MM-DD)'),
+                            decoration: InputDecoration(
+                                labelText: app.t('end_date')),
                           )
                         : TextField(
                             controller: _timeCtrl,
                             decoration:
-                                const InputDecoration(labelText: 'Time'),
+                                InputDecoration(labelText: app.t('time')),
                           ),
                   ),
                 ],
@@ -648,7 +653,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                         keyboardType: TextInputType.number,
                         onChanged: (_) => setState(() {}),
                         decoration:
-                            const InputDecoration(labelText: 'Distance (km)'),
+                            InputDecoration(labelText: app.t('distance_km')),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -658,7 +663,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
                         keyboardType: TextInputType.number,
                         onChanged: (_) => setState(() {}),
                         decoration:
-                            const InputDecoration(labelText: 'Workers'),
+                            InputDecoration(labelText: app.t('workers')),
                       ),
                     ),
                   ],
@@ -673,19 +678,19 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 value: _paymentMethod,
-                decoration: const InputDecoration(labelText: 'Payment Method'),
-                items: const [
+                decoration: InputDecoration(labelText: app.t('payment_method')),
+                items: [
                   DropdownMenuItem(value: 'CHAPA', child: Text('Chapa')),
                   DropdownMenuItem(
                       value: 'PAYO', child: Text('Payo / Bank Transfer')),
-                  DropdownMenuItem(value: 'CASH', child: Text('Cash')),
+                  DropdownMenuItem(value: 'CASH', child: Text(app.t('cash'))),
                 ],
                 onChanged: (v) => setState(() => _paymentMethod = v ?? 'CHAPA'),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: _notesCtrl,
-                decoration: const InputDecoration(labelText: 'Notes'),
+                decoration: InputDecoration(labelText: app.t('notes')),
               ),
               const SizedBox(height: 14),
               NyPrimaryButton(
@@ -706,7 +711,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
             ),
             const SizedBox(height: 8),
             if (reviews.isEmpty)
-              const Text('No reviews yet.',
+              Text(app.t('no_reviews_yet'),
                   style: TextStyle(fontSize: 13, color: AppTheme.mutedInk))
             else
               ...reviews.map((r) => ListTile(
@@ -747,16 +752,16 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
             ),
             TextField(
               controller: _reviewTxCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Order / Booking Reference Code',
+              decoration: InputDecoration(
+                labelText: app.t('order_booking_reference'),
                 isDense: true,
               ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _reviewCommentCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Write a review',
+              decoration: InputDecoration(
+                labelText: app.t('write_review'),
                 isDense: true,
               ),
             ),
@@ -765,7 +770,7 @@ class _ListingDetailSheetState extends State<ListingDetailSheet> {
               onPressed: _busy ? null : _submitReview,
               child: LoadingLabelRow(
                 loading: _busyAction == 'review',
-                label: 'Submit Review',
+                label: app.t('submit_review'),
                 loadingLabel: 'Submitting...',
                 indicatorColor: AppTheme.primary,
               ),

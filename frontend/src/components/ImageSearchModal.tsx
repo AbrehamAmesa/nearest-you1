@@ -371,7 +371,7 @@ export const ImageSearchModal: React.FC<ImageSearchModalProps> = ({
               <div className="relative overflow-hidden rounded-xl border border-[#172B3A]/15 bg-[#172B3A]">
                 <img
                   src={previewUrl}
-                  alt="Scanned preview"
+                  alt={t.scanSelectedImage}
                   className="max-h-72 w-full object-contain"
                 />
                 {scanning && (

@@ -8,6 +8,48 @@ export const LANGUAGE_LABELS: Record<AppLanguage, string> = {
   om: 'Afaan Oromoo',
 };
 
+const NOTIFICATION_ACTION_LABELS: Record<AppLanguage, Record<string, string>> = {
+  en: {},
+  am: {
+    'Open Payment Details': 'የክፍያ ዝርዝር ክፈት',
+    'Open Message': 'መልዕክት ክፈት',
+    'Open Contract': 'ውል ክፈት',
+    'Open Orders': 'ትዕዛዞችን ክፈት',
+    'Review Order': 'ትዕዛዙን ይገምግሙ',
+    'View Order': 'ትዕዛዝ ይመልከቱ',
+    'View Request': 'ጥያቄ ይመልከቱ',
+    'View Booking': 'ቦታ ማስያዣ ይመልከቱ',
+    'Review Applicant': 'አመልካቹን ይገምግሙ',
+    'View Application': 'ማመልከቻ ይመልከቱ',
+    'Open Dispatch': 'የማድረሻ ጉዞ ክፈት',
+    'View Delivery': 'ማድረሻውን ይመልከቱ',
+    'View Activity': 'እንቅስቃሴ ይመልከቱ',
+    'View Bookings': 'ቦታ ማስያዣዎችን ይመልከቱ',
+    'View Applications': 'ማመልከቻዎችን ይመልከቱ',
+  },
+  om: {
+    'Open Payment Details': 'Bal’ina Kaffaltii Bani',
+    'Open Message': 'Ergaa Bani',
+    'Open Contract': 'Waliigaltee Bani',
+    'Open Orders': 'Ajajoota Bani',
+    'Review Order': 'Ajaja Ilaali',
+    'View Order': 'Ajaja Ilaali',
+    'View Request': 'Gaaffii Ilaali',
+    'View Booking': 'Qabannaa Ilaali',
+    'Review Applicant': 'Iyyataa Ilaali',
+    'View Application': 'Iyyannoo Ilaali',
+    'Open Dispatch': 'Ergaa Bani',
+    'View Delivery': 'Geejjiba Ilaali',
+    'View Activity': 'Sochii Ilaali',
+    'View Bookings': 'Qabannoowwan Ilaali',
+    'View Applications': 'Iyyannoowwan Ilaali',
+  },
+};
+
+export function translateNotificationAction(label: string, lang: AppLanguage): string {
+  return NOTIFICATION_ACTION_LABELS[lang][label] || label;
+}
+
 const CATEGORY_OM_BY_SLUG: Record<string, string> = {
   'shops-retail': 'Suuqiiwwanii fi Daldala',
   'food-dining': 'Mana Nyaataa fi Dhugaatii',

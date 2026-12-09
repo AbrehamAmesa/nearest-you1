@@ -698,6 +698,7 @@ class KnownLocationRecord {
   final String city;
   final String subCity;
   final String category;
+  final bool active;
   final double latitude;
   final double longitude;
 
@@ -709,6 +710,7 @@ class KnownLocationRecord {
     required this.city,
     required this.subCity,
     required this.category,
+    this.active = true,
     required this.latitude,
     required this.longitude,
   });
@@ -722,6 +724,7 @@ class KnownLocationRecord {
         city: parseStr(j['city'], 'Addis Ababa'),
         subCity: parseStr(j['subCity']),
         category: parseStr(j['category']),
+        active: parseBool(j['active'], true),
         latitude: parseDouble(j['latitude'], 9.0192),
         longitude: parseDouble(j['longitude'], 38.7525),
       );

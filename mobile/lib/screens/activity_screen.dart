@@ -49,7 +49,7 @@ class _ActivityScreenState extends State<ActivityScreen>
         child: NyEmptyState(
           icon: Icons.calendar_today_outlined,
           title: app.t('activity_title'),
-          subtitle: 'Sign in to view your bookings, orders, and deliveries.',
+          subtitle: app.t('activity_sign_in_hint'),
           actionLabel: app.t('sign_in'),
           onAction: () => AuthSheet.show(context),
         ),
@@ -83,7 +83,7 @@ class _ActivityScreenState extends State<ActivityScreen>
                   ),
                   onPressed: () => DeliveryScreen.show(context, initialTab: 0),
                   icon: const Icon(Icons.local_shipping_outlined, size: 16),
-                  label: const Text('Dispatch', style: TextStyle(fontSize: 12.5)),
+                  label: Text(app.t('dispatch'), style: const TextStyle(fontSize: 12.5)),
                 ),
               ],
             ),
@@ -142,9 +142,9 @@ class _ActivityScreenState extends State<ActivityScreen>
                   children: [
                     NyEmptyState(
                       icon: Icons.event_available_outlined,
-                      title: 'No bookings yet',
-                      subtitle: 'Reserve a service or rental from Explore.',
-                      actionLabel: 'Explore Services',
+                      title: app.t('no_bookings_yet'),
+                      subtitle: app.t('activity_empty_bookings'),
+                      actionLabel: app.t('explore_services'),
                       onAction: () => app.openExplore(listingType: 'SERVICE'),
                     ),
                   ],
@@ -213,8 +213,8 @@ class _ActivityScreenState extends State<ActivityScreen>
                                     if (mounted) {
                                       ScaffoldMessenger.of(context)
                                           .showSnackBar(
-                                        const SnackBar(
-                                            content: Text('Quote approved')),
+                                        SnackBar(
+                                            content: Text(app.t('quote_approved'))),
                                       );
                                     }
                                   } catch (e) {
@@ -292,9 +292,9 @@ class _ActivityScreenState extends State<ActivityScreen>
                   children: [
                     NyEmptyState(
                       icon: Icons.shopping_bag_outlined,
-                      title: 'No orders yet',
-                      subtitle: 'Items you order will appear here.',
-                      actionLabel: 'Browse Shops',
+                      title: app.t('no_orders_yet'),
+                      subtitle: app.t('activity_empty_orders'),
+                      actionLabel: app.t('browse_shops'),
                       onAction: () => app.openExplore(listingType: 'PRODUCT'),
                     ),
                   ],
@@ -415,9 +415,9 @@ class _ActivityScreenState extends State<ActivityScreen>
                   children: [
                     NyEmptyState(
                       icon: Icons.local_shipping_outlined,
-                      title: 'No deliveries yet',
-                      subtitle: 'Send packages or book a ride anytime.',
-                      actionLabel: 'Request Delivery',
+                      title: app.t('no_deliveries_yet'),
+                      subtitle: app.t('activity_empty_deliveries'),
+                      actionLabel: app.t('request_delivery'),
                       onAction: () =>
                           DeliveryScreen.show(context, initialTab: 0),
                     ),
@@ -481,7 +481,7 @@ class _ActivityScreenState extends State<ActivityScreen>
                                   children: [
                                     if (d.pickupOtp != null)
                                       Text(
-                                        'Pickup OTP: ${d.pickupOtp}',
+                                        app.t('pickup_otp').replaceAll('{code}', d.pickupOtp!),
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w700,
                                           fontSize: 12.5,
@@ -490,7 +490,7 @@ class _ActivityScreenState extends State<ActivityScreen>
                                       ),
                                     if (d.deliveryOtp != null)
                                       Text(
-                                        'Delivery OTP: ${d.deliveryOtp}',
+                                        app.t('delivery_otp').replaceAll('{code}', d.deliveryOtp!),
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w700,
                                           fontSize: 12.5,
@@ -513,7 +513,7 @@ class _ActivityScreenState extends State<ActivityScreen>
                                     initialTab: 1,
                                     trackingCode: d.trackingCode,
                                   ),
-                                  child: const Text('Track Live'),
+                                  child: Text(app.t('track_live')),
                                 ),
                                 OutlinedButton(
                                   onPressed: () => PaymentDetailsSheet.show(
@@ -563,7 +563,7 @@ class _ActivityScreenState extends State<ActivityScreen>
         (orig > shared ? orig - shared : 0.0);
     return _groupBannerContainer(
       groupCode: grp?.groupCode ?? '#${o.deliveryGroupId ?? ''}',
-      roadName: grp?.roadName ?? o.roadName ?? 'Shared Route',
+      roadName: grp?.roadName ?? o.roadName ?? app.t('shared_route'),
       origFee: orig,
       sharedFee: shared,
       savedFee: saved,
@@ -597,7 +597,7 @@ class _ActivityScreenState extends State<ActivityScreen>
         (orig > shared ? orig - shared : 0.0);
     return _groupBannerContainer(
       groupCode: grp?.groupCode ?? '#${d.deliveryGroupId ?? ''}',
-      roadName: grp?.roadName ?? d.roadName ?? 'Shared Route',
+      roadName: grp?.roadName ?? d.roadName ?? app.t('shared_route'),
       origFee: orig,
       sharedFee: shared,
       savedFee: saved,

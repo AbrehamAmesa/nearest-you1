@@ -220,6 +220,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   void _openFilterSheet() {
+    final app = context.read<AppState>();
     showModalBottomSheet(
       context: context,
       backgroundColor: AppTheme.cardBg,
@@ -236,8 +237,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               children: [
                 const NySheetHandle(),
                 const SizedBox(height: 14),
-                const Text(
-                  'Filter & Sort',
+                Text(
+                  app.t('filter_sort'),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -247,14 +248,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   value: _sortBy,
-                  decoration: const InputDecoration(labelText: 'Sort by'),
-                  items: const [
-                    DropdownMenuItem(value: 'NEAREST', child: Text('Nearest')),
+                  decoration: InputDecoration(labelText: app.t('sort_by')),
+                  items: [
+                    DropdownMenuItem(value: 'NEAREST', child: Text(app.t('nearest'))),
                     DropdownMenuItem(
-                        value: 'PRICE_ASC', child: Text('Price: Low to High')),
+                        value: 'PRICE_ASC', child: Text(app.t('price_low_high'))),
                     DropdownMenuItem(
-                        value: 'PRICE_DESC', child: Text('Price: High to Low')),
-                    DropdownMenuItem(value: 'RATING', child: Text('Top Rated')),
+                        value: 'PRICE_DESC', child: Text(app.t('price_high_low'))),
+                    DropdownMenuItem(value: 'RATING', child: Text(app.t('top_rated'))),
                   ],
                   onChanged: (v) {
                     setState(() => _sortBy = v ?? 'NEAREST');
@@ -264,13 +265,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<double?>(
                   value: _radiusKm,
-                  decoration: const InputDecoration(labelText: 'Distance'),
-                  items: const [
-                    DropdownMenuItem(value: null, child: Text('Any distance')),
-                    DropdownMenuItem(value: 3.0, child: Text('Within 3 km')),
-                    DropdownMenuItem(value: 5.0, child: Text('Within 5 km')),
-                    DropdownMenuItem(value: 10.0, child: Text('Within 10 km')),
-                    DropdownMenuItem(value: 20.0, child: Text('Within 20 km')),
+                  decoration: InputDecoration(labelText: app.t('distance')),
+                  items: [
+                    DropdownMenuItem(value: null, child: Text(app.t('any_distance'))),
+                    DropdownMenuItem(value: 3.0, child: Text(app.t('within_distance').replaceAll('{km}', '3'))),
+                    DropdownMenuItem(value: 5.0, child: Text(app.t('within_distance').replaceAll('{km}', '5'))),
+                    DropdownMenuItem(value: 10.0, child: Text(app.t('within_distance').replaceAll('{km}', '10'))),
+                    DropdownMenuItem(value: 20.0, child: Text(app.t('within_distance').replaceAll('{km}', '20'))),
                   ],
                   onChanged: (v) {
                     setState(() => _radiusKm = v);
@@ -280,19 +281,19 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: _listingTypeFilter,
-                  decoration: const InputDecoration(labelText: 'Category type'),
-                  items: const [
-                    DropdownMenuItem(value: 'ALL', child: Text('All')),
-                    DropdownMenuItem(value: 'PRODUCT', child: Text('Shops')),
-                    DropdownMenuItem(value: 'FOOD', child: Text('Restaurants')),
-                    DropdownMenuItem(value: 'SERVICE', child: Text('Services')),
-                    DropdownMenuItem(value: 'RENTAL', child: Text('Rentals')),
+                  decoration: InputDecoration(labelText: app.t('category_type')),
+                  items: [
+                    DropdownMenuItem(value: 'ALL', child: Text(app.t('all'))),
+                    DropdownMenuItem(value: 'PRODUCT', child: Text(app.t('cat_shops'))),
+                    DropdownMenuItem(value: 'FOOD', child: Text(app.t('cat_restaurants'))),
+                    DropdownMenuItem(value: 'SERVICE', child: Text(app.t('cat_services'))),
+                    DropdownMenuItem(value: 'RENTAL', child: Text(app.t('cat_rentals'))),
                     DropdownMenuItem(
-                        value: 'JOB_SEEKER', child: Text('Humanpower')),
-                    DropdownMenuItem(value: 'JOB', child: Text('Jobs')),
+                        value: 'JOB_SEEKER', child: Text(app.t('cat_humanpower'))),
+                    DropdownMenuItem(value: 'JOB', child: Text(app.t('jobs'))),
                     DropdownMenuItem(
-                        value: 'HEALTHCARE', child: Text('Healthcare')),
-                    DropdownMenuItem(value: 'EVENT', child: Text('Events')),
+                        value: 'HEALTHCARE', child: Text(app.t('healthcare'))),
+                    DropdownMenuItem(value: 'EVENT', child: Text(app.t('events'))),
                   ],
                   onChanged: (v) {
                     setState(() => _listingTypeFilter = v ?? 'ALL');
@@ -308,7 +309,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     setState(() => _faydaOnly = v);
                     setSheet(() {});
                   },
-                  title: const Text('Verified providers only',
+                  title: Text(app.t('verified_providers_only'),
                       style: TextStyle(fontSize: 14, color: AppTheme.ink)),
                 ),
                 SwitchListTile(
@@ -319,7 +320,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     setState(() => _deliveryOnly = v);
                     setSheet(() {});
                   },
-                  title: const Text('Delivery available',
+                  title: Text(app.t('delivery_available'),
                       style: TextStyle(fontSize: 14, color: AppTheme.ink)),
                 ),
                 const SizedBox(height: 12),
@@ -327,7 +328,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   children: [
                     Expanded(
                       child: NySecondaryButton(
-                        label: 'Reset',
+                        label: app.t('reset'),
                         onPressed: () {
                           _resetAll();
                           Navigator.pop(ctx);
@@ -337,7 +338,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: NyPrimaryButton(
-                        label: 'Apply',
+                        label: app.t('apply'),
                         onPressed: () {
                           Navigator.pop(ctx);
                           _runServerSearch();
@@ -391,7 +392,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                             ),
                           ),
                         ),
-                        const NyLocationSelector(),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: 160),
+                          child: NyLocationSelector(),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -530,31 +534,32 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     ],
 
                     const SizedBox(height: 12),
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 2,
                       children: [
                         Text(
-                          '${items.length} results',
+                          app.t('results_count').replaceAll('{count}', '${items.length}'),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.mutedInk,
                           ),
                         ),
-                        if (_searchingServer) ...[
-                          const SizedBox(width: 8),
+                        if (_searchingServer)
                           const SizedBox(
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
-                        ],
-                        const Spacer(),
                         if (app.compareListingIds.isNotEmpty)
                           TextButton.icon(
                             onPressed: () => CompareSheet.show(context),
                             icon: const Icon(Icons.compare_arrows_rounded,
                                 size: 17),
-                            label: Text('Compare (${app.compareListingIds.length})'),
+                            label: Text(app.t('compare_count').replaceAll('{count}', '${app.compareListingIds.length}')),
                           ),
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
@@ -569,7 +574,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                                 : Icons.map_outlined,
                             size: 16,
                           ),
-                          label: Text(_showMap ? 'List' : 'Map',
+                          label: Text(_showMap ? app.t('list') : app.t('map'),
                               style: const TextStyle(fontSize: 12.5)),
                         ),
                       ],
@@ -597,11 +602,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   icon: Icons.search_off_rounded,
                   title: app.t('no_results'),
                   subtitle: _hasActiveFilters || _debouncedQuery.isNotEmpty
-                      ? 'Try clearing your search or filters.'
+                      ? app.t('try_clearing_search')
                       : null,
                   actionLabel: _hasActiveFilters || _debouncedQuery.isNotEmpty
-                      ? 'Clear filters'
-                      : 'Retry',
+                      ? app.t('clear_filters')
+                      : app.t('retry'),
                   onAction: _hasActiveFilters || _debouncedQuery.isNotEmpty
                       ? _resetAll
                       : () => app.loadCatalog(silent: false),

@@ -6,7 +6,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import type { AppSection } from './TopBar.tsx';
-import { getStoredAppLanguage, TRANSLATIONS, type AppLanguage } from '../utils/i18n.ts';
+import { getStoredAppLanguage, TRANSLATIONS, translateNotificationAction, type AppLanguage } from '../utils/i18n.ts';
 
 export type NotificationKind = 'message' | 'offer' | 'success' | 'error';
 
@@ -190,7 +190,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                     }`}
                   >
                     <HeaderIcon className="h-3 w-3" />
-                    <span>{item.actionLabel || (isMessage ? tn.openMessage : tn.open)}</span>
+                    <span>{item.actionLabel ? translateNotificationAction(item.actionLabel, activeLang) : (isMessage ? tn.openMessage : tn.open)}</span>
                     <ArrowRight className="h-3 w-3" />
                   </button>
                 ) : (

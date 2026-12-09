@@ -44,7 +44,7 @@ android {
 
     defaultConfig {
         applicationId = "com.nearestyou.nearest_you_mobile"
-        minSdk = 23
+        minSdkVersion = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
